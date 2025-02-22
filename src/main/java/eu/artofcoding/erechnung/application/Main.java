@@ -1,0 +1,67 @@
+package eu.artofcoding.erechnung.application;
+
+import eu.artofcoding.erechnung.domain.impl.Domain;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import picocli.CommandLine;
+import picocli.CommandLine.ArgGroup;
+import picocli.CommandLine.Command;
+import picocli.CommandLine.Option;
+
+import java.nio.file.Path;
+
+@Command(name = "ERechnung", mixinStandardHelpOptions = true, version = "1.0")
+public class Main implements Runnable {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(Main.class);
+
+    @ArgGroup(exclusive = false)
+    private CreateZugferdPdfParameters createZugferdPdfParameters;
+
+    @ArgGroup(exclusive = false)
+    private ExtractZugferdPdfParameters extractZugferdPdfParameters;
+
+    public static void main(String[] args) {
+        var exitCode = new CommandLine(new Main()).execute(args);
+        System.exit(exitCode);
+    }
+
+    @Override
+    public void run() {
+        var domain = new Domain();
+        if (null != createZugferdPdfParameters) {
+            domain.createZugferdPdf(createZugferdPdfParameters.tenantId,
+                    createZugferdPdfParameters.customerId, createZugferdPdfParameters.invoiceId);
+        } else if (null != extractZugferdPdfParameters) {
+            domain.extractZugferdXml(extractZugferdPdfParameters.invoicePdf);
+        }
+        LOGGER.info("Done");
+    }
+
+    static class CreateZugferdPdfParameters {
+
+        @Option(names = {"-p", "--pdf"}, description = "Create ZUGFeRD-PDF", required = true)
+        private boolean createZugferdPdf;
+
+        @Option(names = {"-t", "--tenant"}, description = "Tenant ID", required = true)
+        private String tenantId;
+
+        @Option(names = {"-c", "--customer"}, description = "Customer ID", required = true)
+        private String customerId;
+
+        @Option(names = {"-i", "--invoice"}, description = "Invoice ID", required = true)
+        private String invoiceId;
+
+    }
+
+    static class ExtractZugferdPdfParameters {
+
+        @Option(names = {"-x", "--xml"}, description = "Extract ZUGFeRD-XML from PDF", required = true)
+        private boolean extractZugferdXml;
+
+        @Option(names = {"-f", "--file"}, description = "ZUGFeRD-PDF to extract XML", required = true)
+        private Path invoicePdf;
+
+    }
+
+}
