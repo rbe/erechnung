@@ -31,4 +31,9 @@ public final class Domain {
         rechnung.extractZugferdXml();
     }
 
+    public void checkZugferdPdf(Path invoicePdf) {
+        var rechnung = new InboundInvoice(invoicePdf);
+        rechnung.checkZugferdInvoice();
+    }
+
 }
