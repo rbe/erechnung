@@ -32,13 +32,16 @@ public final class OutboundInvoice {
 
     private final Path invoicePdf;
 
+    private final Path targetPdf;
+
     private IZUGFeRDExporter zugferdExporter;
 
-    public OutboundInvoice(String tenantId, String customerId, String invoiceId, Path invoicePdf) {
+    public OutboundInvoice(String tenantId, String customerId, String invoiceId, Path invoicePdf, Path targetPdf) {
         this.tenantId = tenantId;
         this.customerId = customerId;
         this.invoiceId = invoiceId;
         this.invoicePdf = invoicePdf;
+        this.targetPdf = targetPdf;
     }
 
     private static BigDecimal calcGrossPrice(LineItem lineItem, Item item) {
@@ -55,11 +58,10 @@ public final class OutboundInvoice {
         zugferdExporter.setProducer(tenant.getName())
                 .setCreator(System.getProperty("user.name"))
                 .setZUGFeRDVersion(2);
-        var outputPdf = IOUtils.changeExtension(invoicePdf, "zugferd.pdf");
-        LOGGER.info("Writing ZUGFeRD-PDF {}", outputPdf);
+        LOGGER.info("Writing ZUGFeRD-PDF {}", targetPdf);
         try {
             zugferdExporter.setTransaction(createInvoice())
-                    .export(outputPdf.toAbsolutePath().toString());
+                    .export(targetPdf.toAbsolutePath().toString());
         } catch (Exception e) {
             throw new RuntimeException(e);
         } finally {
@@ -74,7 +76,7 @@ public final class OutboundInvoice {
     public void exportZugferdXml() {
         initZugferdExporter();
         LOGGER.debug("Extracting ZUGFeRD-XML");
-        var xmlPath = IOUtils.changeExtension(invoicePdf, "zugferd.xml");
+        var xmlPath = IOUtils.changeExtension(targetPdf, "xml");
         try {
             Files.write(xmlPath, zugferdExporter.getProvider().getXML());
         } catch (IOException e) {

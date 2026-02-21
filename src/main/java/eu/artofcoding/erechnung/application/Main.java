@@ -24,6 +24,9 @@ public class Main implements Runnable {
     @ArgGroup(exclusive = false)
     private CheckZugferdPdfParameters checkZugferdPdfParameters;
 
+    @ArgGroup(exclusive = false)
+    private ConvertPdfAParameters convertPdfAParameters;
+
     public static void main(String[] args) {
         var exitCode = new CommandLine(new Main()).execute(args);
         System.exit(exitCode);
@@ -39,6 +42,8 @@ public class Main implements Runnable {
             domain.extractZugferdXml(extractZugferdPdfParameters.invoicePdf);
         } else if (null != checkZugferdPdfParameters) {
             domain.checkZugferdPdf(checkZugferdPdfParameters.invoicePdf);
+        } else if (null != convertPdfAParameters) {
+            domain.convertPdfToPdfA(convertPdfAParameters.sourcePdf, convertPdfAParameters.targetPdf);
         }
         LOGGER.info("Done");
     }
@@ -73,6 +78,16 @@ public class Main implements Runnable {
 
         @Option(names = {"-k", "--check"}, description = "Check ZUGFeRD-PDF", required = true)
         private Path invoicePdf;
+
+    }
+
+    static class ConvertPdfAParameters {
+
+        @Option(names = {"-a", "--pdfa"}, description = "Convert PDF to PDF/A", required = true)
+        private Path sourcePdf;
+
+        @Option(names = {"-o", "--out"}, description = "Output PDF/A file", required = false)
+        private Path targetPdf;
 
     }
 

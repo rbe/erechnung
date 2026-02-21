@@ -22,7 +22,9 @@ public final class Domain {
 
     public void createZugferdPdf(String tenantId, String customerId, String invoiceId) {
         var invoicePdf = outboundInvoicePdfPath(invoiceId);
-        var rechnung = new OutboundInvoice(tenantId, customerId, invoiceId, invoicePdf);
+        var pdfA = eu.artofcoding.erechnung.application.PdfUtils.ensurePdfA(invoicePdf);
+        var targetPdf = eu.artofcoding.erechnung.application.IOUtils.changeExtension(invoicePdf, "zugferd.pdf");
+        var rechnung = new OutboundInvoice(tenantId, customerId, invoiceId, pdfA, targetPdf);
         rechnung.exportZugferdPdf();
     }
 
@@ -34,6 +36,13 @@ public final class Domain {
     public void checkZugferdPdf(Path invoicePdf) {
         var rechnung = new InboundInvoice(invoicePdf);
         rechnung.checkZugferdInvoice();
+    }
+
+    public void convertPdfToPdfA(Path sourcePdf, Path targetPdf) {
+        if (targetPdf == null) {
+            targetPdf = eu.artofcoding.erechnung.application.IOUtils.changeExtension(sourcePdf, "pdfa.pdf");
+        }
+        eu.artofcoding.erechnung.application.PdfUtils.convertToPdfA(sourcePdf, targetPdf);
     }
 
 }
