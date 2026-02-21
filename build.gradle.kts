@@ -2,8 +2,10 @@ import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 
 plugins {
     id("java")
+    id("application")
     id("com.github.ben-manes.versions") version "0.52.0"
     id("com.gradleup.shadow") version "8.3.5"
+    id("org.graalvm.buildtools.native") version "0.9.28"
 }
 
 group = "eu.artofcoding.erechnung"
@@ -21,6 +23,7 @@ dependencies {
     implementation("org.apache.poi:poi-ooxml:5.2.3")
     // Command Line
     implementation("info.picocli:picocli:4.7.0")
+    annotationProcessor("info.picocli:picocli-codegen:4.7.0")
     // Tests
     testImplementation(platform("org.junit:junit-bom:5.10.0"))
     testImplementation("org.junit.jupiter:junit-jupiter")
@@ -45,5 +48,19 @@ tasks {
             attributes["Main-Class"] = "eu.artofcoding.erechnung.application.Main"
         }
         mergeServiceFiles()
+    }
+}
+
+application {
+    mainClass.set("eu.artofcoding.erechnung.application.Main")
+}
+
+graalvmNative {
+    binaries {
+        named("main") {
+            imageName.set("erechnung")
+            mainClass.set("eu.artofcoding.erechnung.application.Main")
+            buildArgs.add("--no-fallback")
+        }
     }
 }
