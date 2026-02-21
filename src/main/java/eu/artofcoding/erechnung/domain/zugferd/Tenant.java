@@ -1,9 +1,9 @@
 package eu.artofcoding.erechnung.domain.zugferd;
 
-import static eu.artofcoding.erechnung.data.ExcelLookup.tenantData;
+import static eu.artofcoding.erechnung.domain.data.ExcelLookup.tenantData;
 
 record Tenant(String id, String name, String address, String zip, String city, String country,
-              String contact, String taxId, String vatId, String iban) {
+              String contact, String taxId, String vatId, String iban, String bic, boolean smallBusiness) {
 
     static Tenant of(String tenantId) {
         var tenant = tenantData(tenantId);
@@ -17,7 +17,9 @@ record Tenant(String id, String name, String address, String zip, String city, S
                 tenant.get("ANSPRECHPARTNER"),
                 tenant.get("STEUERNR"),
                 tenant.get("USt ID"),
-                tenant.get("IBAN")
+                tenant.get("IBAN"),
+                tenant.get("BIC"),
+                tenant.get("KLEINUNTERNEHMER").equalsIgnoreCase("J")
         );
     }
 

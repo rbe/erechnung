@@ -8,8 +8,8 @@ import org.slf4j.LoggerFactory;
 
 import java.nio.file.Path;
 
-import static eu.artofcoding.erechnung.data.ExcelLookup.Types.INVOICES;
-import static eu.artofcoding.erechnung.data.ExcelLookup.numberRange;
+import static eu.artofcoding.erechnung.domain.data.ExcelLookup.Types.INVOICES;
+import static eu.artofcoding.erechnung.domain.data.ExcelLookup.numberRange;
 
 public final class Domain {
 

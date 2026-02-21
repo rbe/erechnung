@@ -1,7 +1,7 @@
 package eu.artofcoding.erechnung.domain.zugferd;
 
 import eu.artofcoding.erechnung.application.IOUtils;
-import eu.artofcoding.erechnung.data.Constants;
+import eu.artofcoding.erechnung.domain.data.Constants;
 import org.mustangproject.Invoice;
 import org.mustangproject.Item;
 import org.mustangproject.Product;
@@ -17,14 +17,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 
-import static eu.artofcoding.erechnung.data.ExcelLookup.Types.INVOICES;
-import static eu.artofcoding.erechnung.data.ExcelLookup.*;
+import static eu.artofcoding.erechnung.domain.data.ExcelLookup.Types.INVOICES;
+import static eu.artofcoding.erechnung.domain.data.ExcelLookup.*;
 
 public final class OutboundInvoice {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(OutboundInvoice.class);
 
     private final String tenantId;
+
+    private Tenant tenant;
 
     private final String customerId;
 
@@ -36,6 +38,7 @@ public final class OutboundInvoice {
 
     public OutboundInvoice(String tenantId, String customerId, String invoiceId, Path invoicePdf) {
         this.tenantId = tenantId;
+        tenant = Tenant.of(tenantId);
         this.customerId = customerId;
         this.invoiceId = invoiceId;
         this.invoicePdf = invoicePdf;
@@ -50,9 +53,8 @@ public final class OutboundInvoice {
     public void exportZugferdPdf() {
         LOGGER.info("Creating ZUGFeRD for customer {} and invoice {}",
                 customerId, invoiceId);
-        var tenant = ZugferdConverter.tenantAsTradeParty(tenantId);
         initZugferdExporter();
-        zugferdExporter.setProducer(tenant.getName())
+        zugferdExporter.setProducer(tenant.name())
                 .setCreator(System.getProperty("user.name"))
                 .setZUGFeRDVersion(2);
         var outputPdf = IOUtils.changeExtension(invoicePdf, "zugferd.pdf");
@@ -84,17 +86,17 @@ public final class OutboundInvoice {
     }
 
     private Invoice createInvoice() {
-        var tenant = ZugferdConverter.tenantAsTradeParty(tenantId);
         var customer = ZugferdConverter.customerAsTradeParty(customerId);
         var outboundInvoice = invoiceData(invoiceId);
         var invoiceDate = ZugferdConverter.parseToDate(outboundInvoice.get("RECHNUNGSDATUM"));
         var deliveryPeriodStart = ZugferdConverter.parseToDate(outboundInvoice.get("LEISTUNGSZEITRAUM START"));
         var deliveryPeriodEnd = ZugferdConverter.parseToDate(outboundInvoice.get("LEISTUNGSZEITRAUM ENDE"));
-        var invoice = new Invoice().setNumber(numberRange(INVOICES) + invoiceId)
+        var invoice = new Invoice()
+                .setNumber(numberRange(INVOICES) + invoiceId)
                 .setIssueDate(invoiceDate)
                 .setDetailedDeliveryPeriod(deliveryPeriodStart, deliveryPeriodEnd)
                 .setDueDate(Constants.TEN_WORKDAYS_LATER_ASDATE)
-                .setSender(tenant)
+                .setSender(ZugferdConverter.tenantAsTradeParty(tenant))
                 .setRecipient(customer)
                 .setCurrency("EUR");
         lineItemsData(invoiceId)
@@ -110,7 +112,12 @@ public final class OutboundInvoice {
     private LineItem toLineItem(Map<String, String> data) {
         var quantity = Double.parseDouble(data.get("ANZAHL"));
         var price = Double.parseDouble(data.get("EINZELPREIS"));
-        var vat = BigDecimal.valueOf(Double.parseDouble(data.get("MWST")));
+        BigDecimal vat;
+        if (tenant.smallBusiness()) {
+            vat = BigDecimal.ZERO;
+        } else {
+            vat = BigDecimal.valueOf(Double.parseDouble(data.get("MWST")));
+        }
         return LineItem.of(quantity, data.get("BEZEICHNUNG"), data.get("BESCHREIBUNG"), price, vat);
     }
 

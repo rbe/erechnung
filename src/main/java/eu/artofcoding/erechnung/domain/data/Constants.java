@@ -1,4 +1,4 @@
-package eu.artofcoding.erechnung.data;
+package eu.artofcoding.erechnung.domain.data;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;

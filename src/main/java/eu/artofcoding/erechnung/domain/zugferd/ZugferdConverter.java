@@ -8,8 +8,9 @@ import java.text.DateFormat;
 import java.text.ParseException;
 import java.util.Date;
 
-import static eu.artofcoding.erechnung.data.ExcelLookup.Types.CUSTOMERS;
-import static eu.artofcoding.erechnung.data.ExcelLookup.*;
+import static eu.artofcoding.erechnung.domain.data.ExcelLookup.Types.CUSTOMERS;
+import static eu.artofcoding.erechnung.domain.data.ExcelLookup.customerData;
+import static eu.artofcoding.erechnung.domain.data.ExcelLookup.numberRange;
 
 final class ZugferdConverter {
 
@@ -26,14 +27,13 @@ final class ZugferdConverter {
                 .setID(numberRange(CUSTOMERS) + customer.get("KUNDENR"));
     }
 
-    static TradeParty tenantAsTradeParty(String tenantId) {
-        var tenant = tenantData(tenantId);
+    static TradeParty tenantAsTradeParty(Tenant tenant) {
         return new TradeParty(
-                tenant.get("FIRMA"),
-                tenant.get("ANSCHRIFT"), tenant.get("PLZ"), tenant.get("ORT"), "DE")
-                .addTaxID(tenant.get("STEUERNR"))
-                .addVATID(tenant.get("USTID"))
-                .addBankDetails(new BankDetails(tenant.get("IBAN"), tenant.get("BIC")));
+                tenant.name(),
+                tenant.address(), tenant.zip(), tenant.city(), "DE")
+                .addTaxID(tenant.taxId())
+                .addVATID(tenant.vatId())
+                .addBankDetails(new BankDetails(tenant.iban(), tenant.bic()));
     }
 
     static Date parseToDate(String date) {

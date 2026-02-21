@@ -1,4 +1,4 @@
-package eu.artofcoding.erechnung.data;
+package eu.artofcoding.erechnung.domain.data;
 
 import eu.artofcoding.erechnung.application.Configuration;
 import org.apache.poi.ss.usermodel.Cell;
@@ -14,7 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import static eu.artofcoding.erechnung.data.ExcelLookup.ExcelReader.readExcelAsMap;
+import static eu.artofcoding.erechnung.domain.data.ExcelLookup.ExcelReader.readExcelAsMap;
 
 public final class ExcelLookup {
 
