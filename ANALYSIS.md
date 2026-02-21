@@ -3,24 +3,29 @@
 ## Open Tasks and Findings
 
 1.  **Check Mode Implementation**:
-    *   The project lacked a "check mode" to verify PDF content against calculations. This has been implemented via the `-k` CLI option.
-    *   The implementation extracts data from the PDF, recalculates line item totals (Net, Tax), and compares them with the header totals (Net, Tax, Gross).
+    *   **Status: Completed**.
+    *   The `-k` / `--check` CLI option has been implemented.
+    *   Logic verifies PDF line item totals (Net, Tax) against document header totals (Net, Tax, Gross).
+    *   Unit tests in `InboundInvoiceTest.java` cover this functionality.
 
 2.  **PDF Generation Issue**:
-    *   The project fails to generate ZUGFeRD PDFs because it relies on an existing PDF/A file (`src/test/resources/invoice-pdfs/152567.pdf`) which is missing from the repository.
-    *   The code uses `ZUGFeRDExporterFromPDFA` which requires a PDF/A compliant input file.
-    *   **Action Required**: A valid PDF/A template or mechanism to generate one needs to be provided or implemented.
+    *   **Status: Resolved**.
+    *   The project previously failed because it required a pre-existing PDF/A input file.
+    *   **Solution**: `PdfUtils.java` now provides automatic conversion of standard PDFs to PDF/A-3B compliant documents.
+    *   `Domain.createZugferdPdf` uses `PdfUtils.ensurePdfA` to automatically convert input PDFs on the fly.
+    *   A new CLI option `-a` / `--pdfa` allows manual conversion of PDFs.
 
 3.  **Code Consistency**:
-    *   `OutboundInvoice.java` contains commented-out code related to `TransactionCalculator` suggesting incomplete validation logic: `// TODO Check invoice data`.
-    *   `MainTest.java` only tests data lookup (`ExcelLookup`) but does not cover the core functionality of PDF generation or extraction.
+    *   `OutboundInvoice.java` still contains commented-out code related to `TransactionCalculator`. While not critical for the current task, it indicates potential future work for deeper validation.
+    *   `MainTest.java` remains limited to data lookup tests. However, new tests (`PdfUtilsTest`, `InboundInvoiceTest`) cover the newly added core logic.
 
 4.  **Dependencies**:
     *   The project uses `Mustangproject` for ZUGFeRD operations.
     *   `org.apache.poi` is used for Excel reading.
     *   `picocli` is used for command-line arguments.
+    *   **New**: `pdfbox` (transitive via Mustangproject) is now explicitly utilized in `PdfUtils` for PDF/A conversion and validation.
 
 5.  **Recommendations**:
-    *   Implement proper unit and integration tests for PDF generation and extraction.
-    *   Add a mechanism to generate or provide the required PDF/A template.
-    *   Refactor `InboundInvoice` to decouple file reading from processing for better testability (partially done in this PR).
+    *   **Integration Testing**: While unit tests are in place, an end-to-end integration test that generates a PDF (using the new conversion logic) and then validates it with the check mode would be beneficial.
+    *   **PDF Template**: The project still relies on *some* input PDF being present (even if not PDF/A). Ensure a mechanism exists to generate the base PDF if one isn't provided (e.g., from HTML or a library like OpenPDF/iText, though Mustangproject focuses on ZUGFeRD embedding).
+    *   **Logging**: Enhance logging in `PdfUtils` to provide more detailed feedback on *why* a PDF failed validation before conversion.
