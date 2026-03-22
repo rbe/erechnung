@@ -1,4 +1,5 @@
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
+import org.gradle.jvm.tasks.Jar
 
 plugins {
     id("java")
@@ -14,6 +15,16 @@ version = "1.0.0"
 repositories {
     mavenCentral()
 }
+
+// Disable explicit toolchain requests. If you don't have GraalVM installed locally,
+// Gradle will not be able to find it automatically without proper toolchain setup.
+// However, the toolchain setup is crashing the plugin. Let's revert to a state where we 
+// explicitly define GRAALVM_HOME or let the plugin fail gracefully to prompt for a local install.
+// java {
+//     toolchain {
+//         languageVersion.set(JavaLanguageVersion.of(21))
+//     }
+// }
 
 dependencies {
     // Mustang
@@ -36,26 +47,35 @@ dependencies {
     implementation("org.apache.logging.log4j:log4j-core:2.24.3")
 }
 
+application {
+    mainClass.set("eu.artofcoding.erechnung.application.Main")
+}
+
 tasks {
     test {
         useJUnitPlatform()
     }
+
     withType<ShadowJar> {
         archiveBaseName.set("erechnung")
-        archiveClassifier.set("")
+        archiveClassifier.set("") // Produce the main, unclassified JAR
         archiveVersion.set(project.version.toString())
         manifest {
             attributes["Main-Class"] = "eu.artofcoding.erechnung.application.Main"
         }
         mergeServiceFiles()
     }
-}
 
-application {
-    mainClass.set("eu.artofcoding.erechnung.application.Main")
+    // Add a classifier to the standard JAR to avoid filename conflicts
+    named<Jar>("jar") {
+        archiveClassifier.set("original")
+    }
 }
 
 graalvmNative {
+    // Disable toolchain detection to stop the javaLauncher crash
+    toolchainDetection.set(false)
+    
     binaries {
         named("main") {
             imageName.set("erechnung")
