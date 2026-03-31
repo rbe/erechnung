@@ -49,6 +49,7 @@ public class InboundInvoice {
             var xmlPath = IOUtils.changeExtension(invoicePdf, "zugferd.xml");
             try {
                 Files.write(xmlPath, zugferdImporter.getRawXML(), StandardOpenOption.CREATE_NEW);
+                LOGGER.info("ZUGFeRD XML extracted and saved to {}", xmlPath);
             } catch (IOException e) {
                 throw new RuntimeException(e);
             }
