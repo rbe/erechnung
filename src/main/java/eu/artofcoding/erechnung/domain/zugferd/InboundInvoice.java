@@ -40,8 +40,8 @@ public class InboundInvoice {
             initImporter();
         }
         if (zugferdImporter.canParse()) {
-            System.out.println(zugferdImporter.getIBAN());
-            System.out.println(zugferdImporter.getAmount() + " " + zugferdImporter.getInvoiceCurrencyCode());
+            LOGGER.debug("IBAN: {}", zugferdImporter.getIBAN());
+            LOGGER.debug("Amount: {} {}", zugferdImporter.getAmount(), zugferdImporter.getInvoiceCurrencyCode());
             try {
                 var invoice = zugferdImporter.extractInvoice();
             } catch (XPathExpressionException | ParseException e) {
@@ -82,14 +82,14 @@ public class InboundInvoice {
                 var headerNet = new BigDecimal(zugferdImporter.getTaxBasisTotalAmount());
                 var headerTax = new BigDecimal(zugferdImporter.getTaxTotalAmount());
                 var headerGross = new BigDecimal(zugferdImporter.getAmount());
-                System.out.println("Check results:");
-                System.out.println("Calculated Net: " + calculatedNet + " | Header Net: " + headerNet);
-                System.out.println("Calculated Tax: " + calculatedTax + " | Header Tax: " + headerTax);
-                System.out.println("Calculated Gross: " + calculatedGross + " | Header Gross: " + headerGross);
+                LOGGER.debug("Check results:");
+                LOGGER.debug("Calculated Net: {} | Header Net: {}", calculatedNet, headerNet);
+                LOGGER.debug("Calculated Tax: {} | Header Tax: {}", calculatedTax, headerTax);
+                LOGGER.debug("Calculated Gross: {} | Header Gross: {}", calculatedGross, headerGross);
                 if (calculatedGross.compareTo(headerGross) == 0) {
-                    System.out.println("Gross Amount Matches!");
+                    LOGGER.info("Gross Amount Matches!");
                 } else {
-                    System.out.println("Gross Amount Mismatch!");
+                    LOGGER.error("Gross Amount Mismatch!");
                 }
             } catch (Exception e) {
                 throw new RuntimeException(e);
