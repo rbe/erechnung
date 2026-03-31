@@ -16,8 +16,16 @@ public final class Domain {
     private static final Logger LOGGER = LoggerFactory.getLogger(Domain.class);
 
     private static Path outboundInvoicePdfPath(String invoiceId) {
+        if (invoiceId == null || invoiceId.contains("..") || invoiceId.contains("/") || invoiceId.contains("\\")) {
+            throw new IllegalArgumentException("Invalid invoiceId: Potential path traversal attempt");
+        }
         var filename = "%s%s.pdf".formatted(numberRange(INVOICES), invoiceId);
-        return Configuration.outboundInvoicePath().resolve(filename);
+        Path basePath = Configuration.outboundInvoicePath().toAbsolutePath().normalize();
+        Path resolvedPath = basePath.resolve(filename).normalize();
+        if (!resolvedPath.startsWith(basePath)) {
+            throw new IllegalArgumentException("Resolved path is outside the base directory");
+        }
+        return resolvedPath;
     }
 
     public void createZugferdPdf(String tenantId, String customerId, String invoiceId) {
