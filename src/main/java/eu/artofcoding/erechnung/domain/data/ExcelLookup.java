@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static eu.artofcoding.erechnung.domain.data.ExcelLookup.ExcelReader.readExcelAsMap;
 
@@ -71,42 +72,48 @@ public final class ExcelLookup {
 
     static final class ExcelReader {
 
+        private static final Map<String, List<Map<String, String>>> CACHE = new ConcurrentHashMap<>();
+
         static List<Map<String, String>> readExcelAsMap(String sheetName, String searchTerm) {
+            var allSheetRecords = CACHE.computeIfAbsent(sheetName, ExcelReader::readSheet);
+            return allSheetRecords.stream()
+                    .filter(record -> record.values().stream().anyMatch(value -> value.startsWith(searchTerm)))
+                    .toList();
+        }
+
+        private static List<Map<String, String>> readSheet(String sheetName) {
             var records = new ArrayList<Map<String, String>>();
             try (var fis = Files.newInputStream(Configuration.bookPath());
                  var workbook = new XSSFWorkbook(fis)) {
                 var sheet = workbook.getSheet(sheetName);
+                if (null == sheet) {
+                    throw new RuntimeException("Sheet %s not found".formatted(sheetName));
+                }
                 var rowIterator = sheet.iterator();
                 if (!rowIterator.hasNext()) {
-                    throw new RuntimeException("No rows found");
+                    throw new RuntimeException("No rows found in sheet %s".formatted(sheetName));
                 }
                 // Erste Zeile: Spaltenüberschriften lesen
                 var headers = readHeader(rowIterator.next());
                 while (rowIterator.hasNext()) {
                     var row = rowIterator.next();
-                    var rowWithSearchTerm = filterLine(searchTerm, headers, row);
-                    if (null != rowWithSearchTerm) {
-                        records.add(rowWithSearchTerm);
-                    }
+                    var rowData = readRow(headers, row);
+                    records.add(rowData);
                 }
             } catch (IOException e) {
-                throw new RuntimeException("${Configuration.bookPath()} not found", e);
+                throw new RuntimeException("%s not found".formatted(Configuration.bookPath()), e);
             }
             return records;
         }
 
-        private static Map<String, String> filterLine(String searchTerm, ArrayList<String> headers, Row row) {
+        private static Map<String, String> readRow(ArrayList<String> headers, Row row) {
             var rowData = new LinkedHashMap<String, String>();
-            var containsSearchTerm = false;
             for (var i = 0; i < headers.size(); i++) {
                 var cell = row.getCell(i, Row.MissingCellPolicy.CREATE_NULL_AS_BLANK);
                 var cellValueAsString = getCellValueAsString(cell);
-                if (cellValueAsString.startsWith(searchTerm)) {
-                    containsSearchTerm = true;
-                }
                 rowData.put(headers.get(i), cellValueAsString);
             }
-            return containsSearchTerm ? rowData : null;
+            return rowData;
         }
 
         private static ArrayList<String> readHeader(Row headerRow) {
