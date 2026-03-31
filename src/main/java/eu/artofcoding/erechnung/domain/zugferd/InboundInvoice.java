@@ -40,8 +40,7 @@ public class InboundInvoice {
             initImporter();
         }
         if (zugferdImporter.canParse()) {
-            LOGGER.debug("IBAN: {}", zugferdImporter.getIBAN());
-            LOGGER.debug("Amount: {} {}", zugferdImporter.getAmount(), zugferdImporter.getInvoiceCurrencyCode());
+            LOGGER.debug("IBAN: {}, Amount: {} {}", zugferdImporter.getIBAN(), zugferdImporter.getAmount(), zugferdImporter.getInvoiceCurrencyCode());
             try {
                 var invoice = zugferdImporter.extractInvoice();
             } catch (XPathExpressionException | ParseException e) {
