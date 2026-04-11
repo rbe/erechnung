@@ -73,37 +73,70 @@ public final class ExcelLookup {
     static final class ExcelReader {
 
         private static final Map<String, List<Map<String, String>>> CACHE = new ConcurrentHashMap<>();
+        private static volatile boolean isInitialized = false;
 
         static List<Map<String, String>> readExcelAsMap(String sheetName, String searchTerm) {
-            var allSheetRecords = CACHE.computeIfAbsent(sheetName, ExcelReader::readSheet);
+            ensureCacheInitialized();
+            var allSheetRecords = CACHE.get(sheetName);
+            if (allSheetRecords == null) {
+                throw new RuntimeException("Sheet %s not found".formatted(sheetName));
+            }
+            if (allSheetRecords.isEmpty()) {
+                throw new RuntimeException("No rows found in sheet %s".formatted(sheetName));
+            }
             return allSheetRecords.stream()
                     .filter(record -> record.values().stream().anyMatch(value -> value.startsWith(searchTerm)))
                     .toList();
         }
 
-        private static List<Map<String, String>> readSheet(String sheetName) {
-            var records = new ArrayList<Map<String, String>>();
+        private static void ensureCacheInitialized() {
+            if (!isInitialized) {
+                synchronized (ExcelReader.class) {
+                    if (!isInitialized) {
+                        loadAllSheets();
+                        isInitialized = true;
+                    }
+                }
+            }
+        }
+
+        private static void loadAllSheets() {
             try (var fis = Files.newInputStream(Configuration.bookPath());
                  var workbook = new XSSFWorkbook(fis)) {
-                var sheet = workbook.getSheet(sheetName);
-                if (null == sheet) {
-                    throw new RuntimeException("Sheet %s not found".formatted(sheetName));
+
+                boolean anyNonEmpty = false;
+                int totalSheets = workbook.getNumberOfSheets();
+
+                // Store results temporarily to avoid partial caching on failure
+                var tempCache = new LinkedHashMap<String, List<Map<String, String>>>();
+
+                for (int i = 0; i < totalSheets; i++) {
+                    var sheet = workbook.getSheetAt(i);
+                    var sheetName = sheet.getSheetName();
+                    var records = new ArrayList<Map<String, String>>();
+                    var rowIterator = sheet.iterator();
+
+                    if (rowIterator.hasNext()) {
+                        anyNonEmpty = true;
+                        // Erste Zeile: Spaltenüberschriften lesen
+                        var headers = readHeader(rowIterator.next());
+                        while (rowIterator.hasNext()) {
+                            var row = rowIterator.next();
+                            var rowData = readRow(headers, row);
+                            records.add(rowData);
+                        }
+                    }
+                    tempCache.put(sheetName, records);
                 }
-                var rowIterator = sheet.iterator();
-                if (!rowIterator.hasNext()) {
-                    throw new RuntimeException("No rows found in sheet %s".formatted(sheetName));
+
+                if (!anyNonEmpty) {
+                    throw new RuntimeException("All sheets are empty");
                 }
-                // Erste Zeile: Spaltenüberschriften lesen
-                var headers = readHeader(rowIterator.next());
-                while (rowIterator.hasNext()) {
-                    var row = rowIterator.next();
-                    var rowData = readRow(headers, row);
-                    records.add(rowData);
-                }
+
+                CACHE.putAll(tempCache);
             } catch (IOException e) {
                 throw new RuntimeException("%s not found".formatted(Configuration.bookPath()), e);
             }
-            return records;
         }
 
         private static Map<String, String> readRow(ArrayList<String> headers, Row row) {
