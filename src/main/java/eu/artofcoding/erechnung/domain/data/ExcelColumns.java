@@ -13,6 +13,7 @@ public final class ExcelColumns {
     public static final String ANSCHRIFT = "ANSCHRIFT";
     public static final String PLZ = "PLZ";
     public static final String ORT = "ORT";
+    public static final String BUNDESLAND = "BUNDESLAND";
     public static final String LAND = "LAND";
     public static final String ANSPRECHPARTNER = "ANSPRECHPARTNER";
     public static final String STEUERNR = "STEUERNR";

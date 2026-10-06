@@ -71,6 +71,10 @@ tasks {
     named<Jar>("jar") {
         archiveClassifier.set("original")
     }
+
+    named("assemble") {
+        dependsOn(named("shadowJar"))
+    }
 }
 
 graalvmNative {

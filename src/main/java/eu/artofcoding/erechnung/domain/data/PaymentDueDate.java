@@ -5,16 +5,31 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Date;
+import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.Set;
 
 /**
  * Payment due date from the customer term {@code ZBED_TAGE}.
  * The term is a number of calendar days after the invoice date. If that day is a
- * Saturday, Sunday, or a nationwide German public holiday, the due date moves
- * forward to the next business day. State holidays are not applied: the workbook
- * does not name a Bundesland.
+ * Saturday, Sunday, or a public holiday in the tenant's Bundesland, the due date
+ * moves forward to the next business day. Only holidays that apply to the whole
+ * state are included. Mariä Himmelfahrt in Bavaria and Fronleichnam in parts of
+ * Saxony and Thuringia stay out, because those depend on the municipality.
  */
 public final class PaymentDueDate {
+
+    private static final Set<Bundesland> EPIPHANY = EnumSet.of(Bundesland.BW, Bundesland.BY, Bundesland.ST);
+
+    private static final Set<Bundesland> CORPUS_CHRISTI = EnumSet.of(
+            Bundesland.BW, Bundesland.BY, Bundesland.HE, Bundesland.NW, Bundesland.RP, Bundesland.SL);
+
+    private static final Set<Bundesland> REFORMATION_DAY = EnumSet.of(
+            Bundesland.BB, Bundesland.HB, Bundesland.HH, Bundesland.MV, Bundesland.NI,
+            Bundesland.SN, Bundesland.ST, Bundesland.SH, Bundesland.TH);
+
+    private static final Set<Bundesland> ALL_SAINTS = EnumSet.of(
+            Bundesland.BW, Bundesland.BY, Bundesland.NW, Bundesland.RP, Bundesland.SL);
 
     private PaymentDueDate() {
         throw new AssertionError();
@@ -39,9 +54,9 @@ public final class PaymentDueDate {
         }
     }
 
-    public static LocalDate dueDate(LocalDate invoiceDate, int calendarDays) {
+    public static LocalDate dueDate(LocalDate invoiceDate, int calendarDays, Bundesland state) {
         var due = invoiceDate.plusDays(calendarDays);
-        while (isNonBusinessDay(due)) {
+        while (isNonBusinessDay(due, state)) {
             due = due.plusDays(1);
         }
         return due;
@@ -51,13 +66,54 @@ public final class PaymentDueDate {
         return Date.from(date.atStartOfDay(ZoneId.systemDefault()).toInstant());
     }
 
-    static boolean isNonBusinessDay(LocalDate date) {
+    static boolean isNonBusinessDay(LocalDate date, Bundesland state) {
         var day = date.getDayOfWeek();
-        return day == DayOfWeek.SATURDAY || day == DayOfWeek.SUNDAY || isFederalHoliday(date);
+        return day == DayOfWeek.SATURDAY || day == DayOfWeek.SUNDAY || isPublicHoliday(date, state);
     }
 
-    static boolean isFederalHoliday(LocalDate date) {
-        return federalHolidays(date.getYear()).contains(date);
+    static boolean isPublicHoliday(LocalDate date, Bundesland state) {
+        return publicHolidays(date.getYear(), state).contains(date);
+    }
+
+    static Set<LocalDate> publicHolidays(int year, Bundesland state) {
+        var holidays = new HashSet<>(federalHolidays(year));
+        if (EPIPHANY.contains(state)) {
+            holidays.add(LocalDate.of(year, 1, 6));
+        }
+        if ((state == Bundesland.BE && year >= 2019) || (state == Bundesland.MV && year >= 2023)) {
+            holidays.add(LocalDate.of(year, 3, 8));
+        }
+        if (CORPUS_CHRISTI.contains(state)) {
+            holidays.add(easterSunday(year).plusDays(60));
+        }
+        if (state == Bundesland.SL) {
+            holidays.add(LocalDate.of(year, 8, 15));
+        }
+        if (state == Bundesland.TH && year >= 2019) {
+            holidays.add(LocalDate.of(year, 9, 20));
+        }
+        if (REFORMATION_DAY.contains(state)) {
+            holidays.add(LocalDate.of(year, 10, 31));
+        }
+        if (ALL_SAINTS.contains(state)) {
+            holidays.add(LocalDate.of(year, 11, 1));
+        }
+        if (state == Bundesland.SN) {
+            holidays.add(dayOfRepentance(year));
+        }
+        return holidays;
+    }
+
+    /**
+     * Buß- und Bettag, the Wednesday before 23 November. A public holiday in Saxony.
+     */
+    static LocalDate dayOfRepentance(int year) {
+        var november23 = LocalDate.of(year, 11, 23);
+        var daysBack = (november23.getDayOfWeek().getValue() - DayOfWeek.WEDNESDAY.getValue() + 7) % 7;
+        if (daysBack == 0) {
+            daysBack = 7;
+        }
+        return november23.minusDays(daysBack);
     }
 
     static Set<LocalDate> federalHolidays(int year) {

@@ -106,7 +106,7 @@ public final class OutboundInvoice {
         var customerRow = customerData(customerId);
         var outboundInvoice = invoiceData(invoiceId);
         var invoiceDate = LocalDate.parse(outboundInvoice.get(RECHNUNGSDATUM));
-        var due = dueDate(invoiceDate, parseDays(customerRow.get(ZBED_TAGE)));
+        var due = dueDate(invoiceDate, parseDays(customerRow.get(ZBED_TAGE)), tenant.bundesland());
         var invoice = new Invoice()
                 .setNumber(numberRange(INVOICES) + invoiceId)
                 .setIssueDate(toDate(invoiceDate))

@@ -25,7 +25,7 @@ The application also includes a command-line interface built with Picocli.
 ### Build
 To build the project and create a shadow JAR (fat JAR):
 ```bash
-./gradlew clean build shadowJar
+./gradlew clean build
 ```
 
 ### Run
@@ -36,7 +36,7 @@ java -jar build/libs/erechnung-1.0.0.jar
 ```
 
 ### Command-Line Interface (CLI)
-One Excel workbook belongs to one tenant. The workbook columns (`USTID`, `LAND`, `ZBED_TAGE`, `ZBED_TEXT`, `KLEINUNTERNEHMER`, `Nummernkreise`) are the invoice contract. The tool embeds an EN 16931 ZUGFeRD invoice into an existing visual PDF named `{Mandant}{Prefix}{Rechnungsnr}.pdf`.
+One Excel workbook belongs to one tenant. The workbook columns (`BUNDESLAND`, `USTID`, `LAND`, `ZBED_TAGE`, `ZBED_TEXT`, `KLEINUNTERNEHMER`, `Nummernkreise`) are the invoice contract. `BUNDESLAND` is the tenant's state (`BE`, `NW`, …) and selects which public holidays move the due date. The tool embeds an EN 16931 ZUGFeRD invoice into an existing visual PDF named `{Mandant}{Prefix}{Rechnungsnr}.pdf`.
 
 `erechnung.properties` in the working directory overrides the classpath file:
 - `erechnung.book.path` — tenant workbook

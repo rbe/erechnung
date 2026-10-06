@@ -7,6 +7,7 @@ import picocli.CommandLine;
 
 import java.math.BigDecimal;
 
+import static eu.artofcoding.erechnung.domain.data.ExcelColumns.BUNDESLAND;
 import static eu.artofcoding.erechnung.domain.data.ExcelColumns.EINZELPREIS;
 import static eu.artofcoding.erechnung.domain.data.ExcelColumns.KUNDENR;
 import static eu.artofcoding.erechnung.domain.data.ExcelColumns.MWST;
@@ -35,6 +36,7 @@ class MainTest {
         var mandant = tenantData("1");
         assertEquals("12345", mandant.get(PLZ));
         assertEquals("DE12345678", mandant.get(USTID));
+        assertEquals("BE", mandant.get(BUNDESLAND));
 
         var rechnung = invoiceData("567");
         assertEquals("2025-02-09", rechnung.get(RECHNUNGSDATUM));
