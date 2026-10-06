@@ -36,11 +36,31 @@ java -jar build/libs/erechnung-1.0.0.jar
 ```
 
 ### Command-Line Interface (CLI)
-The application provides a CLI for various operations.
+One Excel workbook belongs to one tenant. The workbook columns (`USTID`, `LAND`, `ZBED_TAGE`, `ZBED_TEXT`, `KLEINUNTERNEHMER`, `Nummernkreise`) are the invoice contract. The tool embeds an EN 16931 ZUGFeRD invoice into an existing visual PDF named `{Mandant}{Prefix}{Rechnungsnr}.pdf`.
 
-#### Example: Convert Excel to ZUGFeRD XML
+`erechnung.properties` in the working directory overrides the classpath file:
+- `erechnung.book.path` — tenant workbook
+- `erechnung.outboundInvoice.path` — directory that holds the visual PDFs
+
+#### Create a ZUGFeRD PDF
 ```bash
-java -jar build/libs/erechnung-1.0.0.jar convert -i input.xlsx -o output.xml
+java -jar build/libs/erechnung-1.0.0.jar -p -t 1 -c 1 -i 567
+```
+
+#### Check PDF/A-3 and the EN 16931 schematron
+Exit code 1 means the file is invalid.
+```bash
+java -jar build/libs/erechnung-1.0.0.jar -k invoice.zugferd.pdf
+```
+
+#### Extract the embedded XML
+```bash
+java -jar build/libs/erechnung-1.0.0.jar -x -f invoice.zugferd.pdf
+```
+
+#### Convert a PDF to PDF/A-3B
+```bash
+java -jar build/libs/erechnung-1.0.0.jar -a input.pdf -o output.pdf
 ```
 
 For a full list of commands and options, run:

@@ -25,16 +25,14 @@ public final class Configuration {
             throw new RuntimeException(e);
         }
         var userPropsPath = Path.of("erechnung.properties");
-        Properties userProperties = null;
         if (Files.exists(userPropsPath)) {
-            try (var inputStream = Files.newInputStream(userPropsPath)) {
-                userProperties = new Properties();
-                loadProperties(inputStream);
+            var userProperties = new Properties();
+            try (var inputStream = Files.newInputStream(userPropsPath);
+                 var reader = new InputStreamReader(inputStream, StandardCharsets.UTF_8)) {
+                userProperties.load(reader);
             } catch (IOException e) {
-                throw new RuntimeException(e);
+                throw new IllegalStateException("Could not read " + userPropsPath.toAbsolutePath(), e);
             }
-        }
-        if (null != userProperties) {
             PROPERTIES.putAll(userProperties);
         }
     }
@@ -54,11 +52,19 @@ public final class Configuration {
     }
 
     public static Path bookPath() {
-        return Path.of(get("erechnung.book.path"));
+        return requiredPath("erechnung.book.path");
     }
 
     public static Path outboundInvoicePath() {
-        return Path.of(get("erechnung.outboundInvoice.path"));
+        return requiredPath("erechnung.outboundInvoice.path");
+    }
+
+    private static Path requiredPath(String key) {
+        var value = get(key);
+        if (value.isBlank()) {
+            throw new IllegalStateException(key + " is not set. Add it to erechnung.properties.");
+        }
+        return Path.of(value);
     }
 
     private static String get(Object key) {

@@ -1,32 +1,53 @@
 package eu.artofcoding.erechnung.domain.zugferd;
 
 import eu.artofcoding.erechnung.application.IOUtils;
-import eu.artofcoding.erechnung.domain.data.Constants;
 import org.mustangproject.Invoice;
 import org.mustangproject.Item;
 import org.mustangproject.Product;
 import org.mustangproject.ZUGFeRD.IZUGFeRDExporter;
+import org.mustangproject.ZUGFeRD.PDFAConformanceLevel;
+import org.mustangproject.ZUGFeRD.Profiles;
 import org.mustangproject.ZUGFeRD.ZUGFeRDExporterFromPDFA;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.Map;
 
+import static eu.artofcoding.erechnung.domain.data.Constants.EN16931_PROFILE;
+import static eu.artofcoding.erechnung.domain.data.Constants.SMALL_BUSINESS_EXEMPTION;
+import static eu.artofcoding.erechnung.domain.data.Constants.TAX_EXEMPT;
+import static eu.artofcoding.erechnung.domain.data.Constants.TAX_STANDARD;
+import static eu.artofcoding.erechnung.domain.data.Constants.TAX_ZERO;
+import static eu.artofcoding.erechnung.domain.data.Constants.UNIT_PIECE;
+import static eu.artofcoding.erechnung.domain.data.ExcelColumns.ANZAHL;
+import static eu.artofcoding.erechnung.domain.data.ExcelColumns.BESCHREIBUNG;
+import static eu.artofcoding.erechnung.domain.data.ExcelColumns.BEZEICHNUNG_POSITION;
+import static eu.artofcoding.erechnung.domain.data.ExcelColumns.EINZELPREIS;
+import static eu.artofcoding.erechnung.domain.data.ExcelColumns.LEISTUNGSZEITRAUM_ENDE;
+import static eu.artofcoding.erechnung.domain.data.ExcelColumns.LEISTUNGSZEITRAUM_START;
+import static eu.artofcoding.erechnung.domain.data.ExcelColumns.MWST;
+import static eu.artofcoding.erechnung.domain.data.ExcelColumns.RECHNUNGSDATUM;
+import static eu.artofcoding.erechnung.domain.data.ExcelColumns.ZBED_TAGE;
+import static eu.artofcoding.erechnung.domain.data.ExcelColumns.ZBED_TEXT;
 import static eu.artofcoding.erechnung.domain.data.ExcelLookup.Types.INVOICES;
-import static eu.artofcoding.erechnung.domain.data.ExcelLookup.*;
+import static eu.artofcoding.erechnung.domain.data.ExcelLookup.customerData;
+import static eu.artofcoding.erechnung.domain.data.ExcelLookup.invoiceData;
+import static eu.artofcoding.erechnung.domain.data.ExcelLookup.lineItemsData;
+import static eu.artofcoding.erechnung.domain.data.ExcelLookup.numberRange;
+import static eu.artofcoding.erechnung.domain.data.PaymentDueDate.dueDate;
+import static eu.artofcoding.erechnung.domain.data.PaymentDueDate.parseDays;
+import static eu.artofcoding.erechnung.domain.data.PaymentDueDate.toDate;
 
 public final class OutboundInvoice {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(OutboundInvoice.class);
 
-    private final String tenantId;
-
-    private Tenant tenant;
+    private final Tenant tenant;
 
     private final String customerId;
 
@@ -39,7 +60,6 @@ public final class OutboundInvoice {
     private IZUGFeRDExporter zugferdExporter;
 
     public OutboundInvoice(String tenantId, String customerId, String invoiceId, Path invoicePdf, Path targetPdf) {
-        this.tenantId = tenantId;
         tenant = Tenant.of(tenantId);
         this.customerId = customerId;
         this.invoiceId = invoiceId;
@@ -47,30 +67,25 @@ public final class OutboundInvoice {
         this.targetPdf = targetPdf;
     }
 
-    private static BigDecimal calcGrossPrice(LineItem lineItem, Item item) {
-        var oper = lineItem.vat().divide(BigDecimal.valueOf(100), RoundingMode.CEILING);
-        var vatFactor = BigDecimal.valueOf(1).add(oper);
-        return item.getPrice().multiply(vatFactor);
-    }
-
     public void exportZugferdPdf() {
-        LOGGER.info("Creating ZUGFeRD for customer {} and invoice {}",
-                customerId, invoiceId);
+        LOGGER.info("Creating EN 16931 ZUGFeRD for customer {} and invoice {}", customerId, invoiceId);
         initZugferdExporter();
         zugferdExporter.setProducer(tenant.name())
                 .setCreator(System.getProperty("user.name"))
-                .setZUGFeRDVersion(2);
+                .setZUGFeRDVersion(2)
+                .setProfile(Profiles.getByName(EN16931_PROFILE))
+                .setConformanceLevel(PDFAConformanceLevel.BASIC);
         LOGGER.info("Writing ZUGFeRD-PDF {}", targetPdf);
         try {
             zugferdExporter.setTransaction(createInvoice())
                     .export(targetPdf.toAbsolutePath().toString());
-        } catch (Exception e) {
-            throw new RuntimeException(e);
+        } catch (IOException e) {
+            throw new IllegalStateException("Could not write ZUGFeRD PDF " + targetPdf, e);
         } finally {
             try {
                 zugferdExporter.close();
             } catch (IOException e) {
-                LOGGER.error("", e);
+                LOGGER.error("Could not close ZUGFeRD exporter", e);
             }
         }
     }
@@ -82,55 +97,71 @@ public final class OutboundInvoice {
         try {
             Files.write(xmlPath, zugferdExporter.getProvider().getXML());
         } catch (IOException e) {
-            throw new RuntimeException(e);
+            throw new IllegalStateException("Could not write ZUGFeRD XML " + xmlPath, e);
         }
         LOGGER.info("Saved ZUGFeRD-XML at {}", xmlPath.toAbsolutePath());
     }
 
     private Invoice createInvoice() {
-        var customer = ZugferdConverter.customerAsTradeParty(customerId);
+        var customerRow = customerData(customerId);
         var outboundInvoice = invoiceData(invoiceId);
-        var invoiceDate = ZugferdConverter.parseToDate(outboundInvoice.get("RECHNUNGSDATUM"));
-        var deliveryPeriodStart = ZugferdConverter.parseToDate(outboundInvoice.get("LEISTUNGSZEITRAUM START"));
-        var deliveryPeriodEnd = ZugferdConverter.parseToDate(outboundInvoice.get("LEISTUNGSZEITRAUM ENDE"));
+        var invoiceDate = LocalDate.parse(outboundInvoice.get(RECHNUNGSDATUM));
+        var due = dueDate(invoiceDate, parseDays(customerRow.get(ZBED_TAGE)));
         var invoice = new Invoice()
                 .setNumber(numberRange(INVOICES) + invoiceId)
-                .setIssueDate(invoiceDate)
-                .setDetailedDeliveryPeriod(deliveryPeriodStart, deliveryPeriodEnd)
-                .setDueDate(Constants.TEN_WORKDAYS_LATER_ASDATE)
+                .setIssueDate(toDate(invoiceDate))
+                .setDetailedDeliveryPeriod(
+                        ZugferdConverter.parseToDate(outboundInvoice.get(LEISTUNGSZEITRAUM_START)),
+                        ZugferdConverter.parseToDate(outboundInvoice.get(LEISTUNGSZEITRAUM_ENDE)))
+                .setDueDate(toDate(due))
                 .setSender(ZugferdConverter.tenantAsTradeParty(tenant))
-                .setRecipient(customer)
+                .setRecipient(ZugferdConverter.customerAsTradeParty(customerId))
                 .setCurrency("EUR");
+        var paymentText = customerRow.get(ZBED_TEXT);
+        if (paymentText != null && !paymentText.isBlank()) {
+            invoice.setPaymentTermDescription(paymentText);
+        }
         lineItemsData(invoiceId)
                 .stream()
                 .map(this::toLineItem)
                 .map(this::toItem)
                 .forEachOrdered(invoice::addItem);
-        // TODO Check invoice data
-        //var tc = new TransactionCalculator(invoice); tc.getGrandTotal();
         return invoice;
     }
 
     private LineItem toLineItem(Map<String, String> data) {
-        var quantity = Double.parseDouble(data.get("ANZAHL"));
-        var price = Double.parseDouble(data.get("EINZELPREIS"));
-        BigDecimal vat;
+        var quantity = decimal(data.get(ANZAHL), ANZAHL);
+        var price = decimal(data.get(EINZELPREIS), EINZELPREIS);
         if (tenant.smallBusiness()) {
-            vat = BigDecimal.ZERO;
-        } else {
-            vat = BigDecimal.valueOf(Double.parseDouble(data.get("MWST")));
+            return LineItem.of(quantity, data.get(BEZEICHNUNG_POSITION), data.get(BESCHREIBUNG), price,
+                    BigDecimal.ZERO, true);
         }
-        return LineItem.of(quantity, data.get("BEZEICHNUNG"), data.get("BESCHREIBUNG"), price, vat);
+        return LineItem.of(quantity, data.get(BEZEICHNUNG_POSITION), data.get(BESCHREIBUNG), price,
+                decimal(data.get(MWST), MWST), false);
     }
 
     private Item toItem(LineItem lineItem) {
-        var product = new Product(lineItem.name(), lineItem.description(), Constants.UNIT_PIECE, lineItem.vat());
-        product.setTaxCategoryCode("S");
-        var item = new Item(product, BigDecimal.valueOf(lineItem.einzelpreis()), BigDecimal.valueOf(lineItem.anzahl()));
-        item.setGrossPrice(calcGrossPrice(lineItem, item));
-        item.setTax(item.getGrossPrice().subtract(item.getPrice()));
-        item.setLineTotalAmount(item.getGrossPrice());
-        return item;
+        var product = new Product(lineItem.name(), lineItem.description(), UNIT_PIECE, lineItem.vatPercent());
+        if (lineItem.exempt()) {
+            product.setTaxCategoryCode(TAX_EXEMPT);
+            product.setTaxExemptionReason(SMALL_BUSINESS_EXEMPTION);
+        } else if (lineItem.vatPercent().signum() == 0) {
+            product.setTaxCategoryCode(TAX_ZERO);
+        } else {
+            product.setTaxCategoryCode(TAX_STANDARD);
+        }
+        return new Item(product, lineItem.unitPrice(), lineItem.quantity());
+    }
+
+    private static BigDecimal decimal(String raw, String field) {
+        if (raw == null || raw.isBlank()) {
+            throw new IllegalArgumentException(field + " is empty");
+        }
+        try {
+            return new BigDecimal(raw.trim().replace(',', '.'));
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(field + " is not a number: " + raw, e);
+        }
     }
 
     private void initZugferdExporter() {
@@ -139,7 +170,7 @@ public final class OutboundInvoice {
             zugferdExporter = new ZUGFeRDExporterFromPDFA().load(pdfBinary);
             zugferdExporter.disableAutoClose(false);
         } catch (IOException e) {
-            throw new RuntimeException(e);
+            throw new IllegalStateException("Could not read invoice PDF " + invoicePdf, e);
         }
     }
 
