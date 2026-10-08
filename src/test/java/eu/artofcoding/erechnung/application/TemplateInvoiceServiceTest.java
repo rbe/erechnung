@@ -37,7 +37,7 @@ class TemplateInvoiceServiceTest {
                 if (!content.contains("RE-100")) {
                     throw new IllegalStateException("template was not filled");
                 }
-                Files.copy(fixture, pdf);
+                Files.copy(fixture, pdf, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             } catch (Exception e) {
                 throw new IllegalStateException(e);
             }
