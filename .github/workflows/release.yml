@@ -1,0 +1,32 @@
+# Builds the runnable shadow JAR and attaches it to a GitHub release.
+# This app is a command-line tool, not a library, so it is not published to GitHub Packages.
+
+name: Release
+
+on:
+  release:
+    types: [created]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up JDK 21
+      uses: actions/setup-java@v4
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@af1da67850ed9a4cedd57bfd976089dd991e2582 # v4.0.0
+    - name: Build with Gradle
+      run: ./gradlew build
+    - name: Attach the runnable JAR to the release
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        jar=$(find build/libs -name 'erechnung-*.jar' ! -name '*-original.jar' -print)
+        test -n "$jar"
+        gh release upload "${{ github.event.release.tag_name }}" "$jar" --clobber
