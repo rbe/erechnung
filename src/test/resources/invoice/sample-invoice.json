@@ -1,0 +1,45 @@
+{
+  "invoiceNumber": "RE-100",
+  "issueDate": "2026-03-01",
+  "deliveryPeriodStart": "2026-02-01",
+  "deliveryPeriodEnd": "2026-02-28",
+  "dueDate": "2026-03-15",
+  "currency": "EUR",
+  "seller": {
+    "name": "Muster GmbH",
+    "address": "Hauptstrasse 1",
+    "zip": "10115",
+    "city": "Berlin",
+    "country": "DE",
+    "contact": "Max Mustermann",
+    "taxId": "12/345/67890",
+    "vatId": "DE136695976",
+    "iban": "DE89370400440532013000",
+    "bic": "COBADEFFXXX",
+    "smallBusiness": false
+  },
+  "buyer": {
+    "id": "K-100",
+    "name": "Kunde GmbH",
+    "address": "Nebenweg 2",
+    "zip": "20095",
+    "city": "Hamburg",
+    "country": "DE",
+    "contactName": "Erika Beispiel",
+    "email": "erika@example.com"
+  },
+  "lines": [
+    {
+      "quantity": 2,
+      "name": "Beratung",
+      "description": "Stunden",
+      "unitPrice": 100.00,
+      "vatPercent": 19
+    }
+  ],
+  "totals": {
+    "net": 200.00,
+    "tax": 38.00,
+    "gross": 238.00
+  }
+}
