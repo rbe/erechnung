@@ -9,8 +9,10 @@ The application also includes a command-line interface built with Picocli.
 - **Language:** Java
 - **Build System:** Gradle 9.8.1 (Kotlin DSL)
 - **Key Libraries:**
-  - `org.mustangproject:library`: For ZUGFeRD/Factur-X e-invoice generation and reading.
-  - `org.apache.poi:poi-ooxml`: For reading and writing Microsoft Excel files.
+ - `org.mustangproject:library`: For ZUGFeRD/Factur-X e-invoice generation and reading.
+ - `org.mustangproject:validator`: For validating a ZUGFeRD/Factur-X PDF or XML file.
+ - `com.fasterxml.jackson.core:jackson-databind`: For the Writer-template invoice JSON.
+ - `org.apache.poi:poi-ooxml`: For reading and writing Microsoft Excel files.
   - `info.picocli:picocli`: For command-line argument parsing.
   - `org.slf4j` & `log4j`: For logging.
 - **Testing:** JUnit 5, XMLUnit.
@@ -36,6 +38,8 @@ java -jar build/libs/erechnung-1.0.0.jar
 ```
 
 ### Command-Line Interface (CLI)
+Pass one operation per invocation.
+
 One Excel workbook belongs to one tenant. The workbook columns (`BUNDESLAND`, `USTID`, `LAND`, `ZBED_TAGE`, `ZBED_TEXT`, `KLEINUNTERNEHMER`, `Nummernkreise`) are the invoice contract. `BUNDESLAND` is the tenant's state (`BE`, `NW`, …) and selects which public holidays move the due date. The tool embeds an EN 16931 ZUGFeRD invoice into an existing visual PDF named `{Mandant}{Prefix}{Rechnungsnr}.pdf`.
 
 `erechnung.properties` in the working directory overrides the classpath file:
@@ -62,6 +66,15 @@ java -jar build/libs/erechnung-1.0.0.jar -x -f invoice.zugferd.pdf
 ```bash
 java -jar build/libs/erechnung-1.0.0.jar -a input.pdf -o output.pdf
 ```
+
+#### Writer template and JSON
+Fill a LibreOffice Writer template from invoice JSON, convert it to PDF/A-3 with LibreOffice (`soffice` on `PATH`, or the `SOFFICE` variable), embed Factur-X / ZUGFeRD XML from the same JSON, and validate the PDF. Placeholder names are the constants in `eu.artofcoding.erechnung.domain.invoice.TemplateFields`. Put every `${line.*}` placeholder in one table row. Samples live in `examples/`.
+
+```bash
+java -jar build/libs/erechnung-1.0.0.jar -w -j examples/invoice.json -d examples/invoice-template.odt -u invoice.pdf
+```
+
+LibreOffice is required for that command. Unit tests cover template filling, XML, and validation without installing it.
 
 For a full list of commands and options, run:
 ```bash
