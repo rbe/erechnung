@@ -7,7 +7,7 @@ The application also includes a command-line interface built with Picocli.
 
 ## Tech Stack
 - **Language:** Java
-- **Build System:** Gradle (Kotlin DSL)
+- **Build System:** Gradle 9.8.1 (Kotlin DSL)
 - **Key Libraries:**
  - `org.mustangproject:library`: For ZUGFeRD/Factur-X e-invoice generation and reading.
  - `org.mustangproject:validator`: For validating a ZUGFeRD/Factur-X PDF or XML file.
@@ -27,7 +27,7 @@ The application also includes a command-line interface built with Picocli.
 ### Build
 To build the project and create a shadow JAR (fat JAR):
 ```bash
-./gradlew clean build shadowJar
+./gradlew clean build
 ```
 
 ### Run
@@ -38,13 +38,33 @@ java -jar build/libs/erechnung-1.0.0.jar
 ```
 
 ### Command-Line Interface (CLI)
-The application provides a CLI for various operations. Pass one operation per invocation.
+Pass one operation per invocation.
 
-#### Excel invoice list
-Invoice rows come from the Excel book in `erechnung.properties` (`erechnung.book.path`). The visual PDF is `{number range}{invoice id}.pdf` under `erechnung.outboundInvoice.path`. This command embeds ZUGFeRD XML into that PDF. It does not validate it; `-k` / `--check` is a separate totals check.
+One Excel workbook belongs to one tenant. The workbook columns (`BUNDESLAND`, `USTID`, `LAND`, `ZBED_TAGE`, `ZBED_TEXT`, `KLEINUNTERNEHMER`, `Nummernkreise`) are the invoice contract. `BUNDESLAND` is the tenant's state (`BE`, `NW`, …) and selects which public holidays move the due date. The tool embeds an EN 16931 ZUGFeRD invoice into an existing visual PDF named `{Mandant}{Prefix}{Rechnungsnr}.pdf`.
 
+`erechnung.properties` in the working directory overrides the classpath file:
+- `erechnung.book.path` — tenant workbook
+- `erechnung.outboundInvoice.path` — directory that holds the visual PDFs
+
+#### Create a ZUGFeRD PDF
 ```bash
 java -jar build/libs/erechnung-1.0.0.jar -p -t 1 -c 1 -i 567
+```
+
+#### Check PDF/A-3 and the EN 16931 schematron
+Exit code 1 means the file is invalid.
+```bash
+java -jar build/libs/erechnung-1.0.0.jar -k invoice.zugferd.pdf
+```
+
+#### Extract the embedded XML
+```bash
+java -jar build/libs/erechnung-1.0.0.jar -x -f invoice.zugferd.pdf
+```
+
+#### Convert a PDF to PDF/A-3B
+```bash
+java -jar build/libs/erechnung-1.0.0.jar -a input.pdf -o output.pdf
 ```
 
 #### Writer template and JSON
@@ -64,7 +84,7 @@ java -jar build/libs/erechnung-1.0.0.jar --help
 ## Configuration
 - **Group:** `eu.artofcoding.erechnung`
 - **Version:** `1.0.0`
-- **Java Version:** Configured via Gradle (defaulting to toolchain or system Java).
+- **Java Version:** 25 (Gradle toolchain, source compatibility, and target compatibility).
 
 ---
 

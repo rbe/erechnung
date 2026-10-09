@@ -1,6 +1,5 @@
 package eu.artofcoding.erechnung.application;
 
-import eu.artofcoding.erechnung.domain.InvoiceException;
 import eu.artofcoding.erechnung.domain.impl.Domain;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -10,9 +9,10 @@ import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 
 import java.nio.file.Path;
+import java.util.concurrent.Callable;
 
-@Command(name = "ERechnung", mixinStandardHelpOptions = true, version = "1.0")
-public class Main implements Runnable {
+@Command(name = "ERechnung", mixinStandardHelpOptions = true, version = "1.0.0")
+public class Main implements Callable<Integer> {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(Main.class);
 
@@ -37,45 +37,52 @@ public class Main implements Runnable {
     }
 
     @Override
-    public void run() {
-        if (selectedModeCount() > 1) {
-            throw new InvoiceException("Specify only one operation per invocation");
+    public Integer call() {
+        var selected = 0;
+        if (createZugferdPdfParameters != null) {
+            selected++;
+        }
+        if (extractZugferdPdfParameters != null) {
+            selected++;
+        }
+        if (checkZugferdPdfParameters != null) {
+            selected++;
+        }
+        if (convertPdfAParameters != null) {
+            selected++;
+        }
+        if (fromTemplateParameters != null) {
+            selected++;
+        }
+        if (selected == 0) {
+            LOGGER.error("No operation selected. Run with --help.");
+            return 2;
+        }
+        if (selected > 1) {
+            LOGGER.error("Choose one operation: create (-p), extract (-x), check (-k), PDF/A (-a), or Writer template (-w).");
+            return 2;
         }
         var domain = new Domain();
-        if (null != createZugferdPdfParameters) {
+        if (createZugferdPdfParameters != null) {
             domain.createZugferdPdf(createZugferdPdfParameters.tenantId,
                     createZugferdPdfParameters.customerId, createZugferdPdfParameters.invoiceId);
-        } else if (null != extractZugferdPdfParameters) {
-            domain.extractZugferdXml(extractZugferdPdfParameters.invoicePdf);
-        } else if (null != checkZugferdPdfParameters) {
-            domain.checkZugferdPdf(checkZugferdPdfParameters.invoicePdf);
-        } else if (null != convertPdfAParameters) {
-            domain.convertPdfToPdfA(convertPdfAParameters.sourcePdf, convertPdfAParameters.targetPdf);
-        } else if (null != fromTemplateParameters) {
+        } else if (extractZugferdPdfParameters != null) {
+            if (!domain.extractZugferdXml(extractZugferdPdfParameters.invoicePdf)) {
+                return 1;
+            }
+        } else if (checkZugferdPdfParameters != null) {
+            var outcome = domain.checkZugferdPdf(checkZugferdPdfParameters.invoicePdf);
+            if (!outcome.valid()) {
+                return 1;
+            }
+        } else if (fromTemplateParameters != null) {
             new TemplateInvoiceService().createValidatedZugferdPdf(
                     fromTemplateParameters.json, fromTemplateParameters.template, fromTemplateParameters.output);
+        } else {
+            domain.convertPdfToPdfA(convertPdfAParameters.sourcePdf, convertPdfAParameters.targetPdf);
         }
         LOGGER.info("Done");
-    }
-
-    private int selectedModeCount() {
-        var count = 0;
-        if (null != createZugferdPdfParameters) {
-            count++;
-        }
-        if (null != extractZugferdPdfParameters) {
-            count++;
-        }
-        if (null != checkZugferdPdfParameters) {
-            count++;
-        }
-        if (null != convertPdfAParameters) {
-            count++;
-        }
-        if (null != fromTemplateParameters) {
-            count++;
-        }
-        return count;
+        return 0;
     }
 
     static class CreateZugferdPdfParameters {
@@ -106,7 +113,7 @@ public class Main implements Runnable {
 
     static class CheckZugferdPdfParameters {
 
-        @Option(names = {"-k", "--check"}, description = "Check ZUGFeRD-PDF", required = true)
+        @Option(names = {"-k", "--check"}, description = "Check ZUGFeRD-PDF (PDF/A-3 and EN 16931). Exits with code 1 when invalid.", required = true)
         private Path invoicePdf;
 
     }
@@ -129,7 +136,7 @@ public class Main implements Runnable {
 
     static class ConvertPdfAParameters {
 
-        @Option(names = {"-a", "--pdfa"}, description = "Convert PDF to PDF/A", required = true)
+        @Option(names = {"-a", "--pdfa"}, description = "Convert PDF to PDF/A-3B", required = true)
         private Path sourcePdf;
 
         @Option(names = {"-o", "--out"}, description = "Output PDF/A file", required = false)

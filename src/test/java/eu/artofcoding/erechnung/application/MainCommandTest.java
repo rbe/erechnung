@@ -76,14 +76,19 @@ class MainCommandTest {
     @Test
     @DisplayName("rejects an invocation that combines two operations")
     void should_reject_when_two_operations_are_combined() {
-        var err = new StringWriter();
-        var command = new CommandLine(new Main());
-        command.setErr(new PrintWriter(err, true));
+        var err = new java.io.ByteArrayOutputStream();
+        var previous = System.err;
+        System.setErr(new java.io.PrintStream(err, true));
+        int code;
+        try {
+            code = new CommandLine(new Main()).execute(
+                    "-w", "-j", "invoice.json", "-d", "template.odt", "-u", "out.pdf", "-k", "other.pdf");
+        } finally {
+            System.setErr(previous);
+        }
 
-        var code = command.execute("-w", "-j", "invoice.json", "-d", "template.odt", "-u", "out.pdf", "-k", "other.pdf");
-
-        assertEquals(1, code);
-        assertTrue(err.toString().contains("only one operation"));
+        assertEquals(2, code);
+        assertTrue(err.toString().contains("Choose one operation"));
     }
 
 }
