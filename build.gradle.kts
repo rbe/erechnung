@@ -5,8 +5,8 @@ plugins {
     id("java")
     id("application")
     id("com.github.ben-manes.versions") version "0.52.0"
-    id("com.gradleup.shadow") version "8.3.5"
-    id("org.graalvm.buildtools.native") version "0.9.28"
+    id("com.gradleup.shadow") version "8.3.11"
+    id("org.graalvm.buildtools.native") version "1.1.14"
 }
 
 group = "eu.artofcoding.erechnung"
@@ -16,15 +16,13 @@ repositories {
     mavenCentral()
 }
 
-// Disable explicit toolchain requests. If you don't have GraalVM installed locally,
-// Gradle will not be able to find it automatically without proper toolchain setup.
-// However, the toolchain setup is crashing the plugin. Let's revert to a state where we 
-// explicitly define GRAALVM_HOME or let the plugin fail gracefully to prompt for a local install.
-// java {
-//     toolchain {
-//         languageVersion.set(JavaLanguageVersion.of(21))
-//     }
-// }
+java {
+    toolchain {
+        languageVersion.set(JavaLanguageVersion.of(25))
+    }
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}
 
 dependencies {
     // Mustang

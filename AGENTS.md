@@ -7,7 +7,7 @@ The application also includes a command-line interface built with Picocli.
 
 ## Tech Stack
 - **Language:** Java
-- **Build System:** Gradle (Kotlin DSL)
+- **Build System:** Gradle 9.8.1 (Kotlin DSL)
 - **Key Libraries:**
   - `org.mustangproject:library`: For ZUGFeRD/Factur-X e-invoice generation and reading.
   - `org.apache.poi:poi-ooxml`: For reading and writing Microsoft Excel files.
@@ -71,7 +71,7 @@ java -jar build/libs/erechnung-1.0.0.jar --help
 ## Configuration
 - **Group:** `eu.artofcoding.erechnung`
 - **Version:** `1.0.0`
-- **Java Version:** Configured via Gradle (defaulting to toolchain or system Java).
+- **Java Version:** 25 (Gradle toolchain, source compatibility, and target compatibility).
 
 ---
 
