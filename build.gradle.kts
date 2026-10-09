@@ -37,6 +37,8 @@ dependencies {
     // Tests
     testImplementation(platform("org.junit:junit-bom:5.10.0"))
     testImplementation("org.junit.jupiter:junit-jupiter")
+    // Gradle 9 no longer puts the JUnit Platform launcher on the test classpath.
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation("org.mockito:mockito-core:5.11.0")
     testImplementation("org.mockito:mockito-junit-jupiter:5.11.0")
     testImplementation("org.xmlunit:xmlunit-assertj:2.8.2")
@@ -76,7 +78,7 @@ tasks {
 }
 
 graalvmNative {
-    // Disable toolchain detection to stop the javaLauncher crash
+    // A jar build must not require a local GraalVM install.
     toolchainDetection.set(false)
     
     binaries {
