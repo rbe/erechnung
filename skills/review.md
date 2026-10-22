@@ -7,7 +7,7 @@
 - **Error handling**: Are exceptions meaningful and propagated appropriately?
 - **Logging**: Are important operations logged at the right level?
 - **Tests**: Are new code paths covered by tests?
-- **Build**: Does `./gradlew clean build` pass without warnings?
+- **Build**: Does `make` (build and test) pass without warnings?
 
 ## What to Flag
 - Business logic inside CLI command classes.
