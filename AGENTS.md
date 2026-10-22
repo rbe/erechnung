@@ -25,14 +25,27 @@ The application also includes a command-line interface built with Picocli.
 ## Build and Run
 
 ### Build
-To build the project and create a shadow JAR (fat JAR):
+Local build and test use the Makefile (BSD make on macOS, GNU make on Linux). Recipes call the Gradle wrapper, so a system Gradle install is not required. Java 25 is required. LibreOffice is not required for these targets.
+
 ```bash
-./gradlew clean build
+make
 ```
+
+That default runs `build` and `test`. Other targets:
+
+```bash
+make build
+make test
+make package
+```
+
+`make package` writes the runnable shadow JAR to `build/libs/erechnung-1.0.0.jar`.
+
+`make publish` attaches that JAR to an existing GitHub release. It is not part of `make`. Set `RELEASE_TAG` to the release tag and `GH_TOKEN` or `GITHUB_TOKEN` to a token with contents write permission. The token is not printed. `gh` must be on `PATH`. CI runs it only from a manual workflow dispatch that sets `release_tag`, or from the Release workflow when a GitHub release is created. It does not publish to Maven Central.
 
 ### Run
 The main class is configured as `eu.artofcoding.erechnung.application.Main`.
-After building the shadow JAR, you can run it using:
+After `make package`, you can run the shadow JAR using:
 ```bash
 java -jar build/libs/erechnung-1.0.0.jar
 ```
