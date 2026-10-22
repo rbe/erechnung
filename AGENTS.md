@@ -7,10 +7,12 @@ The application also includes a command-line interface built with Picocli.
 
 ## Tech Stack
 - **Language:** Java
-- **Build System:** Gradle (Kotlin DSL)
+- **Build System:** Gradle 9.8.1 (Kotlin DSL)
 - **Key Libraries:**
-  - `org.mustangproject:library`: For ZUGFeRD/Factur-X e-invoice generation and reading.
-  - `org.apache.poi:poi-ooxml`: For reading and writing Microsoft Excel files.
+ - `org.mustangproject:library`: For ZUGFeRD/Factur-X e-invoice generation and reading.
+ - `org.mustangproject:validator`: For validating a ZUGFeRD/Factur-X PDF or XML file.
+ - `com.fasterxml.jackson.core:jackson-databind`: For the Writer-template invoice JSON.
+ - `org.apache.poi:poi-ooxml`: For reading and writing Microsoft Excel files.
   - `info.picocli:picocli`: For command-line argument parsing.
   - `org.slf4j` & `log4j`: For logging.
 - **Testing:** JUnit 5, XMLUnit.
@@ -23,25 +25,69 @@ The application also includes a command-line interface built with Picocli.
 ## Build and Run
 
 ### Build
-To build the project and create a shadow JAR (fat JAR):
+Local build and test use the Makefile (BSD make on macOS, GNU make on Linux). Recipes call the Gradle wrapper, so a system Gradle install is not required. Java 25 is required. LibreOffice is not required for these targets.
+
 ```bash
-./gradlew clean build shadowJar
+make
 ```
+
+That default runs `build` and `test`. Other targets:
+
+```bash
+make build
+make test
+make package
+```
+
+`make package` writes the runnable shadow JAR to `build/libs/erechnung-1.0.0.jar`.
+
+`make publish` attaches that JAR to an existing GitHub release. It is not part of `make`. Set `RELEASE_TAG` to the release tag and `GH_TOKEN` or `GITHUB_TOKEN` to a token with contents write permission. The token is not printed. `gh` must be on `PATH`. CI runs it only from a manual workflow dispatch that sets `release_tag`, or from the Release workflow when a GitHub release is created. It does not publish to Maven Central.
 
 ### Run
 The main class is configured as `eu.artofcoding.erechnung.application.Main`.
-After building the shadow JAR, you can run it using:
+After `make package`, you can run the shadow JAR using:
 ```bash
 java -jar build/libs/erechnung-1.0.0.jar
 ```
 
 ### Command-Line Interface (CLI)
-The application provides a CLI for various operations.
+Pass one operation per invocation.
 
-#### Example: Convert Excel to ZUGFeRD XML
+One Excel workbook belongs to one tenant. The workbook columns (`BUNDESLAND`, `USTID`, `LAND`, `ZBED_TAGE`, `ZBED_TEXT`, `KLEINUNTERNEHMER`, `Nummernkreise`) are the invoice contract. `BUNDESLAND` is the tenant's state (`BE`, `NW`, …) and selects which public holidays move the due date. The tool embeds an EN 16931 ZUGFeRD invoice into an existing visual PDF named `{Mandant}{Prefix}{Rechnungsnr}.pdf`.
+
+`erechnung.properties` in the working directory overrides the classpath file:
+- `erechnung.book.path` — tenant workbook
+- `erechnung.outboundInvoice.path` — directory that holds the visual PDFs
+
+#### Create a ZUGFeRD PDF
 ```bash
-java -jar build/libs/erechnung-1.0.0.jar convert -i input.xlsx -o output.xml
+java -jar build/libs/erechnung-1.0.0.jar -p -t 1 -c 1 -i 567
 ```
+
+#### Check PDF/A-3 and the EN 16931 schematron
+Exit code 1 means the file is invalid.
+```bash
+java -jar build/libs/erechnung-1.0.0.jar -k invoice.zugferd.pdf
+```
+
+#### Extract the embedded XML
+```bash
+java -jar build/libs/erechnung-1.0.0.jar -x -f invoice.zugferd.pdf
+```
+
+#### Convert a PDF to PDF/A-3B
+```bash
+java -jar build/libs/erechnung-1.0.0.jar -a input.pdf -o output.pdf
+```
+
+#### Writer template and JSON
+Fill a LibreOffice Writer template from invoice JSON, convert it to PDF/A-3 with LibreOffice (`soffice` on `PATH`, or the `SOFFICE` variable), embed Factur-X / ZUGFeRD XML from the same JSON, and validate the PDF. Placeholder names are the constants in `eu.artofcoding.erechnung.domain.invoice.TemplateFields`. Put every `${line.*}` placeholder in one table row. Samples live in `examples/`.
+
+```bash
+java -jar build/libs/erechnung-1.0.0.jar -w -j examples/invoice.json -d examples/invoice-template.odt -u invoice.pdf
+```
+
+LibreOffice is required for that command. Unit tests cover template filling, XML, and validation without installing it.
 
 For a full list of commands and options, run:
 ```bash
@@ -51,7 +97,7 @@ java -jar build/libs/erechnung-1.0.0.jar --help
 ## Configuration
 - **Group:** `eu.artofcoding.erechnung`
 - **Version:** `1.0.0`
-- **Java Version:** Configured via Gradle (defaulting to toolchain or system Java).
+- **Java Version:** 25 (Gradle toolchain, source compatibility, and target compatibility).
 
 ---
 

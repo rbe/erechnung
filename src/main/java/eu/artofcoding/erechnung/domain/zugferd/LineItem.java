@@ -2,10 +2,12 @@ package eu.artofcoding.erechnung.domain.zugferd;
 
 import java.math.BigDecimal;
 
-record LineItem(double anzahl, String name, String description, double einzelpreis, BigDecimal vat) {
+record LineItem(BigDecimal quantity, String name, String description, BigDecimal unitPrice, BigDecimal vatPercent,
+                boolean exempt) {
 
-    static LineItem of(double anzahl, String bezeichnung, String beschreibung, double einzelpreis, BigDecimal mwst) {
-        return new LineItem(anzahl, bezeichnung, beschreibung, einzelpreis, mwst);
+    static LineItem of(BigDecimal quantity, String name, String description, BigDecimal unitPrice,
+                       BigDecimal vatPercent, boolean exempt) {
+        return new LineItem(quantity, name, description, unitPrice, vatPercent, exempt);
     }
 
 }

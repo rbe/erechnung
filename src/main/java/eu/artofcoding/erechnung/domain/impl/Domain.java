@@ -1,11 +1,15 @@
 package eu.artofcoding.erechnung.domain.impl;
 
 import eu.artofcoding.erechnung.application.Configuration;
+import eu.artofcoding.erechnung.application.PdfUtils;
 import eu.artofcoding.erechnung.domain.zugferd.InboundInvoice;
 import eu.artofcoding.erechnung.domain.zugferd.OutboundInvoice;
+import eu.artofcoding.erechnung.domain.zugferd.ValidationOutcome;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.regex.Pattern;
 
@@ -31,29 +35,44 @@ public final class Domain {
         return resolvedPath;
     }
 
+    /**
+     * Embeds an EN 16931 invoice for {@code invoiceId} into the visual PDF
+     * {@code {number range}{invoiceId}.pdf} under the configured outbound directory.
+     */
     public void createZugferdPdf(String tenantId, String customerId, String invoiceId) {
         var invoicePdf = outboundInvoicePdfPath(invoiceId);
-        var pdfA = eu.artofcoding.erechnung.application.PdfUtils.ensurePdfA(invoicePdf);
+        if (!Files.isRegularFile(invoicePdf)) {
+            throw new IllegalArgumentException("Invoice PDF not found: " + invoicePdf);
+        }
+        var pdfA = PdfUtils.ensurePdfA(invoicePdf);
         var targetPdf = eu.artofcoding.erechnung.application.IOUtils.changeExtension(invoicePdf, "zugferd.pdf");
-        var rechnung = new OutboundInvoice(tenantId, customerId, invoiceId, pdfA, targetPdf);
-        rechnung.exportZugferdPdf();
+        try {
+            var rechnung = new OutboundInvoice(tenantId, customerId, invoiceId, pdfA, targetPdf);
+            rechnung.exportZugferdPdf();
+        } finally {
+            if (!pdfA.equals(invoicePdf)) {
+                try {
+                    Files.deleteIfExists(pdfA);
+                } catch (IOException e) {
+                    LOGGER.warn("Could not delete temporary PDF/A file {}", pdfA, e);
+                }
+            }
+        }
     }
 
-    public void extractZugferdXml(Path invoicePdf) {
-        var rechnung = new InboundInvoice(invoicePdf);
-        rechnung.extractZugferdXml();
+    public boolean extractZugferdXml(Path invoicePdf) {
+        return new InboundInvoice(invoicePdf).extractZugferdXml();
     }
 
-    public void checkZugferdPdf(Path invoicePdf) {
-        var rechnung = new InboundInvoice(invoicePdf);
-        rechnung.checkZugferdInvoice();
+    public ValidationOutcome checkZugferdPdf(Path invoicePdf) {
+        return new InboundInvoice(invoicePdf).checkZugferdInvoice();
     }
 
     public void convertPdfToPdfA(Path sourcePdf, Path targetPdf) {
         if (targetPdf == null) {
             targetPdf = eu.artofcoding.erechnung.application.IOUtils.changeExtension(sourcePdf, "pdfa.pdf");
         }
-        eu.artofcoding.erechnung.application.PdfUtils.convertToPdfA(sourcePdf, targetPdf);
+        PdfUtils.convertToPdfA(sourcePdf, targetPdf);
     }
 
 }
