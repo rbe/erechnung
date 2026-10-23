@@ -1,14 +1,5 @@
 # E-Rechnung
 
-@gradle/SKILL.md
-@src/main/java/eu/artofcoding/erechnung/application/SKILL.md
-@src/main/java/eu/artofcoding/erechnung/domain/SKILL.md
-@skills/architecture.md
-@skills/development.md
-@skills/testing.md
-@skills/review.md
-@skills/documentation.md
-
 Java application for electronic invoices (E-Rechnung). Group `eu.artofcoding.erechnung`, version `1.0.0`. When the tech stack or project structure changes, update this file.
 
 ## Tech stack
