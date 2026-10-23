@@ -16,12 +16,24 @@ class DomainTest {
         method.setAccessible(true);
 
         String[] maliciousInputs = {
+            null,
             "../../../etc/passwd",
             "..\\..\\windows\\system32",
             "/absolute/path",
             "C:\\absolute\\path",
             "valid_part/../invalid_part",
-            "valid_part\\..\\invalid_part"
+            "valid_part\\..\\invalid_part",
+            "invoice.pdf",
+            "invoice*",
+            "invoice?",
+            "invoice:",
+            "invoice|",
+            "invoice<",
+            "invoice>",
+            "invoice\"",
+            "invoiceId with spaces",
+            "invoiceId\nnewline",
+            "invoiceId\0nullbyte"
         };
 
         for (String input : maliciousInputs) {

@@ -11,6 +11,7 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.regex.Pattern;
 
 import static eu.artofcoding.erechnung.domain.data.ExcelLookup.Types.INVOICES;
 import static eu.artofcoding.erechnung.domain.data.ExcelLookup.numberRange;
@@ -19,8 +20,10 @@ public final class Domain {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(Domain.class);
 
+    private static final Pattern ALPHANUMERIC_PATTERN = Pattern.compile("^[a-zA-Z0-9]+$");
+
     private static Path outboundInvoicePdfPath(String invoiceId) {
-        if (invoiceId == null || invoiceId.contains("..") || invoiceId.contains("/") || invoiceId.contains("\\")) {
+        if (invoiceId == null || !ALPHANUMERIC_PATTERN.matcher(invoiceId).matches()) {
             throw new IllegalArgumentException("Invalid invoiceId: Potential path traversal attempt");
         }
         var filename = "%s%s.pdf".formatted(numberRange(INVOICES), invoiceId);
