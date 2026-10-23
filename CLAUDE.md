@@ -1,9 +1,0 @@
-@AGENTS.md
-@gradle/SKILL.md
-@src/main/java/eu/artofcoding/erechnung/application/SKILL.md
-@src/main/java/eu/artofcoding/erechnung/domain/SKILL.md
-@skills/architecture.md
-@skills/development.md
-@skills/testing.md
-@skills/review.md
-@skills/documentation.md
