@@ -1,16 +1,23 @@
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import org.gradle.jvm.tasks.Jar
+import org.gradle.testing.jacoco.tasks.JacocoReport
 
 plugins {
     id("java")
     id("application")
+    jacoco
     id("com.github.ben-manes.versions") version "0.52.0"
     id("com.gradleup.shadow") version "8.3.11"
     id("org.graalvm.buildtools.native") version "1.1.14"
 }
 
 group = "eu.artofcoding.erechnung"
-version = "1.0.0"
+// CI sets VERSION on the workflow. A local build keeps 1.0.0 when VERSION is unset.
+version = System.getenv("VERSION")?.takeIf { it.isNotBlank() } ?: "1.0.0"
+
+jacoco {
+    toolVersion = "0.8.16"
+}
 
 repositories {
     mavenCentral()
@@ -54,8 +61,26 @@ application {
 }
 
 tasks {
+    register("resolveDependencies") {
+        group = "setup"
+        description = "Resolve the runtime and test classpaths."
+        doLast {
+            listOf("runtimeClasspath", "testRuntimeClasspath").forEach { name ->
+                configurations.getByName(name).resolve()
+            }
+        }
+    }
+
     test {
         useJUnitPlatform()
+        finalizedBy(named("jacocoTestReport"))
+    }
+
+    named<JacocoReport>("jacocoTestReport") {
+        reports {
+            xml.required.set(true)
+            html.required.set(true)
+        }
     }
 
     withType<ShadowJar> {

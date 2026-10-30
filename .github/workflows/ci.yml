@@ -1,0 +1,254 @@
+# E-Rechnung pipeline. Each job runs the Makefile target of the same name.
+# A branch push runs setup, build, test, and report.
+# workflow_dispatch runs the one job selected by the job input.
+# publish-github uploads the shadow JAR to an existing GitHub release.
+
+name: CI
+
+on:
+  push:
+    branches:
+      - "**"
+  workflow_dispatch:
+    inputs:
+      job:
+        description: Job to run on the selected branch
+        required: true
+        type: choice
+        options:
+          - setup
+          - build
+          - test
+          - report
+          - publish-github
+      release_tag:
+        description: Existing GitHub release tag. publish-github attaches the shadow JAR to this release.
+        required: false
+        type: string
+
+env:
+  VERSION: "1.0.0"
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    if: ${{ github.event_name == 'push' || inputs.job == 'setup' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: temurin
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
+      - name: Setup
+        run: make setup
+      - name: Pack Gradle cache
+        run: |
+          set -eu
+          home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$home/caches" "$home/notifications" "$home/wrapper"
+          tar --exclude='*.lock' -cf "${{ runner.temp }}/gradle-user-home.tar" -C "$home" caches notifications wrapper
+      - name: Upload Gradle cache
+        uses: actions/upload-artifact@v7
+        with:
+          name: gradle-user-home
+          path: ${{ runner.temp }}/gradle-user-home.tar
+          if-no-files-found: error
+          compression-level: 0
+
+  build:
+    needs: setup
+    if: ${{ !cancelled() && (github.event_name == 'push' || inputs.job == 'build') && (needs.setup.result == 'success' || needs.setup.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: temurin
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-disabled: ${{ github.event_name == 'push' }}
+      - name: Download Gradle cache
+        if: github.event_name == 'push'
+        uses: actions/download-artifact@v8
+        with:
+          name: gradle-user-home
+          path: ${{ runner.temp }}/gradle-user-home
+      - name: Restore Gradle cache
+        if: github.event_name == 'push'
+        run: |
+          set -eu
+          home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$home"
+          tarfile=$(find "${{ runner.temp }}/gradle-user-home" -name '*.tar' -type f -print -quit)
+          if [ -z "$tarfile" ]; then
+            echo "gradle-user-home artifact did not contain a tar archive" >&2
+            exit 1
+          fi
+          tar -xf "$tarfile" -C "$home"
+      - name: Build
+        run: make build
+      - name: Pack build output
+        run: |
+          set -eu
+          tar -cf "${{ runner.temp }}/build-output.tar" -C "$GITHUB_WORKSPACE" build .gradle
+      - name: Upload build output
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-output
+          path: ${{ runner.temp }}/build-output.tar
+          if-no-files-found: error
+          compression-level: 0
+
+  test:
+    needs: build
+    if: ${{ !cancelled() && (github.event_name == 'push' || inputs.job == 'test') && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    outputs:
+      reports: ${{ steps.reports.outputs.reports }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: temurin
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-disabled: ${{ github.event_name == 'push' }}
+      - name: Download Gradle cache
+        if: github.event_name == 'push'
+        uses: actions/download-artifact@v8
+        with:
+          name: gradle-user-home
+          path: ${{ runner.temp }}/gradle-user-home
+      - name: Restore Gradle cache
+        if: github.event_name == 'push'
+        run: |
+          set -eu
+          home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$home"
+          tarfile=$(find "${{ runner.temp }}/gradle-user-home" -name '*.tar' -type f -print -quit)
+          if [ -z "$tarfile" ]; then
+            echo "gradle-user-home artifact did not contain a tar archive" >&2
+            exit 1
+          fi
+          tar -xf "$tarfile" -C "$home"
+      - name: Download build output
+        if: github.event_name == 'push'
+        uses: actions/download-artifact@v8
+        with:
+          name: build-output
+          path: ${{ runner.temp }}/build-output
+      - name: Restore build output
+        if: github.event_name == 'push'
+        run: |
+          set -eu
+          tarfile=$(find "${{ runner.temp }}/build-output" -name '*.tar' -type f -print -quit)
+          if [ -z "$tarfile" ]; then
+            echo "build-output artifact did not contain a tar archive" >&2
+            exit 1
+          fi
+          tar -xf "$tarfile" -C "$GITHUB_WORKSPACE"
+      - name: Test
+        run: make test
+      - name: Record report artifacts
+        id: reports
+        if: always()
+        run: |
+          set -eu
+          found=0
+          if [ -d build/reports ] && find build/reports -type f | grep -q .; then
+            found=1
+          fi
+          if [ -d build/test-results ] && find build/test-results -type f | grep -q .; then
+            found=1
+          fi
+          if [ "$found" -eq 1 ]; then
+            echo "reports=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "reports=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Pack test output
+        if: always() && steps.reports.outputs.reports == 'true'
+        run: |
+          set -eu
+          stage="${{ runner.temp }}/test-output-stage"
+          rm -rf "$stage"
+          mkdir -p "$stage"
+          if [ -d build/reports ]; then
+            cp -a build/reports "$stage/reports"
+          fi
+          if [ -d build/test-results ]; then
+            cp -a build/test-results "$stage/test-results"
+          fi
+          tar -cf "${{ runner.temp }}/test-output.tar" -C "$stage" .
+      - name: Upload test output
+        if: always() && steps.reports.outputs.reports == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-output
+          path: ${{ runner.temp }}/test-output.tar
+          if-no-files-found: error
+          compression-level: 0
+
+  report:
+    needs: test
+    if: ${{ !cancelled() && needs.test.outputs.reports == 'true' && (github.event_name == 'push' || inputs.job == 'report') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download test output
+        uses: actions/download-artifact@v8
+        with:
+          name: test-output
+          path: ${{ runner.temp }}/test-output
+      - name: Restore test output
+        run: |
+          set -eu
+          mkdir -p build
+          tarfile=$(find "${{ runner.temp }}/test-output" -name '*.tar' -type f -print -quit)
+          if [ -z "$tarfile" ]; then
+            echo "test-output artifact did not contain a tar archive" >&2
+            exit 1
+          fi
+          tar -xf "$tarfile" -C build
+      - name: Report
+        run: make report
+      - name: Upload report
+        uses: actions/upload-artifact@v7
+        with:
+          name: report
+          path: build/pipeline-report
+          if-no-files-found: error
+
+  publish-github:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.job == 'publish-github' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: temurin
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+      - name: Publish to GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: make publish-github
