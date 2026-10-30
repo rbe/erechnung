@@ -65,7 +65,7 @@ class LibreOfficeConverterTest {
         var error = assertThrows(InvoiceException.class,
                 () -> new LibreOfficeConverter("/bin/false").convert(odt, tempDir.resolve("out.pdf")));
 
-        assertTrue(error.getMessage().contains("exit 1"));
+        assertTrue(error.getMessage().contains("LibreOffice executable cannot be run: /bin/false"));
     }
 
     @Test
