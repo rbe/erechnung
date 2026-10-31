@@ -65,7 +65,21 @@ class LibreOfficeConverterTest {
         var error = assertThrows(InvoiceException.class,
                 () -> new LibreOfficeConverter("/bin/false").convert(odt, tempDir.resolve("out.pdf")));
 
-        assertTrue(error.getMessage().contains("LibreOffice executable cannot be run: /bin/false"));
+        assertTrue(error.getMessage().contains("exit 1"));
+    }
+
+    @Test
+    @DisplayName("reports a converter path that is not executable")
+    void should_reject_when_converter_executable_is_not_runnable() throws Exception {
+        var odt = tempDir.resolve("invoice.odt");
+        var command = tempDir.resolve("soffice-not-executable");
+        SampleOdt.write(odt);
+        Files.writeString(command, "#!/bin/sh\nexit 0\n");
+
+        var error = assertThrows(InvoiceException.class,
+                () -> new LibreOfficeConverter(command.toString()).convert(odt, tempDir.resolve("out.pdf")));
+
+        assertTrue(error.getMessage().contains("LibreOffice executable cannot be run: " + command));
     }
 
     @Test
