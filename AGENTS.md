@@ -27,7 +27,7 @@ Map Excel cells into the domain model, including differing types and formats. Fo
 
 ## Build and run
 
-Local build and test use the Makefile (BSD make on macOS, GNU make on Linux). Recipes call the Gradle wrapper, so a system Gradle install is not required. LibreOffice is not required for these targets. `make` should pass without warnings.
+Local build and test use the Makefile. Recipes call the Gradle wrapper, so a system Gradle install is not required. LibreOffice is not required for these targets. `make` should pass without warnings.
 
 ```bash
 make
