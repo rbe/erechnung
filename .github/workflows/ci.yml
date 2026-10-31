@@ -1,7 +1,8 @@
 # E-Rechnung pipeline. Each job runs the Makefile target of the same name.
 # A branch push runs setup, build, test, and report.
 # workflow_dispatch runs the one job selected by the job input.
-# publish-github uploads the shadow JAR to an existing GitHub release.
+# Selecting publish-github also runs build. build uploads the shadow JAR.
+# publish-github downloads that JAR and uploads it to an existing GitHub release.
 
 name: CI
 
@@ -65,7 +66,7 @@ jobs:
 
   build:
     needs: setup
-    if: ${{ !cancelled() && (github.event_name == 'push' || inputs.job == 'build') && (needs.setup.result == 'success' || needs.setup.result == 'skipped') }}
+    if: ${{ !cancelled() && (github.event_name == 'push' || inputs.job == 'build' || inputs.job == 'publish-github') && (needs.setup.result == 'success' || needs.setup.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -109,6 +110,37 @@ jobs:
           path: ${{ runner.temp }}/build-output.tar
           if-no-files-found: error
           compression-level: 0
+      - name: Stage shadow JAR
+        run: |
+          set -eu
+          dest="${{ runner.temp }}/shadow-jar"
+          rm -rf "$dest"
+          mkdir -p "$dest"
+          count=0
+          for f in build/libs/erechnung-*.jar; do
+            case "$f" in
+              *'erechnung-*.jar')
+                echo "build did not produce a shadow JAR" >&2
+                exit 1
+                ;;
+              *-original.jar)
+                ;;
+              *)
+                count=$((count + 1))
+                cp "$f" "$dest/"
+                ;;
+            esac
+          done
+          if [ "$count" -ne 1 ]; then
+            echo "expected one shadow JAR, found $count" >&2
+            exit 1
+          fi
+      - name: Upload shadow JAR
+        uses: actions/upload-artifact@v7
+        with:
+          name: shadow-jar
+          path: ${{ runner.temp }}/shadow-jar
+          if-no-files-found: error
 
   test:
     needs: build
@@ -234,19 +266,28 @@ jobs:
           if-no-files-found: error
 
   publish-github:
+    needs: build
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.job == 'publish-github' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - name: Set up JDK 25
-        uses: actions/setup-java@v6
+      - name: Download shadow JAR
+        uses: actions/download-artifact@v8
         with:
-          java-version: "25"
-          distribution: temurin
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
+          name: shadow-jar
+          path: ${{ runner.temp }}/shadow-jar
+      - name: Restore shadow JAR
+        run: |
+          set -eu
+          mkdir -p build/libs
+          jar=$(find "${{ runner.temp }}/shadow-jar" -type f -name 'erechnung-*.jar' ! -name '*-original.jar' -print -quit)
+          if [ -z "$jar" ]; then
+            echo "shadow-jar artifact did not contain a shadow JAR" >&2
+            exit 1
+          fi
+          cp "$jar" build/libs/
       - name: Publish to GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

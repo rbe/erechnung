@@ -9,10 +9,11 @@
 #   make test            run unit tests and write coverage
 #   make report          collect test output and coverage
 #   make package         build the runnable shadow JAR
-#   make publish-github  upload that JAR to an existing GitHub release
+#   make publish-github  upload the shadow JAR from build/libs to a GitHub release
 #
 # publish-github reads RELEASE_TAG and either GH_TOKEN or GITHUB_TOKEN.
 # The token needs contents:write and is never printed. gh must be on PATH.
+# The JAR is the one make build already wrote. This target does not assemble it.
 # When VERSION is set, that value is the JAR version.
 # This target does not publish to Maven Central or GitHub Packages.
 
@@ -64,8 +65,8 @@ report:
 	fi; \
 	echo "report: collected test output and coverage in build/pipeline-report"
 
-# Attaches build/libs/erechnung-<version>.jar to an existing GitHub release.
-# Assembles the JAR when this run does not already have one.
+# Attaches the shadow JAR in build/libs to an existing GitHub release.
+# The JAR is produced by make build.
 publish-github:
 	set -eu; \
 	if [ -z "$${GH_TOKEN:-}" ] && [ -z "$${GITHUB_TOKEN:-}" ]; then \
@@ -81,14 +82,13 @@ publish-github:
 	export GH_TOKEN; \
 	fi; \
 	command -v gh >/dev/null 2>&1 || { echo "publish-github: gh is required on PATH." >&2; exit 1; }; \
-	assembled=0; \
-	while true; do \
 	count=0; \
 	jar=; \
 	for f in build/libs/erechnung-*.jar; do \
 	case "$$f" in \
 	*'erechnung-*.jar') \
-	break; \
+	echo "publish-github: no shadow JAR in build/libs. Run make build first." >&2; \
+	exit 1; \
 	;; \
 	*-original.jar) \
 	;; \
@@ -98,15 +98,9 @@ publish-github:
 	;; \
 	esac; \
 	done; \
-	if [ "$$count" -eq 1 ]; then \
-	break; \
-	fi; \
-	if [ "$$count" -gt 1 ] || [ "$$assembled" -eq 1 ]; then \
+	if [ "$$count" -ne 1 ]; then \
 	echo "publish-github: expected one shadow JAR in build/libs, found $$count." >&2; \
 	exit 1; \
 	fi; \
-	$(GRADLEW) assemble; \
-	assembled=1; \
-	done; \
 	echo "publish-github: uploading $$jar to release $$RELEASE_TAG"; \
 	gh release upload "$$RELEASE_TAG" "$$jar" --clobber

@@ -68,6 +68,32 @@ class PipelineWorkflowTest {
     }
 
     @Test
+    @DisplayName("publish-github downloads the shadow JAR from build")
+    void should_download_the_shadow_jar_when_publish_github_runs() throws IOException {
+        var yaml = workflow();
+        var build = jobBody(yaml, "build");
+        assertTrue(build.contains("inputs.job == 'publish-github'"));
+        assertTrue(build.contains("name: shadow-jar"));
+
+        var publish = jobBody(yaml, "publish-github");
+        assertTrue(publish.contains("needs: build"));
+        assertTrue(publish.contains("name: shadow-jar"));
+        assertFalse(publish.contains("assemble"));
+        assertFalse(publish.contains("gradlew"));
+        assertFalse(publish.contains("setup-gradle"));
+    }
+
+    @Test
+    @DisplayName("publish-github uploads the JAR make build already wrote")
+    void should_upload_an_existing_jar_when_publish_github_target_is_read() throws IOException {
+        var makefile = Files.readString(root().resolve("Makefile"));
+        var recipe = makefile.substring(makefile.indexOf("\npublish-github:\n"));
+        assertFalse(recipe.contains("assemble"));
+        assertFalse(recipe.contains("gradlew"));
+        assertTrue(recipe.contains("build/libs/erechnung-*.jar"));
+    }
+
+    @Test
     @DisplayName("report runs when test artifacts exist")
     void should_require_test_artifacts_when_report_job_is_defined() throws IOException {
         var report = jobBody(workflow(), "report");
