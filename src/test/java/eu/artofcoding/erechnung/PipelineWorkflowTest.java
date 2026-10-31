@@ -20,6 +20,7 @@ class PipelineWorkflowTest {
             "setup",
             "build",
             "test",
+            "docs",
             "report",
             "publish-github");
 
@@ -76,11 +77,15 @@ class PipelineWorkflowTest {
         assertTrue(build.contains("name: shadow-jar"));
 
         var publish = jobBody(yaml, "publish-github");
-        assertTrue(publish.contains("needs: build"));
+        assertTrue(publish.contains("needs: [build, test]"));
         assertTrue(publish.contains("name: shadow-jar"));
         assertFalse(publish.contains("assemble"));
         assertFalse(publish.contains("gradlew"));
         assertFalse(publish.contains("setup-gradle"));
+
+        var test = jobBody(yaml, "test");
+        assertTrue(test.contains("inputs.job == 'publish-github'"));
+        assertTrue(test.contains("needs.build.result == 'success'"));
     }
 
     @Test
@@ -112,7 +117,7 @@ class PipelineWorkflowTest {
     @DisplayName("Makefile declares the pipeline targets")
     void should_declare_pipeline_targets_when_makefile_is_read() throws IOException {
         var makefile = Files.readString(root().resolve("Makefile"));
-        assertTrue(makefile.contains(".PHONY: all setup build test package report publish-github"));
+        assertTrue(makefile.contains(".PHONY: all setup build test package report docs publish-github"));
         for (var job : JOBS) {
             assertTrue(makefile.lines().anyMatch(line -> line.equals(job + ":")), job);
         }

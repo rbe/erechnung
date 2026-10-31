@@ -8,6 +8,7 @@
 #   make build           compile sources and build the shadow JAR
 #   make test            run unit tests and write coverage
 #   make report          collect test output and coverage
+#   make docs            render docs/ to HTML under build/docs
 #   make package         build the runnable shadow JAR
 #   make publish-github  upload the shadow JAR from build/libs to a GitHub release
 #
@@ -19,7 +20,7 @@
 
 SHELL = /bin/sh
 
-.PHONY: all setup build test package report publish-github
+.PHONY: all setup build test package report docs publish-github
 
 # Default for local development: compile, test, and collect reports. No LibreOffice.
 all: build test report
@@ -64,6 +65,10 @@ report:
 	exit 0; \
 	fi; \
 	echo "report: collected test output and coverage in build/pipeline-report"
+
+# Renders docs/**/*.md to HTML under build/docs. That HTML is not packed into the JAR.
+docs:
+	python3 scripts/render-docs.py docs build/docs
 
 # Attaches the shadow JAR in build/libs to an existing GitHub release.
 # The JAR is produced by make build.

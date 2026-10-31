@@ -1,8 +1,9 @@
 # E-Rechnung pipeline. Each job runs the Makefile target of the same name.
-# A branch push runs setup, build, test, and report.
+# A branch push runs setup, build, test, docs, and report.
 # workflow_dispatch runs the one job selected by the job input.
-# Selecting publish-github also runs build. build uploads the shadow JAR.
-# publish-github downloads that JAR and uploads it to an existing GitHub release.
+# Selecting publish-github also runs build and test.
+# build uploads the shadow JAR. publish-github downloads that tested JAR.
+# docs renders docs/ to HTML. That HTML is not part of the JAR.
 
 name: CI
 
@@ -20,6 +21,7 @@ on:
           - setup
           - build
           - test
+          - docs
           - report
           - publish-github
       release_tag:
@@ -144,7 +146,7 @@ jobs:
 
   test:
     needs: build
-    if: ${{ !cancelled() && (github.event_name == 'push' || inputs.job == 'test') && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    if: ${{ !cancelled() && (github.event_name == 'push' || inputs.job == 'test' || inputs.job == 'publish-github') && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-latest
     outputs:
       reports: ${{ steps.reports.outputs.reports }}
@@ -178,13 +180,13 @@ jobs:
           fi
           tar -xf "$tarfile" -C "$home"
       - name: Download build output
-        if: github.event_name == 'push'
+        if: needs.build.result == 'success'
         uses: actions/download-artifact@v8
         with:
           name: build-output
           path: ${{ runner.temp }}/build-output
       - name: Restore build output
-        if: github.event_name == 'push'
+        if: needs.build.result == 'success'
         run: |
           set -eu
           tarfile=$(find "${{ runner.temp }}/build-output" -name '*.tar' -type f -print -quit)
@@ -235,6 +237,20 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
+  docs:
+    if: ${{ github.event_name == 'push' || inputs.job == 'docs' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Docs
+        run: make docs
+      - name: Upload rendered docs
+        uses: actions/upload-artifact@v7
+        with:
+          name: docs
+          path: build/docs
+          if-no-files-found: error
+
   report:
     needs: test
     if: ${{ !cancelled() && needs.test.outputs.reports == 'true' && (github.event_name == 'push' || inputs.job == 'report') }}
@@ -266,7 +282,7 @@ jobs:
           if-no-files-found: error
 
   publish-github:
-    needs: build
+    needs: [build, test]
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.job == 'publish-github' }}
     runs-on: ubuntu-latest
     permissions:

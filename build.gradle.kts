@@ -61,6 +61,21 @@ application {
 }
 
 tasks {
+    // .gitignore lists the same instruction and private paths. They are not packed.
+    withType<Jar>().configureEach {
+        exclude(
+                "docs/**",
+                ".claude/**",
+                "AGENTS.md",
+                "CLAUDE.md",
+                "ANALYSIS.md",
+                ".cursor/**",
+                ".cursorrules",
+                "**/.env",
+                "**/.env.*",
+                "**/*.pem")
+    }
+
     register("resolveDependencies") {
         group = "setup"
         description = "Resolve the runtime and test classpaths."

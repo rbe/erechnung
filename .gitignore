@@ -16,3 +16,15 @@ build/
 
 # macOS
 .DS_Store
+
+# Instruction and private files. The published JAR excludes these paths.
+/.claude/
+/AGENTS.md
+/CLAUDE.md
+/ANALYSIS.md
+/.cursor/
+/.cursorrules
+/docs/
+.env
+.env.*
+*.pem
