@@ -27,6 +27,14 @@ Map Excel cells into the domain model, including differing types and formats. Fo
 
 ## Build and run
 
+- The Makefile is the interface. A laptop and CI run the same targets. Workflow YAML calls `make`.
+- Podman is the only container engine where this repo builds a container. Node stays in the image when a container is the runtime, so the host does not need Node for that path.
+- Do not commit private data.
+- Do not weaken the workflow contract test to make a one-off pass.
+- Packages and images leave out `.claude/`, `AGENTS.md`, and `docs/`.
+
+[docs/pipeline-rules.md](docs/pipeline-rules.md), [BUGS.md](BUGS.md), [WAVES.md](WAVES.md), [FEATURES.md](FEATURES.md).
+
 Local build and test use the Makefile. Recipes call the Gradle wrapper, so a system Gradle install is not required. LibreOffice is not required for these targets. `make` should pass without warnings.
 
 ```bash
@@ -42,8 +50,6 @@ make package
 `make` runs `build`, `test`, and `report`. `make setup` resolves the runtime and test classpaths. `make build` compiles main and test sources and writes the runnable shadow JAR, built with the `shadowJar` plugin (resource transforms and other packaging requirements when needed), to `build/libs/erechnung-1.0.0.jar`. `make package` writes that same JAR. `make test` writes JUnit results and a JaCoCo coverage report. `make report` copies those artifacts into `build/pipeline-report` when they exist. `make docs` renders `docs/` to HTML under `build/docs`.
 
 `.gitignore` lists `.claude/`, `AGENTS.md`, `docs/`, and other instruction and private files. The JAR task excludes those paths, so the published JAR is the tested build from `build`.
-
-Follow the pipeline rules in [docs/pipeline-rules.md](docs/pipeline-rules.md).
 
 Define every dependency version in `gradle/libs.versions.toml` (version catalog). Dependency management also includes BOMs and Gradle's resolution strategy. Keep custom tasks in `build.gradle.kts` unless they are large enough for a `buildSrc` plugin. GitHub Actions runs `.github/workflows/ci.yml`. Its jobs are `setup`, `build`, `test`, `docs`, `report`, and `publish-github`, and each job calls the Makefile target with the same name. Artifacts move from `setup` to `build` to `test` to `report`, so a later job does not repeat an earlier job. `docs` runs beside that chain and uploads the rendered HTML. `build` uploads the shadow JAR. A branch push runs through `report`. `workflow_dispatch` runs one selected job on the chosen branch. Selecting `publish-github` also runs `build` and `test`. `publish-github` downloads the shadow JAR from that tested build and uploads it to the release. The workflow environment variable `VERSION` is the JAR version. When optimizing the build, use build scans and the build cache. `scripts/` may hold shell, Groovy, or Kotlin helpers (release tagging, version bumps, local integration tests).
 
