@@ -27,7 +27,15 @@ Map Excel cells into the domain model, including differing types and formats. Fo
 
 ## Build and run
 
-Local build and test use the Makefile (BSD make on macOS, GNU make on Linux). Recipes call the Gradle wrapper, so a system Gradle install is not required. LibreOffice is not required for these targets. `make` should pass without warnings.
+- The Makefile is the interface. A laptop and CI run the same targets. Workflow YAML calls `make`.
+- Podman is the only container engine where this repo builds a container. Node stays in the image when a container is the runtime, so the host does not need Node for that path.
+- Do not commit private data.
+- Do not weaken the workflow contract test to make a one-off pass.
+- Packages and images leave out `.claude/`, `AGENTS.md`, and `docs/`.
+
+[docs/pipeline-rules.md](docs/pipeline-rules.md), [BUGS.md](BUGS.md), [WAVES.md](WAVES.md), [FEATURES.md](FEATURES.md).
+
+Local build and test use the Makefile. Recipes call the Gradle wrapper, so a system Gradle install is not required. LibreOffice is not required for these targets. `make` should pass without warnings.
 
 ```bash
 make
