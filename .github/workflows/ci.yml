@@ -1,8 +1,11 @@
 # E-Rechnung pipeline. Each job runs the Makefile target of the same name.
-# A branch push runs setup, build, test, docs, and report.
+# A push to master or main runs setup, build, test, docs, report, and publish-github.
+# A push to any other branch runs through report and does not publish.
 # workflow_dispatch runs the one job selected by the job input.
-# Selecting publish-github also runs build and test.
+# Selecting publish-github also runs build and test, and that run may publish.
 # build uploads the shadow JAR. publish-github downloads that tested JAR.
+# A default-branch push publishes to the release v${VERSION}, creating it when missing.
+# A manual publish uses the release_tag input and requires that release to exist.
 # docs renders docs/ to HTML. That HTML is not part of the JAR.
 
 name: CI
@@ -283,7 +286,9 @@ jobs:
 
   publish-github:
     needs: [build, test]
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.job == 'publish-github' }}
+    # !cancelled() opts out of the implicit success() check. That check is false on a
+    # manual publish because setup is skipped, so the job would never start.
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.test.result == 'success' && ((github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')) || (github.event_name == 'workflow_dispatch' && inputs.job == 'publish-github')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -304,8 +309,26 @@ jobs:
             exit 1
           fi
           cp "$jar" build/libs/
+      - name: Choose release tag
+        env:
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -eu
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            printf 'RELEASE_TAG=%s\n' "v${VERSION}" >> "$GITHUB_ENV"
+          else
+            printf 'RELEASE_TAG=%s\n' "$INPUT_RELEASE_TAG" >> "$GITHUB_ENV"
+          fi
+      - name: Ensure version release
+        if: ${{ github.event_name == 'push' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --title "$RELEASE_TAG" --notes "E-Rechnung ${VERSION}"
+          fi
       - name: Publish to GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
         run: make publish-github

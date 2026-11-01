@@ -27,11 +27,11 @@ flowchart LR
 - `report` copies that test output into `build/pipeline-report` and uploads it. It waits for `test`, and it runs when `test` recorded files under `build/reports` or `build/test-results`.
 - `publish-github` downloads the shadow JAR from `build` and attaches it to an existing GitHub release. It waits for `build` and `test`.
 
-A branch push runs `setup`, `build`, `test`, and `docs`, and runs `report` when `test` recorded report files. On that push, `build` restores the Gradle cache from `setup`, `test` restores the cache and the build output, and `report` restores the test output. The HTML from `docs` stays out of the JAR.
+A push to `master` or `main` runs `setup`, `build`, `test`, and `docs`, runs `report` when `test` recorded report files, and runs `publish-github` after `build` and `test` succeed. A push to any other branch runs through `report` and does not publish. On a push, `build` restores the Gradle cache from `setup`, `test` restores the cache and the build output, and `report` restores the test output. The HTML from `docs` stays out of the JAR.
 
-Run workflow starts one job on the branch you choose: `setup`, `build`, `test`, `docs`, `report`, or `publish-github`. Choosing `publish-github` also runs `build` and `test`, then uploads the JAR from that build to the release named by the `release_tag` input. A run that selects only `report` leaves `test` skipped, so `report` stays skipped.
+Run workflow starts one job on the branch you choose: `setup`, `build`, `test`, `docs`, `report`, or `publish-github`. Choosing `publish-github` also runs `build` and `test`, then uploads the JAR from that build. That manual run is allowed to publish. A run that selects only `report` leaves `test` skipped, so `report` stays skipped.
 
-`make publish-github` reads `RELEASE_TAG` and either `GH_TOKEN` or `GITHUB_TOKEN`, and it needs `gh` on `PATH`. It uploads the JAR already present in `build/libs`. `make package` writes that same JAR in a local checkout. The workflow jobs are `setup`, `build`, `test`, `docs`, `report`, and `publish-github`.
+`make publish-github` reads `RELEASE_TAG` and either `GH_TOKEN` or `GITHUB_TOKEN`, and it needs `gh` on `PATH`. It uploads the JAR already present in `build/libs`. A default-branch push sets `RELEASE_TAG` to `v` plus `VERSION` and creates that GitHub release when it is missing. A manual run uses the `release_tag` input and requires that release to exist. `make package` writes that same JAR in a local checkout. The workflow jobs are `setup`, `build`, `test`, `docs`, `report`, and `publish-github`.
 
 ## Run
 

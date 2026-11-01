@@ -54,8 +54,8 @@ class PipelineWorkflowTest {
     }
 
     @Test
-    @DisplayName("publish-github runs only from a manual dispatch")
-    void should_run_publish_github_only_from_manual_dispatch_when_workflow_is_read() throws IOException {
+    @DisplayName("publish-github runs on the default branch and from a manual dispatch")
+    void should_run_publish_github_on_the_default_branch_and_from_manual_dispatch_when_workflow_is_read() throws IOException {
         var yaml = workflow();
         var header = yaml.substring(0, yaml.indexOf("\njobs:"));
         assertTrue(header.contains("push:"));
@@ -64,8 +64,13 @@ class PipelineWorkflowTest {
         assertFalse(header.contains("release:"));
 
         var publish = jobBody(yaml, "publish-github");
+        assertTrue(publish.contains("!cancelled()"));
+        assertTrue(publish.contains("needs.build.result == 'success'"));
+        assertTrue(publish.contains("needs.test.result == 'success'"));
+        assertTrue(publish.contains(
+                "github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')"));
         assertTrue(publish.contains("github.event_name == 'workflow_dispatch' && inputs.job == 'publish-github'"));
-        assertFalse(publish.contains("github.event_name == 'push'"));
+        assertFalse(publish.contains("refs/tags"));
     }
 
     @Test
