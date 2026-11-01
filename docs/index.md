@@ -8,7 +8,7 @@ Install JDK 25. In a checkout, `make` compiles the sources, runs the unit tests,
 
 ## Pipeline
 
-The workflow file is `.github/workflows/ci.yml` (CI). Each job runs the Makefile target with the same name. An arrow means `needs`: the later job waits until the earlier one has finished. `docs` has no `needs` entry, so on a push it runs beside the chain.
+The workflow file is `.github/workflows/ci.yml` (CI). Each job runs the Makefile target with the same name. An arrow means `needs`: the later job waits until the earlier one has finished. `docs` has no `needs` entry, so on a push it runs beside the chain. The pipeline rules are in [pipeline-rules.md](pipeline-rules.md).
 
 ```mermaid
 flowchart LR
