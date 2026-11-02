@@ -119,7 +119,10 @@ tasks {
 }
 
 graalvmNative {
-    // A jar build must not require a local GraalVM install.
+    // nativeCompile needs a GraalVM JDK and a C toolchain, plus reachability
+    // metadata for Mustang, Apache POI, and the PDF libraries. The container
+    // therefore runs the shadow JAR on a JRE. Toolchain detection stays off so
+    // a JAR build does not download GraalVM.
     toolchainDetection.set(false)
     
     binaries {

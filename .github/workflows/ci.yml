@@ -1,12 +1,17 @@
 # E-Rechnung pipeline. Each job runs the Makefile target of the same name.
-# A push to master or main runs setup, build, test, docs, report, and publish-github.
-# A push to any other branch runs through report and does not publish.
+# A push to master or main runs setup, build, test, docs, publish-container,
+# publish-github, and report.
+# A push to any other branch skips both publish jobs. report still runs.
 # workflow_dispatch runs the one job selected by the job input.
-# Selecting publish-github also runs build and test, and that run may publish.
-# build uploads the shadow JAR. publish-github downloads that tested JAR.
+# Selecting publish-container or publish-github also runs build and test, and
+# that run may publish. report runs after either of those selections.
+# build uploads the shadow JAR. Both publish jobs download that tested JAR.
+# publish-container builds and pushes the image with Podman. It does not run Gradle.
 # A default-branch push publishes to the release v${VERSION}, creating it when missing.
-# A manual publish uses the release_tag input and requires that release to exist.
-# docs renders docs/ to HTML. That HTML is not part of the JAR.
+# A manual GitHub publish uses the release_tag input and requires that release to exist.
+# docs renders docs/ to HTML. That HTML is not part of the JAR or the image.
+# report runs last and collects logs, tests, coverage, the JAR, the container
+# build, and publish results into one artifact. It runs when a publish job is skipped.
 
 name: CI
 
@@ -25,8 +30,9 @@ on:
           - build
           - test
           - docs
-          - report
+          - publish-container
           - publish-github
+          - report
       release_tag:
         description: Existing GitHub release tag. publish-github attaches the shadow JAR to this release.
         required: false
@@ -34,6 +40,7 @@ on:
 
 env:
   VERSION: "1.0.0"
+  IMAGE: ghcr.io/rbe/erechnung
 
 permissions:
   contents: read
@@ -68,10 +75,17 @@ jobs:
           path: ${{ runner.temp }}/gradle-user-home.tar
           if-no-files-found: error
           compression-level: 0
+      - name: Upload setup trace
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: trace-setup
+          path: build/job-logs/
+          if-no-files-found: ignore
 
   build:
     needs: setup
-    if: ${{ !cancelled() && (github.event_name == 'push' || inputs.job == 'build' || inputs.job == 'publish-github') && (needs.setup.result == 'success' || needs.setup.result == 'skipped') }}
+    if: ${{ !cancelled() && (github.event_name == 'push' || inputs.job == 'build' || inputs.job == 'publish-container' || inputs.job == 'publish-github') && (needs.setup.result == 'success' || needs.setup.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -146,13 +160,18 @@ jobs:
           name: shadow-jar
           path: ${{ runner.temp }}/shadow-jar
           if-no-files-found: error
+      - name: Upload build trace
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: trace-build
+          path: build/job-logs/
+          if-no-files-found: ignore
 
   test:
     needs: build
-    if: ${{ !cancelled() && (github.event_name == 'push' || inputs.job == 'test' || inputs.job == 'publish-github') && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    if: ${{ !cancelled() && (github.event_name == 'push' || inputs.job == 'test' || inputs.job == 'publish-container' || inputs.job == 'publish-github') && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-latest
-    outputs:
-      reports: ${{ steps.reports.outputs.reports }}
     steps:
       - uses: actions/checkout@v7
       - name: Set up JDK 25
@@ -239,6 +258,13 @@ jobs:
           path: ${{ runner.temp }}/test-output.tar
           if-no-files-found: error
           compression-level: 0
+      - name: Upload test trace
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: trace-test
+          path: build/job-logs/
+          if-no-files-found: ignore
 
   docs:
     if: ${{ github.event_name == 'push' || inputs.job == 'docs' }}
@@ -253,36 +279,60 @@ jobs:
           name: docs
           path: build/docs
           if-no-files-found: error
-
-  report:
-    needs: test
-    if: ${{ !cancelled() && needs.test.outputs.reports == 'true' && (github.event_name == 'push' || inputs.job == 'report') }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Download test output
-        uses: actions/download-artifact@v8
-        with:
-          name: test-output
-          path: ${{ runner.temp }}/test-output
-      - name: Restore test output
-        run: |
-          set -eu
-          mkdir -p build
-          tarfile=$(find "${{ runner.temp }}/test-output" -name '*.tar' -type f -print -quit)
-          if [ -z "$tarfile" ]; then
-            echo "test-output artifact did not contain a tar archive" >&2
-            exit 1
-          fi
-          tar -xf "$tarfile" -C build
-      - name: Report
-        run: make report
-      - name: Upload report
+      - name: Upload docs trace
+        if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: report
-          path: build/pipeline-report
-          if-no-files-found: error
+          name: trace-docs
+          path: build/job-logs/
+          if-no-files-found: ignore
+
+  publish-container:
+    needs: [build, test]
+    # !cancelled() opts out of the implicit success() check. That check is false on a
+    # manual publish because setup is skipped, so the job would never start.
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.test.result == 'success' && ((github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')) || (github.event_name == 'workflow_dispatch' && inputs.job == 'publish-container')) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Podman
+        run: |
+          set -eu
+          if ! command -v podman >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold podman
+          fi
+          sudo podman info
+      - name: Download shadow JAR
+        uses: actions/download-artifact@v8
+        with:
+          name: shadow-jar
+          path: ${{ runner.temp }}/shadow-jar
+      - name: Restore shadow JAR
+        run: |
+          set -eu
+          mkdir -p build/libs
+          jar=$(find "${{ runner.temp }}/shadow-jar" -type f -name 'erechnung-*.jar' ! -name '*-original.jar' -print -quit)
+          if [ -z "$jar" ]; then
+            echo "shadow-jar artifact did not contain a shadow JAR" >&2
+            exit 1
+          fi
+          cp "$jar" build/libs/
+      - name: Publish container
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PODMAN_ROOTFUL: "1"
+        run: make publish-container
+      - name: Upload container trace
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: trace-publish-container
+          path: build/job-logs/
+          if-no-files-found: ignore
 
   publish-github:
     needs: [build, test]
@@ -314,21 +364,112 @@ jobs:
           INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           set -eu
+          mkdir -p build/job-logs
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then
-            printf 'RELEASE_TAG=%s\n' "v${VERSION}" >> "$GITHUB_ENV"
+            tag="v${VERSION}"
           else
-            printf 'RELEASE_TAG=%s\n' "$INPUT_RELEASE_TAG" >> "$GITHUB_ENV"
+            tag="$INPUT_RELEASE_TAG"
           fi
+          printf 'RELEASE_TAG=%s\n' "$tag" >> "$GITHUB_ENV"
+          printf 'release_tag=%s\n' "$tag" > build/job-logs/release-tag.txt
       - name: Ensure version release
         if: ${{ github.event_name == 'push' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -eu
-          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release create "$RELEASE_TAG" --title "$RELEASE_TAG" --notes "E-Rechnung ${VERSION}"
-          fi
+          mkdir -p build/job-logs
+          {
+            if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+              gh release create "$RELEASE_TAG" --title "$RELEASE_TAG" --notes "E-Rechnung ${VERSION}"
+              echo "created release $RELEASE_TAG"
+            else
+              echo "release $RELEASE_TAG already exists"
+            fi
+            gh release view "$RELEASE_TAG"
+          } > build/job-logs/release-ensure.log 2>&1
+          cat build/job-logs/release-ensure.log
       - name: Publish to GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: make publish-github
+      - name: Upload GitHub publish trace
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: trace-publish-github
+          path: build/job-logs/
+          if-no-files-found: ignore
+
+  report:
+    needs: [setup, build, test, docs, publish-container, publish-github]
+    # Publish jobs are skipped off the default branch, and a failed test skips them
+    # too. !cancelled() keeps this job when a needed job is skipped or failed.
+    if: ${{ !cancelled() && (github.event_name == 'push' || inputs.job == 'publish-container' || inputs.job == 'publish-github' || (inputs.job == 'report' && needs.test.result == 'success')) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Record run metadata
+        env:
+          SETUP_RESULT: ${{ needs.setup.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          TEST_RESULT: ${{ needs.test.result }}
+          DOCS_RESULT: ${{ needs.docs.result }}
+          PUBLISH_CONTAINER_RESULT: ${{ needs['publish-container'].result }}
+          PUBLISH_GITHUB_RESULT: ${{ needs['publish-github'].result }}
+          JOB_INPUT: ${{ inputs.job }}
+          RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
+        run: |
+          set -eu
+          mkdir -p build/report-input
+          {
+            printf '%s\t%s\n' setup "$SETUP_RESULT"
+            printf '%s\t%s\n' build "$BUILD_RESULT"
+            printf '%s\t%s\n' test "$TEST_RESULT"
+            printf '%s\t%s\n' docs "$DOCS_RESULT"
+            printf '%s\t%s\n' publish-container "$PUBLISH_CONTAINER_RESULT"
+            printf '%s\t%s\n' publish-github "$PUBLISH_GITHUB_RESULT"
+          } > build/report-input/jobs.tsv
+          subject=$(git log -1 --format=%s 2>/dev/null || true)
+          subject=$(printf '%s' "$subject" | tr '\n\r' '  ')
+          release_input=$(printf '%s' "${RELEASE_TAG_INPUT:-}" | tr '\n\r' '  ')
+          {
+            printf 'repository=%s\n' "$GITHUB_REPOSITORY"
+            printf 'ref=%s\n' "$GITHUB_REF"
+            printf 'sha=%s\n' "$GITHUB_SHA"
+            printf 'commit_subject=%s\n' "$subject"
+            printf 'event=%s\n' "$GITHUB_EVENT_NAME"
+            printf 'workflow=%s\n' "$GITHUB_WORKFLOW"
+            printf 'run_id=%s\n' "$GITHUB_RUN_ID"
+            printf 'run_attempt=%s\n' "$GITHUB_RUN_ATTEMPT"
+            printf 'actor=%s\n' "$GITHUB_ACTOR"
+            printf 'server=%s\n' "$GITHUB_SERVER_URL"
+            printf 'version=%s\n' "$VERSION"
+            printf 'image=%s\n' "$IMAGE"
+            printf 'selected_job=%s\n' "${JOB_INPUT:-}"
+            printf 'release_tag_input=%s\n' "$release_input"
+          } > build/report-input/run.properties
+      - name: Download run artifacts
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: sh scripts/run-logged.sh build/job-logs/report-download.log sh scripts/download-report-inputs.sh
+      - name: Report
+        if: ${{ !cancelled() }}
+        run: make report
+      - name: Add job summary
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -f build/pipeline-report/summary.md ]; then
+            cat build/pipeline-report/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: report
+          path: build/pipeline-report
+          if-no-files-found: error
