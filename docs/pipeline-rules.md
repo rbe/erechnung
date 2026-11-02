@@ -1,38 +1,54 @@
 # Pipeline rules
 
-Locked 30 Oct 2026. Apply to `finanzdesk`, `dashboard`, `ernaehrung`, `erechnung`, and `reelbox`. Keep a project-specific job only when that repo really has that output.
+E-Rechnung. One GitHub workflow, `.github/workflows/ci.yml` (CI). Each job calls the Makefile target with the same name. A job belongs here only when this repository produces that output.
 
-## One workflow
+## Jobs
 
-One GitHub workflow file. Jobs, in order, using these names:
+The jobs, in workflow order:
 
 - `setup`
 - `build`
 - `test`
-- `npm-package` when the repo packs an npm tarball. Do not call it `npm-tarball`.
+- `docs`
 - `report`
-- `publish-npm` when the repo publishes to the npm registry
-- `publish-container` when the repo pushes a container image
-- `publish-github` when the repo attaches an artifact to a GitHub release. `erechnung` uses this, not npm or a container.
+- `publish-github`
 
-A job calls the Makefile target with the same name. Do not call `host-checks` from the workflow. Split that into the separate targets the jobs run.
+`publish-github` attaches the shadow JAR to a GitHub release. That is the publish job.
 
 ## Artifacts
 
-Pass artifacts between jobs. Do not repeat a job’s work in a later job. A job that can run once its own inputs exist runs beside the others. Web apps do not build an OS-specific package. Delivery is the container image.
+Pass artifacts between jobs. Do not repeat a job's work in a later job. A job that can run once its own inputs exist runs beside the others.
 
-`npm-package` needs `build` and `test`, and runs only after both succeed. It packs the built app, not the repository. `publish-github` needs the job that produced the file (`build` or `npm-package`) and downloads that artifact. It does not assemble or pack again. A manual run of `publish-github` still runs that producing job.
+`setup` resolves the runtime and test classpaths and uploads the Gradle user home.
 
-Packages and images contain the tested build only. `.gitignore`, `.npmignore`, `.dockerignore`, or `.containerignore` keep out `.claude/`, `AGENTS.md`, `docs/`, and any other instruction or private files. A separate job renders `docs/` as HTML or PDF. That output is not part of the app package or image.
+`build` needs `setup`. On a push it restores that cache. It compiles the sources, writes the shadow JAR, and uploads the build output and that JAR.
+
+`test` needs `build`. On a push it restores the cache and the build output. It runs the unit tests and uploads JUnit and JaCoCo output when those files exist.
+
+`docs` has no `needs` entry. It renders `docs/` to HTML under `build/docs` and uploads that HTML. The HTML is not part of the JAR.
+
+`report` needs `test`. It runs when `test` recorded files under `build/reports` or `build/test-results`. It restores that output and copies it into `build/pipeline-report`.
+
+`publish-github` needs `build` and `test`. It downloads the shadow JAR `build` already wrote and attaches that file. A manual run of `publish-github` still runs `build` and `test`.
+
+The shadow JAR contains the tested build only. `.gitignore` keeps out `.claude/`, `AGENTS.md`, `docs/`, and other instruction and private files, and the JAR task excludes those paths.
 
 ## Runs
 
-A push to the default branch (`master` or `main`) runs the `publish-*` jobs after the jobs they need. Any other branch push runs through `report` and does not publish. `workflow_dispatch` can start one job on the chosen branch, including a publish job, and that manual publish is allowed to push. Latest major versions of GitHub Actions.
+A push to `master` or `main` runs `setup`, `build`, `test`, and `docs`, runs `report` when test artifacts exist, and runs `publish-github` after `build` and `test` succeed.
+
+A push to any other branch runs through `report` and stops before publish.
+
+`workflow_dispatch` starts one job on the chosen branch: `setup`, `build`, `test`, `docs`, `report`, or `publish-github`. Selecting `publish-github` also runs `build` and `test`, and that manual run may publish. Selecting only `report` leaves `test` skipped, so `report` stays skipped.
+
+A default-branch push publishes to the release named `v` plus `VERSION` and creates that release when it is missing. A manual publish uses the `release_tag` input and requires that release to exist.
+
+The workflow uses the latest major versions of GitHub Actions.
 
 ## Report and test
 
-`test` writes a coverage report and test output when the tool can generate them. `report` collects those artifacts and skips when none exist.
+`test` writes a JaCoCo coverage report and JUnit output. `report` collects those artifacts and the job skips when none exist.
 
 ## Names
 
-Workflow-level variables hold the container image name and the version, so a rename happens in one place. `finanzdesk` image is `ghcr.io/rbe/orgme`. `npm audit` stays a warning, not a failure.
+The workflow environment variable `VERSION` is the JAR version (`1.0.0`).

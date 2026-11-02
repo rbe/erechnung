@@ -21,17 +21,17 @@ flowchart LR
 ```
 
 - `setup` resolves the runtime and test classpaths and uploads the Gradle user home.
-- `build` compiles the sources, writes the shadow JAR, and uploads that JAR. It waits for `setup`.
-- `test` runs the unit tests and uploads JUnit and JaCoCo output when those files exist. It waits for `build`.
-- `docs` renders `docs/` to HTML and uploads `build/docs`. It starts on its own.
-- `report` copies that test output into `build/pipeline-report` and uploads it. It waits for `test`, and it runs when `test` recorded files under `build/reports` or `build/test-results`.
-- `publish-github` downloads the shadow JAR from `build` and attaches it to an existing GitHub release. It waits for `build` and `test`.
+- `build` compiles the sources, writes the shadow JAR, and uploads that JAR. It needs `setup`. On a push it restores the Gradle cache from `setup`.
+- `test` runs the unit tests and uploads JUnit and JaCoCo output when those files exist. It needs `build`. On a push it restores the cache and the build output.
+- `docs` renders `docs/` to HTML and uploads `build/docs`. It starts on its own. That HTML stays out of the JAR.
+- `report` copies the test output into `build/pipeline-report` and uploads it. It needs `test`, and it runs when `test` recorded files under `build/reports` or `build/test-results`. On a push it restores the test output.
+- `publish-github` downloads the shadow JAR `build` already wrote and attaches it to a GitHub release. It needs `build` and `test`.
 
-A push to `master` or `main` runs `setup`, `build`, `test`, and `docs`, runs `report` when `test` recorded report files, and runs `publish-github` after `build` and `test` succeed. A push to any other branch runs through `report` and does not publish. On a push, `build` restores the Gradle cache from `setup`, `test` restores the cache and the build output, and `report` restores the test output. The HTML from `docs` stays out of the JAR.
+A push to `master` or `main` runs `setup`, `build`, `test`, and `docs`, runs `report` when `test` recorded report files, and runs `publish-github` after `build` and `test` succeed. That push publishes to the release named `v` plus `VERSION` and creates the release when it is missing. A push to any other branch runs through `report` and stops before publish.
 
-Run workflow starts one job on the branch you choose: `setup`, `build`, `test`, `docs`, `report`, or `publish-github`. Choosing `publish-github` also runs `build` and `test`, then uploads the JAR from that build. That manual run is allowed to publish. A run that selects only `report` leaves `test` skipped, so `report` stays skipped.
+`workflow_dispatch` (Run workflow) starts one job on the branch you choose: `setup`, `build`, `test`, `docs`, `report`, or `publish-github`. Choosing `publish-github` also runs `build` and `test`, then uploads the JAR from that build. That manual run is allowed to publish, and it uses the `release_tag` input. That release must already exist. A run that selects only `report` leaves `test` skipped, so `report` stays skipped.
 
-`make publish-github` reads `RELEASE_TAG` and either `GH_TOKEN` or `GITHUB_TOKEN`, and it needs `gh` on `PATH`. It uploads the JAR already present in `build/libs`. A default-branch push sets `RELEASE_TAG` to `v` plus `VERSION` and creates that GitHub release when it is missing. A manual run uses the `release_tag` input and requires that release to exist. `make package` writes that same JAR in a local checkout. The workflow jobs are `setup`, `build`, `test`, `docs`, `report`, and `publish-github`.
+`make publish-github` reads `RELEASE_TAG` and either `GH_TOKEN` or `GITHUB_TOKEN`, and it needs `gh` on `PATH`. It uploads the JAR already present in `build/libs`. `make package` writes that same JAR in a local checkout. The workflow jobs are `setup`, `build`, `test`, `docs`, `report`, and `publish-github`.
 
 ## Run
 
