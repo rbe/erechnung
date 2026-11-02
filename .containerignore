@@ -1,0 +1,19 @@
+# Instruction and private files stay out of the image context.
+.git
+.github
+.gradle
+.claude
+.cursor
+.cursorrules
+AGENTS.md
+CLAUDE.md
+ANALYSIS.md
+BUGS.md
+FEATURES.md
+README.md
+WAVES.md
+docs
+.env
+.env.*
+*.pem
+src

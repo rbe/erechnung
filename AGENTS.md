@@ -11,6 +11,7 @@ Java application for electronic invoices (E-Rechnung). Group `eu.artofcoding.ere
 - `com.fasterxml.jackson.core:jackson-databind` — Writer-template invoice JSON.
 - `org.apache.poi:poi-ooxml` — read and write Excel.
 - `info.picocli:picocli` — command-line parsing.
+- Container image `ghcr.io/rbe/erechnung`, built with Podman from one `Containerfile`. It runs the tested shadow JAR on Eclipse Temurin 25 JRE (`docker.io/library/eclipse-temurin:25-jre`). Do not switch this image to a GraalVM native binary as the first runtime. `nativeCompile` needs a GraalVM JDK and a C toolchain, plus reachability metadata for Mustang, Apache POI, and the PDF libraries they load by reflection. Toolchain detection stays off so a JAR build does not download GraalVM. The entrypoint runs `/opt/erechnung/erechnung` when that binary exists; that path is the later native-image slot.
 
 Choose libraries and frameworks for ZUGFeRD/Factur-X compliance first, and prefer maintained ones with active communities. Log only through `org.slf4j` and `log4j`, never `System.out` or `System.err`. DEBUG is trace data, INFO lifecycle events, WARN recoverable issues, ERROR failures. Log important operations at those levels.
 
@@ -30,7 +31,7 @@ Map Excel cells into the domain model, including differing types and formats. Fo
 - The Makefile is the interface. A laptop and CI run the same targets. Workflow YAML calls `make`.
 - Do not commit private data.
 - Do not weaken the workflow contract test to make a one-off pass.
-- The shadow JAR leaves out `.claude/`, `AGENTS.md`, and `docs/`.
+- The shadow JAR and the container image leave out `.claude/`, `AGENTS.md`, and `docs/`. `.containerignore` lists those paths. `make publish-container` stages only the tested JAR and the entrypoint.
 
 [docs/pipeline-rules.md](docs/pipeline-rules.md), [BUGS.md](BUGS.md), [WAVES.md](WAVES.md), [FEATURES.md](FEATURES.md).
 
@@ -44,13 +45,17 @@ make test
 make report
 make docs
 make package
+make image
+make publish-container
 ```
 
-`make` runs `build`, `test`, and `report`. `make setup` resolves the runtime and test classpaths. `make build` compiles main and test sources and writes the runnable shadow JAR, built with the `shadowJar` plugin (resource transforms and other packaging requirements when needed), to `build/libs/erechnung-1.0.0.jar`. `make package` writes that same JAR. `make test` writes JUnit results and a JaCoCo coverage report. `make report` copies those artifacts into `build/pipeline-report` when they exist. `make docs` renders `docs/` to HTML under `build/docs`.
+`make` runs `build`, `test`, and `report`. `make setup` resolves the runtime and test classpaths. `make build` compiles main and test sources and writes the runnable shadow JAR, built with the `shadowJar` plugin (resource transforms and other packaging requirements when needed), to `build/libs/erechnung-1.0.0.jar`. `make package` writes that same JAR. `make test` writes JUnit results and a JaCoCo coverage report. `make report` writes `build/pipeline-report` (`index.html` and `summary.md`) from make and Gradle logs, JUnit output, JaCoCo coverage, the shadow JAR, and container or release metadata when those files exist. `make docs` renders `docs/` to HTML under `build/docs`. `make image` builds the container from the JAR already in `build/libs` and does not push it. Podman is required for `make image` and `make publish-container`.
 
-`.gitignore` lists `.claude/`, `AGENTS.md`, `docs/`, and other instruction and private files. The JAR task excludes those paths, so the published JAR is the tested build from `build`.
+`.gitignore` lists `.claude/`, `AGENTS.md`, `docs/`, and other instruction and private files. The JAR task excludes those paths, and `.containerignore` keeps them out of the image context, so the published JAR and image are the tested build from `build`.
 
-Define every dependency version in `gradle/libs.versions.toml` (version catalog). Dependency management also includes BOMs and Gradle's resolution strategy. Keep custom tasks in `build.gradle.kts` unless they are large enough for a `buildSrc` plugin. GitHub Actions runs `.github/workflows/ci.yml`. Its jobs are `setup`, `build`, `test`, `docs`, `report`, and `publish-github`, and each job calls the Makefile target with the same name. Artifacts move from `setup` to `build` to `test` to `report`, so a later job does not repeat an earlier job. `docs` runs beside that chain and uploads the rendered HTML. `build` uploads the shadow JAR. `publish-github` downloads that JAR. A push to `master` or `main` runs `publish-github` after `build` and `test` succeed. A push to any other branch runs through `report` and stops before publish. `workflow_dispatch` runs one selected job on the chosen branch. Selecting `publish-github` also runs `build` and `test`, and that manual run may publish. The workflow environment variable `VERSION` is the JAR version. When optimizing the build, use build scans and the build cache. `scripts/` may hold shell, Groovy, or Kotlin helpers (release tagging, version bumps, local integration tests).
+Define every dependency version in `gradle/libs.versions.toml` (version catalog). Dependency management also includes BOMs and Gradle's resolution strategy. Keep custom tasks in `build.gradle.kts` unless they are large enough for a `buildSrc` plugin. GitHub Actions runs `.github/workflows/ci.yml`. Its jobs are `setup`, `build`, `test`, `docs`, `publish-container`, `publish-github`, and `report`, and each job calls the Makefile target with the same name. Artifacts move from `setup` to `build` to `test` to the publish jobs, and `report` reads those artifacts, so a later job does not repeat an earlier job. `docs` runs beside that chain and uploads the rendered HTML. `build` uploads the shadow JAR. `publish-container` and `publish-github` download that JAR. `report` is last. It runs when a publish job is skipped or failed, and it uploads one `report` artifact a developer can open. This repository does not publish to npm. A push to `master` or `main` runs `publish-container` and `publish-github` after `build` and `test` succeed, then `report`. A push to any other branch skips both publish jobs and still runs `report`. `workflow_dispatch` runs one selected job on the chosen branch. Selecting `publish-container` or `publish-github` also runs `build` and `test`, and that manual run may publish; `report` runs after it. Selecting only `report` leaves `test` skipped, so `report` stays skipped. The workflow environment variables are `VERSION` (JAR version and image tag) and `IMAGE` (`ghcr.io/rbe/erechnung`). When optimizing the build, use build scans and the build cache. `scripts/` may hold shell, Groovy, or Kotlin helpers (release tagging, version bumps, local integration tests).
+
+`make publish-container` builds `ghcr.io/rbe/erechnung` from the shadow JAR already in `build/libs` and pushes it. It does not run Gradle. Set `GH_TOKEN` or `GITHUB_TOKEN` (packages write permission) in the environment. The token is not printed. Podman must be on `PATH`. CI sets `PODMAN_ROOTFUL=1`. The image tag is `$IMAGE:$VERSION`. A push from `master` or `main` also tags `:latest`. When `GITHUB_SHA` is set, the same image is also tagged `:sha-` plus the first 12 hex characters. `make image` builds that image and does not push.
 
 `make publish-github` attaches the shadow JAR already in `build/libs` to the GitHub release named by `RELEASE_TAG`. It is separate from the default `make` target. Set `RELEASE_TAG` and `GH_TOKEN` or `GITHUB_TOKEN` (contents write permission). The token is not printed. `gh` must be on `PATH`. CI runs `build` and `test`, then `publish-github`, on a push to `master` or `main` and when `workflow_dispatch` selects `publish-github`. A default-branch push uploads to the release named `v` plus `VERSION`, creating that release when it is missing. A manual run uploads to the existing release named by the `release_tag` input.
 
@@ -59,9 +64,10 @@ The main class is configured as `eu.artofcoding.erechnung.application.Main`.
 ```bash
 java -jar build/libs/erechnung-1.0.0.jar
 java -jar build/libs/erechnung-1.0.0.jar --help
+podman run --rm -v "$PWD:/data" ghcr.io/rbe/erechnung:1.0.0 --help
 ```
 
-`--help` lists every command and option.
+`--help` lists every command and option. The container's working directory is `/data`. The Writer-template command still needs LibreOffice, which is not in the image.
 
 ## CLI
 

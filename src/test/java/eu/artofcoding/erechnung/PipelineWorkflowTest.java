@@ -21,8 +21,9 @@ class PipelineWorkflowTest {
             "build",
             "test",
             "docs",
-            "report",
-            "publish-github");
+            "publish-container",
+            "publish-github",
+            "report");
 
     private static final Pattern JOB_KEY = Pattern.compile("^  [a-z0-9-]+:$");
 
@@ -74,11 +75,32 @@ class PipelineWorkflowTest {
     }
 
     @Test
+    @DisplayName("publish-container runs on the default branch and from a manual dispatch")
+    void should_run_publish_container_on_the_default_branch_and_from_manual_dispatch_when_workflow_is_read() throws IOException {
+        var header = workflow().substring(0, workflow().indexOf("\njobs:"));
+        assertTrue(header.contains("- publish-container"));
+
+        var publish = jobBody(workflow(), "publish-container");
+        assertTrue(publish.contains("!cancelled()"));
+        assertTrue(publish.contains("needs: [build, test]"));
+        assertTrue(publish.contains("needs.build.result == 'success'"));
+        assertTrue(publish.contains("needs.test.result == 'success'"));
+        assertTrue(publish.contains(
+                "github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')"));
+        assertTrue(publish.contains("github.event_name == 'workflow_dispatch' && inputs.job == 'publish-container'"));
+        assertTrue(publish.contains("packages: write"));
+        assertFalse(publish.contains("refs/tags"));
+        assertFalse(publish.contains("gradlew"));
+        assertFalse(publish.contains("assemble"));
+    }
+
+    @Test
     @DisplayName("publish-github downloads the shadow JAR from build")
     void should_download_the_shadow_jar_when_publish_github_runs() throws IOException {
         var yaml = workflow();
         var build = jobBody(yaml, "build");
         assertTrue(build.contains("inputs.job == 'publish-github'"));
+        assertTrue(build.contains("inputs.job == 'publish-container'"));
         assertTrue(build.contains("name: shadow-jar"));
 
         var publish = jobBody(yaml, "publish-github");
@@ -90,24 +112,74 @@ class PipelineWorkflowTest {
 
         var test = jobBody(yaml, "test");
         assertTrue(test.contains("inputs.job == 'publish-github'"));
+        assertTrue(test.contains("inputs.job == 'publish-container'"));
         assertTrue(test.contains("needs.build.result == 'success'"));
+    }
+
+    @Test
+    @DisplayName("publish-container downloads the shadow JAR and does not rebuild it")
+    void should_download_the_shadow_jar_when_publish_container_runs() throws IOException {
+        var publish = jobBody(workflow(), "publish-container");
+        assertTrue(publish.contains("name: shadow-jar"));
+        assertTrue(publish.contains("PODMAN_ROOTFUL"));
+        assertFalse(publish.contains("setup-java"));
+        assertFalse(publish.contains("gradlew"));
     }
 
     @Test
     @DisplayName("publish-github uploads the JAR make build already wrote")
     void should_upload_an_existing_jar_when_publish_github_target_is_read() throws IOException {
-        var makefile = Files.readString(root().resolve("Makefile"));
-        var recipe = makefile.substring(makefile.indexOf("\npublish-github:\n"));
-        assertFalse(recipe.contains("assemble"));
+        var recipe = targetBody(Files.readString(root().resolve("Makefile")), "publish-github");
+        assertTrue(recipe.contains("scripts/publish-github.sh"));
         assertFalse(recipe.contains("gradlew"));
-        assertTrue(recipe.contains("build/libs/erechnung-*.jar"));
+        assertFalse(recipe.contains("assemble"));
+
+        var script = Files.readString(root().resolve("scripts/publish-github.sh"));
+        assertTrue(script.contains("scripts/shadow-jar-path.sh"));
+        assertTrue(script.contains("gh release upload"));
+        assertFalse(script.contains("gradlew"));
+        assertFalse(script.contains("assemble"));
+        assertFalse(script.contains("npm"));
+
+        var finder = Files.readString(root().resolve("scripts/shadow-jar-path.sh"));
+        assertTrue(finder.contains("build/libs/erechnung-*.jar"));
+        assertTrue(finder.contains("*-original.jar"));
     }
 
     @Test
-    @DisplayName("report runs when test artifacts exist")
-    void should_require_test_artifacts_when_report_job_is_defined() throws IOException {
+    @DisplayName("report runs after the publish jobs and still runs when they are skipped")
+    void should_run_report_when_publish_jobs_are_skipped() throws IOException {
         var report = jobBody(workflow(), "report");
-        assertTrue(report.contains("needs.test.outputs.reports == 'true'"));
+        assertEquals("report", JOBS.get(JOBS.size() - 1));
+        assertTrue(report.contains("needs: [setup, build, test, docs, publish-container, publish-github]"));
+        assertTrue(report.contains("!cancelled()"));
+        assertTrue(report.contains("github.event_name == 'push'"));
+        assertTrue(report.contains("inputs.job == 'report' && needs.test.result == 'success'"));
+        assertFalse(report.contains("needs.test.outputs.reports"));
+        assertFalse(report.contains("needs['publish-container'].result == 'success'"));
+        assertFalse(report.contains("needs['publish-github'].result == 'success'"));
+        assertFalse(report.contains("needs.publish-container.result == 'success'"));
+        assertFalse(report.contains("needs.publish-github.result == 'success'"));
+    }
+
+    @Test
+    @DisplayName("report collects build, test, container, and publish artifacts")
+    void should_collect_run_artifacts_when_report_job_is_defined() throws IOException {
+        var report = jobBody(workflow(), "report");
+        assertTrue(report.contains("scripts/download-report-inputs.sh"));
+        assertTrue(report.contains("build/pipeline-report"));
+        var download = Files.readString(root().resolve("scripts/download-report-inputs.sh"));
+        for (var name : List.of(
+                "trace-setup",
+                "trace-build",
+                "trace-test",
+                "trace-docs",
+                "trace-publish-container",
+                "trace-publish-github",
+                "shadow-jar",
+                "test-output")) {
+            assertTrue(download.contains(name), name);
+        }
     }
 
     @Test
@@ -119,14 +191,45 @@ class PipelineWorkflowTest {
     }
 
     @Test
+    @DisplayName("IMAGE is set once on the workflow")
+    void should_set_the_image_name_once_when_workflow_is_read() throws IOException {
+        var yaml = workflow();
+        assertEquals(1, yaml.split("IMAGE: ghcr.io/rbe/erechnung", -1).length - 1);
+    }
+
+    @Test
+    @DisplayName("This repository does not publish to npm")
+    void should_omit_npm_publish_when_workflow_and_makefile_are_read() throws IOException {
+        var yaml = workflow();
+        assertFalse(yaml.contains("publish-npm"));
+        assertFalse(yaml.contains("npm-package"));
+        assertFalse(Files.readString(root().resolve("Makefile")).contains("npm publish"));
+    }
+
+    @Test
     @DisplayName("Makefile declares the pipeline targets")
     void should_declare_pipeline_targets_when_makefile_is_read() throws IOException {
         var makefile = Files.readString(root().resolve("Makefile"));
-        assertTrue(makefile.contains(".PHONY: all setup build test package report docs publish-github"));
+        assertTrue(makefile.contains(
+                ".PHONY: all setup build test package report docs image publish-container publish-github"));
         for (var job : JOBS) {
             assertTrue(makefile.lines().anyMatch(line -> line.equals(job + ":")), job);
         }
         assertFalse(makefile.lines().anyMatch(line -> line.equals("publish:")));
+        assertFalse(makefile.lines().anyMatch(line -> line.equals("publish-npm:")));
+    }
+
+    @Test
+    @DisplayName("Only publish-container pushes the image")
+    void should_push_only_from_publish_container_when_makefile_is_read() throws IOException {
+        var makefile = Files.readString(root().resolve("Makefile"));
+        var image = targetBody(makefile, "image");
+        var publish = targetBody(makefile, "publish-container");
+        assertTrue(image.contains("scripts/publish-container.sh"));
+        assertFalse(image.contains("--push"));
+        assertTrue(publish.contains("scripts/publish-container.sh --push"));
+        assertFalse(publish.contains("gradlew"));
+        assertFalse(publish.contains("assemble"));
     }
 
     private static String workflow() throws IOException {
@@ -161,6 +264,24 @@ class PipelineWorkflowTest {
                 continue;
             }
             if (JOB_KEY.matcher(line).matches()) {
+                break;
+            }
+            body.append(line).append('\n');
+        }
+        return body.toString();
+    }
+
+    private static String targetBody(String makefile, String target) {
+        var body = new StringBuilder();
+        var inTarget = false;
+        for (var line : makefile.split("\n", -1)) {
+            if (!inTarget) {
+                if (line.equals(target + ":")) {
+                    inTarget = true;
+                }
+                continue;
+            }
+            if (!line.isEmpty() && !line.startsWith("\t") && !line.startsWith(" ") && !line.startsWith("#")) {
                 break;
             }
             body.append(line).append('\n');

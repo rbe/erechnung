@@ -10,10 +10,11 @@ The jobs, in workflow order:
 - `build`
 - `test`
 - `docs`
-- `report`
+- `publish-container`
 - `publish-github`
+- `report`
 
-`publish-github` attaches the shadow JAR to a GitHub release. That is the publish job.
+`publish-container` pushes `ghcr.io/rbe/erechnung`. `publish-github` attaches the shadow JAR to a GitHub release. This repository does not publish to npm. `report` is last so it can include both publish results. It still runs when a publish job is skipped.
 
 ## Artifacts
 
@@ -25,30 +26,42 @@ Pass artifacts between jobs. Do not repeat a job's work in a later job. A job th
 
 `test` needs `build`. On a push it restores the cache and the build output. It runs the unit tests and uploads JUnit and JaCoCo output when those files exist.
 
-`docs` has no `needs` entry. It renders `docs/` to HTML under `build/docs` and uploads that HTML. The HTML is not part of the JAR.
+`docs` has no `needs` entry. It renders `docs/` to HTML under `build/docs` and uploads that HTML. The HTML is not part of the JAR or the image.
 
-`report` needs `test`. It runs when `test` recorded files under `build/reports` or `build/test-results`. It restores that output and copies it into `build/pipeline-report`.
+`publish-container` needs `build` and `test`. It downloads the shadow JAR `build` already wrote, builds the image with Podman from one `Containerfile`, and pushes it. It does not run Gradle. A manual run of `publish-container` still runs `build` and `test`.
 
 `publish-github` needs `build` and `test`. It downloads the shadow JAR `build` already wrote and attaches that file. A manual run of `publish-github` still runs `build` and `test`.
 
-The shadow JAR contains the tested build only. `.gitignore` keeps out `.claude/`, `AGENTS.md`, `docs/`, and other instruction and private files, and the JAR task excludes those paths.
+`report` needs `setup`, `build`, `test`, `docs`, `publish-container`, and `publish-github`. It downloads whatever those jobs uploaded and writes `build/pipeline-report`. The artifact's `index.html` is the single report: run metadata, job results, make output, Gradle output, test results, coverage, the shadow JAR (name, size, checksum, Main-Class), the container build (runtime, tags, image id, digest), and publish results. Rendered HTML docs stay in the separate `docs` artifact.
+
+The shadow JAR and the image contain the tested build only. `.gitignore` and `.containerignore` keep out `.claude/`, `AGENTS.md`, `docs/`, and other instruction and private files, and the JAR task excludes those paths. The image build context is a staged directory that holds the tested JAR and the entrypoint.
 
 ## Runs
 
-A push to `master` or `main` runs `setup`, `build`, `test`, and `docs`, runs `report` when test artifacts exist, and runs `publish-github` after `build` and `test` succeed.
+A push to `master` or `main` runs `setup`, `build`, `test`, and `docs`, runs `publish-container` and `publish-github` after `build` and `test` succeed, and then runs `report`.
 
-A push to any other branch runs through `report` and stops before publish.
+A push to any other branch skips `publish-container` and `publish-github`. `report` still runs.
 
-`workflow_dispatch` starts one job on the chosen branch: `setup`, `build`, `test`, `docs`, `report`, or `publish-github`. Selecting `publish-github` also runs `build` and `test`, and that manual run may publish. Selecting only `report` leaves `test` skipped, so `report` stays skipped.
+`workflow_dispatch` starts one job on the chosen branch: `setup`, `build`, `test`, `docs`, `publish-container`, `publish-github`, or `report`. Selecting `publish-container` or `publish-github` also runs `build` and `test`, and that manual run may publish. `report` runs after either publish selection. Selecting only `report` leaves `test` skipped, so `report` stays skipped.
 
-A default-branch push publishes to the release named `v` plus `VERSION` and creates that release when it is missing. A manual publish uses the `release_tag` input and requires that release to exist.
+A default-branch push publishes the image and publishes to the GitHub release named `v` plus `VERSION`, creating that release when it is missing. A manual GitHub publish uses the `release_tag` input and requires that release to exist.
 
 The workflow uses the latest major versions of GitHub Actions.
 
 ## Report and test
 
-`test` writes a JaCoCo coverage report and JUnit output. `report` collects those artifacts and the job skips when none exist.
+`test` writes a JaCoCo coverage report and JUnit output. `report` collects those artifacts, plus make logs, Gradle logs, the shadow JAR, container metadata, and release results. The report job runs on a push even when a publish job is skipped and even when `test` fails, as long as the workflow was not cancelled.
 
 ## Names
 
-The workflow environment variable `VERSION` is the JAR version (`1.0.0`).
+The workflow environment variable `VERSION` is the JAR version and the image tag (`1.0.0`).
+
+The workflow environment variable `IMAGE` is `ghcr.io/rbe/erechnung`.
+
+A publish tags `$IMAGE:$VERSION`. A publish from `master` or `main` also tags `$IMAGE:latest`. When `GITHUB_SHA` is set, it also tags `$IMAGE:sha-` plus the first 12 hex characters of that commit.
+
+## Image runtime
+
+The image is Eclipse Temurin 25 JRE (`docker.io/library/eclipse-temurin:25-jre`) running the tested shadow JAR. Podman is the container engine. There is one `Containerfile`.
+
+A GraalVM native image is not this step. The Gradle Native Image plugin is present with toolchain detection turned off, so `make build` stays on the Temurin JDK. `nativeCompile` would add a GraalVM JDK and a C toolchain, and the invoice stack (Mustang, Apache POI, and the PDF libraries) needs reachability metadata this build does not have. The entrypoint execs `/opt/erechnung/erechnung` when that file is executable, which is where a later native binary goes. Until then it runs `java -jar /opt/erechnung/erechnung.jar`.
