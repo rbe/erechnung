@@ -14,22 +14,33 @@
 #   make image           build the container image from the shadow JAR, no push
 #   make publish-container  push ghcr.io/rbe/erechnung
 #   make publish-github  upload the shadow JAR from build/libs to a GitHub release
+#   make cleanup-container-versions  keep the published image version and one former
+#   make cleanup-github-releases     keep the published GitHub release and one former
 #
-# publish-container reads IMAGE (default ghcr.io/rbe/erechnung) and VERSION
-# (default 1.0.0). A push also reads GH_TOKEN or GITHUB_TOKEN (packages:write).
-# The token is never printed. Podman must be on PATH. The image is the shadow
-# JAR make build already wrote, on the JRE named in the Containerfile.
-# Set PODMAN_ROOTFUL=1 to run sudo podman.
+# publish-container reads IMAGE (default ghcr.io/rbe/erechnung). The published
+# tag is MAJOR.MINOR.PATCH-RUN: the nearest git tag vMAJOR.MINOR.PATCH, without
+# the leading v, and GITHUB_RUN_NUMBER. The same image is also tagged latest.
+# latest is a tag on that package version, not a second version. There is no
+# sha tag and no v* image tag. A push reads GH_TOKEN or GITHUB_TOKEN
+# (packages:write). The token is never printed. Podman must be on PATH. The
+# image is the shadow JAR make build already wrote, on the JRE named in the
+# Containerfile. Set PODMAN_ROOTFUL=1 to run sudo podman. If the v* tag or the
+# run number is missing, the push fails instead of inventing a version.
 #
-# publish-github reads RELEASE_TAG and either GH_TOKEN or GITHUB_TOKEN.
-# The token needs contents:write and is never printed. gh must be on PATH.
-# The JAR is the one make build already wrote. This target does not assemble it.
-# When VERSION is set, that value is the JAR version and the image tag.
-# These targets do not publish to Maven Central, GitHub Packages, or npm.
+# publish-github publishes that same MAJOR.MINOR.PATCH-RUN release and uploads
+# the JAR make build already wrote. It does not publish a v* release or a sha
+# tag. It reads GH_TOKEN or GITHUB_TOKEN (contents:write). The token is never
+# printed. gh must be on PATH. This target does not assemble the JAR.
+# Gradle reads VERSION for the JAR name. The published tag does not.
+#
+# cleanup-container-versions and cleanup-github-releases keep the version just
+# published and exactly one former, and delete every older one. One existing
+# version is left in place. They use the same token as publish and do not print
+# it. These targets do not publish to Maven Central, GitHub Packages, or npm.
 
 SHELL = /bin/sh
 
-.PHONY: all setup build test package report docs image publish-container publish-github
+.PHONY: all setup build test package report docs image publish-container publish-github cleanup-container-versions cleanup-github-releases
 
 # Default for local development: compile, test, and collect the report. No LibreOffice, no Podman.
 all: build test report
@@ -67,7 +78,15 @@ image:
 publish-container:
 	sh scripts/publish-container.sh --push
 
-# Attaches the shadow JAR in build/libs to an existing GitHub release.
-# The JAR is produced by make build.
+# Creates the MAJOR.MINOR.PATCH-RUN release and attaches the shadow JAR in build/libs.
+# The JAR is produced by make build. The release is not named with a v* tag.
 publish-github:
 	sh scripts/run-logged.sh build/job-logs/publish-github.log sh scripts/publish-github.sh
+
+# After a successful image push: keep that package version and one former.
+cleanup-container-versions:
+	sh scripts/run-logged.sh build/job-logs/cleanup-container-versions.log python3 scripts/cleanup-published.py container
+
+# After a successful GitHub publish: keep that release and one former.
+cleanup-github-releases:
+	sh scripts/run-logged.sh build/job-logs/cleanup-github-releases.log python3 scripts/cleanup-published.py releases

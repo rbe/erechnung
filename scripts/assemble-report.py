@@ -37,6 +37,8 @@ RELEASE_LOGS = (
     "release-ensure.log",
     "release-tag.txt",
     "container-push.log",
+    "cleanup-container-versions.log",
+    "cleanup-github-releases.log",
 )
 
 
