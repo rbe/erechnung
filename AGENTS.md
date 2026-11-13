@@ -33,8 +33,6 @@ Map Excel cells into the domain model, including differing types and formats. Fo
 - Do not weaken the workflow contract test to make a one-off pass.
 - The shadow JAR and the container image leave out `.claude/`, `AGENTS.md`, and `docs/`. `.containerignore` lists those paths. `make publish-container` stages only the tested JAR and the entrypoint.
 
-[docs/pipeline-rules.md](docs/pipeline-rules.md), [BUGS.md](BUGS.md), [WAVES.md](WAVES.md), [FEATURES.md](FEATURES.md).
-
 Local build and test use the Makefile. Recipes call the Gradle wrapper, so a system Gradle install is not required. LibreOffice is not required for these targets. `make` should pass without warnings.
 
 ```bash
@@ -130,3 +128,10 @@ Do not test Picocli or Mustang internals; test this project's integration with t
 ## Roles
 
 The System Architect, Java Developer, Quality Assurance Engineer, and DevOps Engineer follow the rules above. The architect owns the domain model, layers, CLI structure, library and framework choice, and module APIs. The developer owns application logic (including ZUGFeRD/Factur-X and Excel parsing), the CLI, `build.gradle.kts`, errors, logging, and configuration. QA owns the tests. DevOps configures the Git repository and GitHub Actions pipelines and owns release and version updates.
+
+## Notes
+
+- [Waves](docs/WAVES.md)
+- [Features](docs/FEATURES.md)
+- [Bugs](docs/BUGS.md)
+- [Pipeline rules](docs/pipeline-rules.md)
