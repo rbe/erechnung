@@ -22,11 +22,11 @@ public final class Domain {
 
     private static final Pattern ALPHANUMERIC_PATTERN = Pattern.compile("^[a-zA-Z0-9]+$");
 
-    private static Path outboundInvoicePdfPath(String invoiceId) {
+    private static Path outboundInvoicePdfPath(String tenantId, String invoiceId) {
         if (invoiceId == null || !ALPHANUMERIC_PATTERN.matcher(invoiceId).matches()) {
             throw new IllegalArgumentException("Invalid invoiceId: Potential path traversal attempt");
         }
-        var filename = "%s%s.pdf".formatted(numberRange(INVOICES), invoiceId);
+        var filename = "%s%s.pdf".formatted(numberRange(INVOICES, tenantId), invoiceId);
         Path basePath = Configuration.outboundInvoicePath().toAbsolutePath().normalize();
         Path resolvedPath = basePath.resolve(filename).normalize();
         if (!resolvedPath.startsWith(basePath)) {
@@ -40,7 +40,7 @@ public final class Domain {
      * {@code {number range}{invoiceId}.pdf} under the configured outbound directory.
      */
     public void createZugferdPdf(String tenantId, String customerId, String invoiceId) {
-        var invoicePdf = outboundInvoicePdfPath(invoiceId);
+        var invoicePdf = outboundInvoicePdfPath(tenantId, invoiceId);
         if (!Files.isRegularFile(invoicePdf)) {
             throw new IllegalArgumentException("Invoice PDF not found: " + invoicePdf);
         }
