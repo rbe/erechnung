@@ -44,7 +44,7 @@ After `make publish-container` succeeds, `make cleanup-container-versions` keeps
 
 `java -jar build/libs/erechnung-1.0.0.jar --help` lists every command.
 
-The container runs that same JAR on Eclipse Temurin 25 JRE (`docker.io/library/eclipse-temurin:25-jre`). A bare run prints help and exits. Mount the working directory at `/data`:
+The container runs that same JAR on Eclipse Temurin 25 JRE (`docker.io/library/eclipse-temurin:25-jre`). Its image command is `--help`, so `podman run` with no extra arguments prints help and exits 0. A bare `java -jar` run does not print help: it writes `No operation selected. Run with --help.` to the error stream and exits with code 2. Mount the working directory at `/data`:
 
 ```bash
 podman run --rm -v "$PWD:/data" ghcr.io/rbe/erechnung:latest --help

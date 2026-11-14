@@ -3,10 +3,13 @@ package eu.artofcoding.erechnung.application;
 import eu.artofcoding.erechnung.domain.impl.Domain;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import eu.artofcoding.erechnung.domain.InvoiceException;
 import picocli.CommandLine;
 import picocli.CommandLine.ArgGroup;
 import picocli.CommandLine.Command;
+import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
+import picocli.CommandLine.Spec;
 
 import java.nio.file.Path;
 import java.util.concurrent.Callable;
@@ -30,6 +33,9 @@ public class Main implements Callable<Integer> {
 
     @ArgGroup(exclusive = false)
     private FromTemplateParameters fromTemplateParameters;
+
+    @Spec
+    private CommandSpec spec;
 
     public static void main(String[] args) {
         var exitCode = new CommandLine(new Main()).execute(args);
@@ -55,34 +61,44 @@ public class Main implements Callable<Integer> {
             selected++;
         }
         if (selected == 0) {
-            LOGGER.error("No operation selected. Run with --help.");
+            report("No operation selected. Run with --help.");
             return 2;
         }
         if (selected > 1) {
-            LOGGER.error("Choose one operation: create (-p), extract (-x), check (-k), PDF/A (-a), or Writer template (-w).");
+            report("Choose one operation: create (-p), extract (-x), check (-k), PDF/A (-a), or Writer template (-w).");
             return 2;
         }
-        var domain = new Domain();
-        if (createZugferdPdfParameters != null) {
-            domain.createZugferdPdf(createZugferdPdfParameters.tenantId,
-                    createZugferdPdfParameters.customerId, createZugferdPdfParameters.invoiceId);
-        } else if (extractZugferdPdfParameters != null) {
-            if (!domain.extractZugferdXml(extractZugferdPdfParameters.invoicePdf)) {
-                return 1;
+        try {
+            var domain = new Domain();
+            if (createZugferdPdfParameters != null) {
+                domain.createZugferdPdf(createZugferdPdfParameters.tenantId,
+                        createZugferdPdfParameters.customerId, createZugferdPdfParameters.invoiceId);
+            } else if (extractZugferdPdfParameters != null) {
+                if (!domain.extractZugferdXml(extractZugferdPdfParameters.invoicePdf)) {
+                    return 1;
+                }
+            } else if (checkZugferdPdfParameters != null) {
+                var outcome = domain.checkZugferdPdf(checkZugferdPdfParameters.invoicePdf);
+                if (!outcome.valid()) {
+                    return 1;
+                }
+            } else if (fromTemplateParameters != null) {
+                new TemplateInvoiceService().createValidatedZugferdPdf(
+                        fromTemplateParameters.json, fromTemplateParameters.template, fromTemplateParameters.output);
+            } else {
+                domain.convertPdfToPdfA(convertPdfAParameters.sourcePdf, convertPdfAParameters.targetPdf);
             }
-        } else if (checkZugferdPdfParameters != null) {
-            var outcome = domain.checkZugferdPdf(checkZugferdPdfParameters.invoicePdf);
-            if (!outcome.valid()) {
-                return 1;
-            }
-        } else if (fromTemplateParameters != null) {
-            new TemplateInvoiceService().createValidatedZugferdPdf(
-                    fromTemplateParameters.json, fromTemplateParameters.template, fromTemplateParameters.output);
-        } else {
-            domain.convertPdfToPdfA(convertPdfAParameters.sourcePdf, convertPdfAParameters.targetPdf);
+        } catch (InvoiceException | IllegalStateException | IllegalArgumentException e) {
+            LOGGER.debug("Command failed", e);
+            report(e.getMessage() == null ? e.toString() : e.getMessage());
+            return 1;
         }
         LOGGER.info("Done");
         return 0;
+    }
+
+    private void report(String message) {
+        spec.commandLine().getErr().println(message);
     }
 
     static class CreateZugferdPdfParameters {

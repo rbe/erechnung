@@ -7,6 +7,7 @@ import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PaymentDueDateTest {
@@ -79,6 +80,24 @@ class PaymentDueDateTest {
         assertEquals(Bundesland.BE, Bundesland.parse("BE"));
         assertEquals(Bundesland.NW, Bundesland.parse("Nordrhein-Westfalen"));
         assertEquals(Bundesland.TH, Bundesland.parse("Thüringen"));
+    }
+
+    @Test
+    @DisplayName("a missing invoice date is rejected")
+    void should_reject_when_invoice_date_is_null() {
+        var error = assertThrows(IllegalArgumentException.class,
+                () -> PaymentDueDate.dueDate(null, 10, Bundesland.BE));
+
+        assertTrue(error.getMessage().contains("Invoice date"));
+    }
+
+    @Test
+    @DisplayName("a missing Bundesland is rejected")
+    void should_reject_when_bundesland_is_null() {
+        var error = assertThrows(IllegalArgumentException.class,
+                () -> PaymentDueDate.dueDate(LocalDate.of(2025, 2, 9), 10, null));
+
+        assertTrue(error.getMessage().contains("Bundesland"));
     }
 
 }

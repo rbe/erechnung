@@ -423,6 +423,18 @@ class OdtTemplateFillerTest {
         }
     }
 
+    @Test
+    @DisplayName("the example Writer template declares one column per line cell")
+    void should_declare_one_column_per_cell_when_example_template_is_read() throws Exception {
+        var template = Path.of("examples/invoice-template.odt");
+        String content;
+        try (var zip = new ZipFile(template.toFile())) {
+            content = new String(zip.getInputStream(zip.getEntry("content.xml")).readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertEquals(count(content, "<table:table-cell>"), count(content, "<table:table-column/>"));
+    }
+
     private static int count(String text, String token) {
         var count = 0;
         var from = 0;

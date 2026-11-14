@@ -55,6 +55,12 @@ public final class PaymentDueDate {
     }
 
     public static LocalDate dueDate(LocalDate invoiceDate, int calendarDays, Bundesland state) {
+        if (invoiceDate == null) {
+            throw new IllegalArgumentException("Invoice date is required");
+        }
+        if (state == null) {
+            throw new IllegalArgumentException("Bundesland is required");
+        }
         var due = invoiceDate.plusDays(calendarDays);
         while (isNonBusinessDay(due, state)) {
             due = due.plusDays(1);
@@ -76,6 +82,9 @@ public final class PaymentDueDate {
     }
 
     static Set<LocalDate> publicHolidays(int year, Bundesland state) {
+        if (state == null) {
+            throw new IllegalArgumentException("Bundesland is required");
+        }
         var holidays = new HashSet<>(federalHolidays(year));
         if (EPIPHANY.contains(state)) {
             holidays.add(LocalDate.of(year, 1, 6));

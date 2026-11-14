@@ -37,7 +37,6 @@ dependencies {
     implementation("org.mustangproject:library:2.16.1")
     implementation("org.mustangproject:validator:2.16.1")
     implementation("com.fasterxml.jackson.core:jackson-databind:2.18.2")
-    compileOnly("org.codehaus.groovy:groovy-all:2.3.11")
     // Microsoft Excel
     implementation("org.apache.poi:poi-ooxml:5.2.3")
     // Command Line

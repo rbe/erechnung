@@ -52,7 +52,26 @@ final class ZugferdConverter {
         if (tenant.vatId() != null) {
             party.addVATID(tenant.vatId());
         }
+        var contact = tenant.contact();
+        if (contact != null && !contact.isBlank()) {
+            party.setContact(new Contact(contact.trim(), "", ""));
+        }
         return party;
+    }
+
+    /**
+     * ISO 3166-1 alpha-2 country from a workbook {@code LAND} cell.
+     * A blank cell stays {@code DE}, which is the country of a tenant sheet that has no {@code LAND} column.
+     */
+    static String countryCode(String land) {
+        if (land == null || land.isBlank()) {
+            return "DE";
+        }
+        var code = land.trim();
+        if (code.length() == 2 && Character.isLetter(code.charAt(0)) && Character.isLetter(code.charAt(1))) {
+            return code.toUpperCase(Locale.ROOT);
+        }
+        throw new IllegalArgumentException("LAND must be an ISO 3166-1 alpha-2 code: " + land);
     }
 
     static Date parseToDate(String isoDate) {
@@ -71,14 +90,7 @@ final class ZugferdConverter {
     }
 
     private static String country(Map<String, String> row) {
-        var land = row.get(LAND);
-        if (land == null || land.isBlank()) {
-            return "DE";
-        }
-        if (land.length() == 2 && Character.isLetter(land.charAt(0)) && Character.isLetter(land.charAt(1))) {
-            return land.toUpperCase(Locale.ROOT);
-        }
-        throw new IllegalArgumentException("LAND must be an ISO 3166-1 alpha-2 code: " + land);
+        return countryCode(row.get(LAND));
     }
 
     private static String blank(String value) {

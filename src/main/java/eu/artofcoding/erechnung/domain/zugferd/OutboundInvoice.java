@@ -1,6 +1,5 @@
 package eu.artofcoding.erechnung.domain.zugferd;
 
-import eu.artofcoding.erechnung.application.IOUtils;
 import org.mustangproject.Invoice;
 import org.mustangproject.Item;
 import org.mustangproject.Product;
@@ -28,6 +27,7 @@ import static eu.artofcoding.erechnung.domain.data.ExcelColumns.ANZAHL;
 import static eu.artofcoding.erechnung.domain.data.ExcelColumns.BESCHREIBUNG;
 import static eu.artofcoding.erechnung.domain.data.ExcelColumns.BEZEICHNUNG_POSITION;
 import static eu.artofcoding.erechnung.domain.data.ExcelColumns.EINZELPREIS;
+import static eu.artofcoding.erechnung.domain.data.ExcelColumns.KUNDENR;
 import static eu.artofcoding.erechnung.domain.data.ExcelColumns.LEISTUNGSZEITRAUM_ENDE;
 import static eu.artofcoding.erechnung.domain.data.ExcelColumns.LEISTUNGSZEITRAUM_START;
 import static eu.artofcoding.erechnung.domain.data.ExcelColumns.MWST;
@@ -47,6 +47,8 @@ public final class OutboundInvoice {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(OutboundInvoice.class);
 
+    private static final String DEFAULT_CREATOR = "erechnung";
+
     private final Tenant tenant;
 
     private final String customerId;
@@ -65,13 +67,26 @@ public final class OutboundInvoice {
         this.invoiceId = invoiceId;
         this.invoicePdf = invoicePdf;
         this.targetPdf = targetPdf;
+        requireMatchingCustomer(invoiceId, customerId);
+    }
+
+    /**
+     * Rejects an invoice whose {@code Rechnungen.KUNDENR} is not the requested customer.
+     * The check is a string match on the workbook id, the same match the customer lookup uses.
+     */
+    public static void requireMatchingCustomer(String invoiceId, String customerId) {
+        var invoiceCustomer = invoiceData(invoiceId).get(KUNDENR);
+        if (invoiceCustomer == null || !invoiceCustomer.equals(customerId)) {
+            throw new IllegalArgumentException(
+                    "Invoice %s belongs to customer %s, not %s".formatted(invoiceId, invoiceCustomer, customerId));
+        }
     }
 
     public void exportZugferdPdf() {
         LOGGER.info("Creating EN 16931 ZUGFeRD for customer {} and invoice {}", customerId, invoiceId);
         initZugferdExporter();
         zugferdExporter.setProducer(tenant.name())
-                .setCreator(System.getProperty("user.name"))
+                .setCreator(creatorName())
                 .setZUGFeRDVersion(2)
                 .setProfile(Profiles.getByName(EN16931_PROFILE))
                 .setConformanceLevel(PDFAConformanceLevel.BASIC);
@@ -90,19 +105,16 @@ public final class OutboundInvoice {
         }
     }
 
-    public void exportZugferdXml() {
-        initZugferdExporter();
-        LOGGER.debug("Extracting ZUGFeRD-XML");
-        var xmlPath = IOUtils.changeExtension(targetPdf, "xml");
-        try {
-            Files.write(xmlPath, zugferdExporter.getProvider().getXML());
-        } catch (IOException e) {
-            throw new IllegalStateException("Could not write ZUGFeRD XML " + xmlPath, e);
+    static String creatorName() {
+        var creator = System.getProperty("user.name");
+        if (creator == null || creator.isBlank()) {
+            return DEFAULT_CREATOR;
         }
-        LOGGER.info("Saved ZUGFeRD-XML at {}", xmlPath.toAbsolutePath());
+        return creator;
     }
 
     private Invoice createInvoice() {
+        requireMatchingCustomer(invoiceId, customerId);
         var customerRow = customerData(customerId);
         var outboundInvoice = invoiceData(invoiceId);
         var invoiceDate = LocalDate.parse(outboundInvoice.get(RECHNUNGSDATUM));

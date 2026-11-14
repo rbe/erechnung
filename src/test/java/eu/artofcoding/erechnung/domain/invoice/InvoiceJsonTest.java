@@ -12,6 +12,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -116,6 +117,44 @@ public class InvoiceJsonTest {
     }
 
     @Test
+    @DisplayName("keeps a sub-cent unit price and rounds the line net to cents")
+    void should_keep_subcent_unit_price_when_line_net_is_rounded_to_cents() {
+        var line = new InvoiceLine(new BigDecimal("1000"), "Pieces", "", new BigDecimal("0.125"), new BigDecimal("19"));
+        var invoice = invoiceWith(List.of(line));
+
+        assertEquals("0.125", line.unitPrice().toPlainString());
+        assertEquals(new BigDecimal("125.00"), line.netAmount());
+        assertEquals("0.125", invoice.lineFields().getFirst().get(TemplateFields.LINE_UNIT_PRICE));
+        assertEquals("125.00", invoice.lineFields().getFirst().get(TemplateFields.LINE_NET));
+    }
+
+    @Test
+    @DisplayName("accepts a small business that has a tax id and no VAT id")
+    void should_accept_small_business_when_vat_id_is_absent() throws Exception {
+        var json = withoutTotals(Files.readString(sample()))
+                .replace("\"smallBusiness\": false", "\"smallBusiness\": true")
+                .replace("\"vatId\": \"DE136695976\",", "");
+
+        var invoice = InvoiceJson.read(json);
+
+        assertNull(invoice.seller().vatId());
+        assertTrue(invoice.seller().smallBusiness());
+        assertEquals("12/345/67890", invoice.seller().taxId());
+        assertEquals(new BigDecimal("0.00"), invoice.totals().tax());
+        assertEquals(new BigDecimal("200.00"), invoice.totals().gross());
+    }
+
+    @Test
+    @DisplayName("rejects a seller that is not a small business when the VAT id is missing")
+    void should_reject_when_vat_id_is_absent_and_seller_is_not_small_business() throws Exception {
+        var json = Files.readString(sample()).replace("\"vatId\": \"DE136695976\",", "");
+
+        var error = assertThrows(InvoiceException.class, () -> InvoiceJson.read(json));
+
+        assertTrue(error.getMessage().contains("vatId"), error.getMessage());
+    }
+
+    @Test
     @DisplayName("exports zero VAT for a small-business seller")
     void should_export_zero_tax_when_seller_is_small_business() {
         var seller = new Seller("Muster GmbH", "Hauptstrasse 1", "10115", "Berlin", "DE",
@@ -145,6 +184,16 @@ public class InvoiceJsonTest {
     private static Buyer buyer() {
         return new Buyer("K-100", "Kunde GmbH", "Nebenweg 2", "20095", "Hamburg", "DE",
                 "Erika Beispiel", "erika@example.com");
+    }
+
+    private static String withoutTotals(String json) {
+        return json.replace("""
+                ,
+                  "totals": {
+                    "net": 200.00,
+                    "tax": 38.00,
+                    "gross": 238.00
+                  }""", "");
     }
 
     public static Path sample() throws URISyntaxException {

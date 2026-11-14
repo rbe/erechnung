@@ -19,21 +19,10 @@ public final class Configuration {
 
     static {
         PROPERTIES = new Properties();
-        try (var propsFromResources = Configuration.class.getResourceAsStream("/erechnung.properties")) {
-            loadProperties(propsFromResources);
+        try (var classpath = Configuration.class.getResourceAsStream("/erechnung.properties")) {
+            loadInto(PROPERTIES, classpath, Path.of("erechnung.properties"));
         } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
-        var userPropsPath = Path.of("erechnung.properties");
-        if (Files.exists(userPropsPath)) {
-            var userProperties = new Properties();
-            try (var inputStream = Files.newInputStream(userPropsPath);
-                 var reader = new InputStreamReader(inputStream, StandardCharsets.UTF_8)) {
-                userProperties.load(reader);
-            } catch (IOException e) {
-                throw new IllegalStateException("Could not read " + userPropsPath.toAbsolutePath(), e);
-            }
-            PROPERTIES.putAll(userProperties);
+            throw new IllegalStateException("Could not read erechnung.properties", e);
         }
     }
 
@@ -41,14 +30,33 @@ public final class Configuration {
         throw new AssertionError();
     }
 
-    private static void loadProperties(InputStream propsFromResources) throws IOException {
-        if (null != propsFromResources) {
-            try (var reader = new InputStreamReader(propsFromResources, StandardCharsets.UTF_8)) {
-                Configuration.PROPERTIES.load(reader);
+    /**
+     * Loads the classpath file, then overlays {@code userFile} when that file exists.
+     * A missing classpath resource is not an error: the working-directory file is the
+     * documented override, and a run that has it must not log an error for the default.
+     */
+    static void loadInto(Properties target, InputStream classpath, Path userFile) throws IOException {
+        var userPresent = userFile != null && Files.isRegularFile(userFile);
+        if (classpath != null) {
+            try (var reader = new InputStreamReader(classpath, StandardCharsets.UTF_8)) {
+                target.load(reader);
             }
+        } else if (userPresent) {
+            LOGGER.debug("No classpath erechnung.properties; using {}", userFile.toAbsolutePath());
         } else {
-            LOGGER.error("erechnung.properties not found in classpath");
+            LOGGER.debug("erechnung.properties not found in classpath");
         }
+        if (!userPresent) {
+            return;
+        }
+        var userProperties = new Properties();
+        try (var inputStream = Files.newInputStream(userFile);
+             var reader = new InputStreamReader(inputStream, StandardCharsets.UTF_8)) {
+            userProperties.load(reader);
+        } catch (IOException e) {
+            throw new IllegalStateException("Could not read " + userFile.toAbsolutePath(), e);
+        }
+        target.putAll(userProperties);
     }
 
     public static Path bookPath() {

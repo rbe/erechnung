@@ -8,6 +8,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -34,7 +35,11 @@ public final class LibreOfficeConverter implements OdtToPdfConverter {
 
     private static final int LOG_LIMIT = 64 * 1024;
 
+    private static final Duration DEFAULT_TIMEOUT = Duration.ofMinutes(2);
+
     private final String executable;
+
+    private final Duration timeout;
 
     public LibreOfficeConverter() {
         this(null);
@@ -44,7 +49,15 @@ public final class LibreOfficeConverter implements OdtToPdfConverter {
      * @param executable soffice binary, or {@code null} to resolve the default
      */
     public LibreOfficeConverter(String executable) {
+        this(executable, DEFAULT_TIMEOUT);
+    }
+
+    LibreOfficeConverter(String executable, Duration timeout) {
+        if (timeout == null || timeout.isZero() || timeout.isNegative()) {
+            throw new InvoiceException("LibreOffice timeout must be positive");
+        }
         this.executable = executable;
+        this.timeout = timeout;
     }
 
     @Override
@@ -55,10 +68,9 @@ public final class LibreOfficeConverter implements OdtToPdfConverter {
         if (targetPdf == null) {
             throw new InvoiceException("Visual PDF path is required");
         }
-        var commandExecutable = executable == null ? resolveDefault() : executable;
-        if (!Files.isExecutable(Path.of(commandExecutable))) {
-            throw new InvoiceException("LibreOffice executable cannot be run: " + commandExecutable);
-        }
+        var commandExecutable = executable == null
+                ? resolveDefault()
+                : resolveCommand(executable, System.getenv("PATH"));
         Path outDir = null;
         Path profile = null;
         Path logFile = null;
@@ -88,10 +100,19 @@ public final class LibreOfficeConverter implements OdtToPdfConverter {
                     .redirectErrorStream(true)
                     .redirectOutput(logFile.toFile())
                     .start();
-            var finished = process.waitFor(2, TimeUnit.MINUTES);
+            boolean finished;
+            try {
+                finished = process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS);
+            } catch (InterruptedException e) {
+                process.destroyForcibly();
+                awaitExit(process);
+                Thread.currentThread().interrupt();
+                throw new InvoiceException("LibreOffice conversion was interrupted", e);
+            }
             if (!finished) {
                 process.destroyForcibly();
-                throw new InvoiceException("LibreOffice conversion timed out after 2 minutes");
+                awaitExit(process);
+                throw new InvoiceException(timeoutMessage());
             }
             var output = readLog(logFile);
             if (process.exitValue() != 0) {
@@ -110,9 +131,6 @@ public final class LibreOfficeConverter implements OdtToPdfConverter {
             throw e;
         } catch (IOException e) {
             throw new InvoiceException("LibreOffice conversion failed", e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new InvoiceException("LibreOffice conversion was interrupted", e);
         } finally {
             deleteTree(outDir);
             deleteTree(profile);
@@ -121,32 +139,89 @@ public final class LibreOfficeConverter implements OdtToPdfConverter {
     }
 
     static String resolveDefault() {
-        var env = System.getenv("SOFFICE");
+        return resolveDefault(System.getenv("SOFFICE"), System.getenv("PATH"));
+    }
+
+    static String resolveDefault(String env, String path) {
         if (env != null && !env.isBlank()) {
-            if (!Files.isExecutable(Path.of(env))) {
+            if (!isRunnableFile(Path.of(env))) {
                 throw new InvoiceException("SOFFICE is not an executable: " + env);
             }
             return env;
         }
-        var path = System.getenv("PATH");
-        if (path != null) {
-            for (var dir : path.split(File.pathSeparator)) {
-                for (var name : List.of("soffice", "libreoffice")) {
-                    var candidate = Path.of(dir, name);
-                    if (Files.isExecutable(candidate)) {
-                        return candidate.toString();
-                    }
-                }
-            }
+        var found = firstOnPath(path, List.of("soffice", "libreoffice"));
+        if (found != null) {
+            return found;
         }
         for (var candidate : List.of("/usr/bin/soffice", "/usr/bin/libreoffice",
                 "/usr/lib/libreoffice/program/soffice")) {
-            if (Files.isExecutable(Path.of(candidate))) {
+            if (isRunnableFile(Path.of(candidate))) {
                 return candidate;
             }
         }
         throw new InvoiceException(
                 "LibreOffice (soffice) was not found. Install LibreOffice or set SOFFICE to the soffice executable.");
+    }
+
+    /**
+     * Resolves a command path. A bare name is looked up on {@code pathEnv}.
+     * An empty PATH segment is skipped so it cannot select a file in the working directory.
+     */
+    static String resolveCommand(String command, String pathEnv) {
+        if (command == null || command.isBlank()) {
+            throw new InvoiceException("LibreOffice executable cannot be run: " + command);
+        }
+        var candidate = Path.of(command);
+        if (isRunnableFile(candidate)) {
+            return candidate.toString();
+        }
+        if (!command.contains("/") && !command.contains("\\")) {
+            var found = firstOnPath(pathEnv, List.of(command));
+            if (found != null) {
+                return found;
+            }
+        }
+        throw new InvoiceException("LibreOffice executable cannot be run: " + command);
+    }
+
+    static String firstOnPath(String pathEnv, List<String> names) {
+        if (pathEnv == null || names == null) {
+            return null;
+        }
+        for (var dir : pathEnv.split(File.pathSeparator, -1)) {
+            if (dir.isBlank()) {
+                continue;
+            }
+            for (var name : names) {
+                var candidate = Path.of(dir, name);
+                if (isRunnableFile(candidate)) {
+                    return candidate.toString();
+                }
+            }
+        }
+        return null;
+    }
+
+    static boolean isRunnableFile(Path candidate) {
+        return candidate != null && Files.isRegularFile(candidate) && Files.isExecutable(candidate);
+    }
+
+    private String timeoutMessage() {
+        if (DEFAULT_TIMEOUT.equals(timeout)) {
+            return "LibreOffice conversion timed out after 2 minutes";
+        }
+        return "LibreOffice conversion timed out after " + timeout.toMillis() + " milliseconds";
+    }
+
+    private static void awaitExit(Process process) {
+        try {
+            if (!process.waitFor(10, TimeUnit.SECONDS)) {
+                LOGGER.warn("LibreOffice was still running after it was killed");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            LOGGER.warn("Interrupted while waiting for LibreOffice to exit");
+        }
     }
 
     private static String basename(Path odt) {

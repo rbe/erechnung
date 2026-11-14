@@ -64,8 +64,14 @@ public final class ZugferdInvoiceMapper {
     private static TradeParty seller(Seller seller) {
         var party = new TradeParty(seller.name(), seller.address(), seller.zip(), seller.city(), seller.country())
                 .addTaxID(seller.taxId())
-                .addVATID(seller.vatId())
                 .addBankDetails(new BankDetails(seller.iban(), seller.bic()));
+        if (seller.vatId() != null && !seller.vatId().isBlank()) {
+            party.addVATID(seller.vatId());
+        } else {
+            // BR-CO-26 does not count the tax registration (BT-32). A small business
+            // with only a Steuernummer is identified by that number as BT-29.
+            party.setID(seller.taxId());
+        }
         if (!seller.contact().isBlank()) {
             party.setContact(new Contact(seller.contact(), "", ""));
         }
