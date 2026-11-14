@@ -33,8 +33,10 @@ import javax.xml.transform.TransformerException;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.EnumSet;
 
@@ -48,6 +50,10 @@ public final class PdfUtils {
     private static final Logger LOGGER = LoggerFactory.getLogger(PdfUtils.class);
 
     private static final String PRODUCER = "eRechnung";
+
+    private static final String STAGE_PREFIX = ".erechnung-pdfa-";
+
+    private static final String STAGE_SUFFIX = ".pdf";
 
     private static final int MAX_FAILURES = 20;
 
@@ -88,20 +94,35 @@ public final class PdfUtils {
         }
     }
 
+    /**
+     * Replaces {@code target} with a PDF/A-3B conversion of {@code source}.
+     * The converted bytes are written beside {@code target} and moved into place
+     * only after veraPDF accepts them, so a failed check leaves an existing
+     * target unchanged. {@code source} and {@code target} may be the same path;
+     * the open source file is not overwritten.
+     */
     public static void convertToPdfA(Path source, Path target) {
         if (!Files.isRegularFile(source)) {
             throw new IllegalArgumentException("PDF not found: " + source);
         }
+        Path staged = null;
         try {
-            writePdfA3b(source, target);
+            staged = stageBeside(target);
+            writePdfA3b(source, staged);
+            var result = validate(staged);
+            if (result == null || !result.isCompliant() || result.getPDFAFlavour() != PDFAFlavour.PDFA_3_B) {
+                throw new IllegalStateException(failureMessage(target, result));
+            }
+            moveIntoPlace(staged, target);
+            staged = null;
+            LOGGER.info("Wrote PDF/A-3B {}", target);
         } catch (IOException | TransformerException | BadFieldValueException e) {
             throw new IllegalStateException("Error converting PDF to PDF/A-3", e);
+        } finally {
+            if (staged != null) {
+                deleteQuietly(staged);
+            }
         }
-        var result = validate(target);
-        if (result == null || !result.isCompliant() || result.getPDFAFlavour() != PDFAFlavour.PDFA_3_B) {
-            throw new IllegalStateException(failureMessage(target, result));
-        }
-        LOGGER.info("Wrote PDF/A-3B {}", target);
     }
 
     private static void writePdfA3b(Path source, Path target)
@@ -199,6 +220,11 @@ public final class PdfUtils {
         }
         var pdfSchema = xmp.createAndAddAdobePDFSchema();
         pdfSchema.setProducer(info.getProducer());
+        // ISO 19005-3 clause 6.6.2.3: Keywords in the document info dictionary
+        // must be repeated as pdf:Keywords or veraPDF rejects the file.
+        if (info.getKeywords() != null && !info.getKeywords().isBlank()) {
+            pdfSchema.setKeywords(info.getKeywords());
+        }
         var basic = xmp.createAndAddXMPBasicSchema();
         if (info.getCreator() != null && !info.getCreator().isBlank()) {
             basic.setCreatorTool(info.getCreator());
@@ -267,6 +293,31 @@ public final class PdfUtils {
             }
         }
         return String.join(System.lineSeparator(), lines);
+    }
+
+    /**
+     * Returns a fresh path in the same directory as {@code target}. The conversion
+     * is written here while {@code source} is still open, then moved into place
+     * after validation, including when both paths are the same file.
+     */
+    private static Path stageBeside(Path target) throws IOException {
+        var directory = target.toAbsolutePath().getParent();
+        if (directory == null) {
+            directory = Path.of(".").toAbsolutePath();
+        }
+        Files.createDirectories(directory);
+        var staged = Files.createTempFile(directory, STAGE_PREFIX, STAGE_SUFFIX);
+        // Reserve a unique name. PDFBox warns when the save target already exists.
+        Files.delete(staged);
+        return staged;
+    }
+
+    private static void moveIntoPlace(Path staged, Path target) throws IOException {
+        try {
+            Files.move(staged, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(staged, target, StandardCopyOption.REPLACE_EXISTING);
+        }
     }
 
     private static void deleteQuietly(Path path) {

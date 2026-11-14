@@ -51,6 +51,8 @@ class PackagingTest {
         assertTrue(gitignore.contains(".env"));
         assertTrue(gitignore.contains(".env.*"));
         assertTrue(gitignore.contains("*.pem"));
+        assertTrue(gitignore.contains("data/"));
+        assertTrue(gitignore.contains("*.tar"));
         for (var entry : INSTRUCTION_PATHS) {
             assertFalse(gitignore.contains(entry), entry);
         }
@@ -72,13 +74,19 @@ class PackagingTest {
         for (var entry : IMAGE_EXCLUDES) {
             assertTrue(text.contains(entry), entry);
         }
+        assertTrue(text.contains("build/"));
+        assertTrue(text.contains("data/"));
+        assertTrue(text.contains("*.tar"));
+        assertFalse(text.lines().anyMatch(line -> line.equals("BUGS.md")));
+        assertFalse(text.lines().anyMatch(line -> line.equals("FEATURES.md")));
+        assertFalse(text.lines().anyMatch(line -> line.equals("WAVES.md")));
     }
 
     @Test
     @DisplayName("the shadow JAR omits docs and instruction files")
     void should_omit_docs_and_instruction_files_when_shadow_jar_is_packed() throws IOException {
         var jar = shadowJar();
-        assertTrue(Files.isRegularFile(jar), "shadow JAR is missing; run make build");
+        assertTrue(Files.isRegularFile(jar), "shadow JAR is missing");
         try (var archive = new JarFile(jar.toFile())) {
             var forbidden = archive.stream()
                     .map(entry -> entry.getName())

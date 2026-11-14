@@ -60,16 +60,40 @@ class ContainerImageTest {
 
     @Test
     @DisplayName("publish-container builds with Podman from the existing JAR")
-    void should_build_with_podman_from_the_existing_jar_when_publish_script_is_read() throws IOException {
-        var script = Files.readString(root().resolve("scripts/publish-container.sh"));
-        assertTrue(script.contains("podman"));
-        assertTrue(script.contains("Containerfile"));
-        assertTrue(script.contains("scripts/shadow-jar-path.sh"));
-        assertTrue(script.contains("--push"));
-        assertFalse(script.contains("gradlew"));
-        assertFalse(script.contains("assemble"));
-        assertFalse(script.contains("npm"));
-        assertFalse(script.contains("docker"));
+    void should_build_with_podman_from_the_existing_jar_when_the_makefile_is_read() throws IOException {
+        var makefile = Files.readString(root().resolve("Makefile"));
+        var image = targetBody(makefile, "image");
+        var publish = targetBody(makefile, "_publish-container");
+        assertTrue(image.contains("podman"));
+        assertTrue(image.contains("Containerfile"));
+        assertTrue(image.contains("build/dist/$(NAME).jar"));
+        assertTrue(image.contains("scripts/container-entrypoint.sh"));
+        assertFalse(image.contains("push"));
+        assertFalse(image.contains("gradlew"));
+        assertFalse(image.contains("assemble"));
+        assertTrue(publish.contains("podman push"));
+        assertFalse(publish.contains("gradlew"));
+        assertFalse(publish.contains("assemble"));
+        assertFalse(makefile.contains("npm"));
+        assertFalse(makefile.contains("docker "));
+    }
+
+    private static String targetBody(String makefile, String target) {
+        var body = new StringBuilder();
+        var inTarget = false;
+        for (var line : makefile.split("\n", -1)) {
+            if (!inTarget) {
+                if (line.equals(target + ":") || line.startsWith(target + ": ")) {
+                    inTarget = true;
+                }
+                continue;
+            }
+            if (!line.isEmpty() && !line.startsWith("\t") && !line.startsWith(" ") && !line.startsWith("#")) {
+                break;
+            }
+            body.append(line).append('\n');
+        }
+        return body.toString();
     }
 
     private static Path root() {
