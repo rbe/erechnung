@@ -20,13 +20,13 @@ Choose libraries and frameworks for ZUGFeRD/Factur-X compliance first, and prefe
 `server/src/main/java/eu/artofcoding/erechnung`
 
 - `application` — entry point (`Main`), the CLI, and the local HTTP API. The CLI stays thin: it delegates to domain or application services and contains no business logic.
-- `domain` — domain logic and models. Separate domain logic from application and infrastructure concerns. `domain` must not depend on `application`.
+- `domain` — domain logic and models. Separate domain logic from application and infrastructure concerns. `domain` does not import `application`.
 
 `shared/openapi.json` is the HTTP contract. `client/` is the TypeScript package `@rbe/erechnung-client`. The Gradle project, Makefile, Containerfile, and `scripts/` stay at the repository root so `make`, the shadow JAR, and the image keep their paths.
 
 Model the domain accurately. Invoices, line items, tenants, and related business objects are first-class domain objects. Prefer immutable domain objects, and use records for immutable value objects where appropriate. Define clear interfaces between layers before implementing. Keep the design scalable, maintainable, and robust. For testability, avoid static state and use constructor injection.
 
-Map Excel cells into the domain model, including differing types and formats. Follow ZUGFeRD/Factur-X profiles BASIC, COMFORT, and EXTENDED, the XML schema, and required fields.
+Map Excel cells into the domain model, including differing types and formats. The implemented ZUGFeRD/Factur-X profile is EN 16931. Follow that profile, the XML schema, and its required fields. BASIC, COMFORT, and EXTENDED are not implemented.
 
 ## Build and run
 
@@ -122,7 +122,7 @@ java -jar build/libs/erechnung-1.0.0.jar --serve
 
 ## Code
 
-- Checked exceptions for recoverable domain errors; unchecked exceptions for programming errors. Propagate meaningful exceptions. Do not catch `Exception` or `Throwable` without a good reason.
+- Recoverable domain failures throw the unchecked `InvoiceException`. Programming errors stay unchecked. Propagate meaningful exceptions. Do not catch `Exception` or `Throwable` without a good reason.
 - No magic strings or hardcoded file paths in source; use constants or enums.
 - Keep methods short and focused. Prefer a named method to an inline comment.
 - Javadoc public API methods in `domain` and `application`: why and what, not how. Document non-obvious parameters, especially ZUGFeRD profile constraints.
@@ -140,6 +140,10 @@ Do not test Picocli or Mustang internals; test this project's integration with t
 ## Roles
 
 The System Architect, Java Developer, Quality Assurance Engineer, and DevOps Engineer follow the rules above. The architect owns the domain model, layers, CLI structure, library and framework choice, and module APIs. The developer owns application logic (including ZUGFeRD/Factur-X and Excel parsing), the CLI, `build.gradle.kts`, errors, logging, and configuration. QA owns the tests. DevOps configures the Git repository and GitHub Actions pipelines and owns release and version updates.
+
+## Skills
+
+Use `planning` before a behavior or design change, when choosing libraries, layers, or a ZUGFeRD profile. Use `develop` when writing or changing Java, the CLI, Excel mapping, logging, Javadoc, or Gradle build files. Use `test-review` when adding tests, reviewing a change, or checking that `make` still passes. Use `release` when changing the Makefile, `.github/workflows/ci.yml`, the container image, `publish-container`, `publish-github`, or the version.
 
 ## Notes
 

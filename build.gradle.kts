@@ -6,9 +6,9 @@ plugins {
     id("java")
     id("application")
     jacoco
-    id("com.github.ben-manes.versions") version "0.52.0"
-    id("com.gradleup.shadow") version "8.3.11"
-    id("org.graalvm.buildtools.native") version "1.1.14"
+    alias(libs.plugins.versions)
+    alias(libs.plugins.shadow)
+    alias(libs.plugins.graalvm)
 }
 
 group = "eu.artofcoding.erechnung"
@@ -17,7 +17,7 @@ group = "eu.artofcoding.erechnung"
 version = System.getenv("VERSION")?.takeIf { it.isNotBlank() } ?: "1.0.0"
 
 jacoco {
-    toolVersion = "0.8.16"
+    toolVersion = libs.versions.jacoco.get()
 }
 
 repositories {
@@ -47,28 +47,28 @@ sourceSets {
 
 dependencies {
     // Mustang
-    implementation("org.mustangproject:library:2.16.1")
-    implementation("org.mustangproject:validator:2.16.1")
-    implementation("com.fasterxml.jackson.core:jackson-databind:2.18.2")
+    implementation(libs.mustang.library)
+    implementation(libs.mustang.validator)
+    implementation(libs.jackson.databind)
     // Microsoft Excel
-    implementation("org.apache.poi:poi-ooxml:5.2.3")
+    implementation(libs.poi.ooxml)
     // Command Line
-    implementation("info.picocli:picocli:4.7.0")
-    annotationProcessor("info.picocli:picocli-codegen:4.7.0")
+    implementation(libs.picocli)
+    annotationProcessor(libs.picocli.codegen)
     // Tests
-    testImplementation(platform("org.junit:junit-bom:5.10.0"))
-    testImplementation("org.junit.jupiter:junit-jupiter")
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.jupiter)
     // Gradle 9 no longer puts the JUnit Platform launcher on the test classpath.
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-    testImplementation("org.mockito:mockito-core:5.11.0")
-    testImplementation("org.mockito:mockito-junit-jupiter:5.11.0")
-    testImplementation("org.xmlunit:xmlunit-assertj:2.8.2")
+    testRuntimeOnly(libs.junit.platform.launcher)
+    testImplementation(libs.mockito.core)
+    testImplementation(libs.mockito.junit.jupiter)
+    testImplementation(libs.xmlunit.assertj)
     // Logging
-    implementation("org.slf4j:slf4j-api:2.0.9")
-    implementation("org.slf4j:slf4j-simple:2.0.9")
+    implementation(libs.slf4j.api)
+    implementation(libs.slf4j.simple)
     // POI logs through the Log4j API. Forward that to SLF4J. log4j-slf4j2-impl is the
     // opposite bridge and would fight slf4j-simple. Do not also ship log4j-core.
-    implementation("org.apache.logging.log4j:log4j-to-slf4j:2.24.3")
+    implementation(libs.log4j.to.slf4j)
 }
 
 configurations.configureEach {

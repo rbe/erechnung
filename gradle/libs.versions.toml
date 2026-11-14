@@ -1,0 +1,36 @@
+[versions]
+mustang = "2.16.1"
+jackson = "2.18.2"
+poi = "5.2.3"
+picocli = "4.7.0"
+junit = "5.10.0"
+mockito = "5.11.0"
+xmlunit = "2.8.2"
+slf4j = "2.0.9"
+log4j = "2.24.3"
+jacoco = "0.8.16"
+versions-plugin = "0.52.0"
+shadow = "8.3.11"
+graalvm = "1.1.14"
+
+[libraries]
+mustang-library = { module = "org.mustangproject:library", version.ref = "mustang" }
+mustang-validator = { module = "org.mustangproject:validator", version.ref = "mustang" }
+jackson-databind = { module = "com.fasterxml.jackson.core:jackson-databind", version.ref = "jackson" }
+poi-ooxml = { module = "org.apache.poi:poi-ooxml", version.ref = "poi" }
+picocli = { module = "info.picocli:picocli", version.ref = "picocli" }
+picocli-codegen = { module = "info.picocli:picocli-codegen", version.ref = "picocli" }
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+mockito-core = { module = "org.mockito:mockito-core", version.ref = "mockito" }
+mockito-junit-jupiter = { module = "org.mockito:mockito-junit-jupiter", version.ref = "mockito" }
+xmlunit-assertj = { module = "org.xmlunit:xmlunit-assertj", version.ref = "xmlunit" }
+slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
+slf4j-simple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4j" }
+log4j-to-slf4j = { module = "org.apache.logging.log4j:log4j-to-slf4j", version.ref = "log4j" }
+
+[plugins]
+versions = { id = "com.github.ben-manes.versions", version.ref = "versions-plugin" }
+shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }
+graalvm = { id = "org.graalvm.buildtools.native", version.ref = "graalvm" }
