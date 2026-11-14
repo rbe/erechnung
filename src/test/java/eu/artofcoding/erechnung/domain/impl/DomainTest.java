@@ -12,7 +12,7 @@ class DomainTest {
 
     @Test
     void testOutboundInvoicePdfPath_PathTraversal_ThrowsException() throws Exception {
-        Method method = Domain.class.getDeclaredMethod("outboundInvoicePdfPath", String.class);
+        Method method = Domain.class.getDeclaredMethod("outboundInvoicePdfPath", String.class, String.class);
         method.setAccessible(true);
 
         String[] maliciousInputs = {
@@ -38,7 +38,7 @@ class DomainTest {
 
         for (String input : maliciousInputs) {
             InvocationTargetException exception = assertThrows(InvocationTargetException.class, () -> {
-                method.invoke(null, input);
+                method.invoke(null, "1", input);
             });
             assertEquals(IllegalArgumentException.class, exception.getCause().getClass());
             assertEquals("Invalid invoiceId: Potential path traversal attempt", exception.getCause().getMessage());

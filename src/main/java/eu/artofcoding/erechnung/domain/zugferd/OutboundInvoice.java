@@ -108,14 +108,14 @@ public final class OutboundInvoice {
         var invoiceDate = LocalDate.parse(outboundInvoice.get(RECHNUNGSDATUM));
         var due = dueDate(invoiceDate, parseDays(customerRow.get(ZBED_TAGE)), tenant.bundesland());
         var invoice = new Invoice()
-                .setNumber(numberRange(INVOICES) + invoiceId)
+                .setNumber(numberRange(INVOICES, tenant.id()) + invoiceId)
                 .setIssueDate(toDate(invoiceDate))
                 .setDetailedDeliveryPeriod(
                         ZugferdConverter.parseToDate(outboundInvoice.get(LEISTUNGSZEITRAUM_START)),
                         ZugferdConverter.parseToDate(outboundInvoice.get(LEISTUNGSZEITRAUM_ENDE)))
                 .setDueDate(toDate(due))
                 .setSender(ZugferdConverter.tenantAsTradeParty(tenant))
-                .setRecipient(ZugferdConverter.customerAsTradeParty(customerId))
+                .setRecipient(ZugferdConverter.customerAsTradeParty(tenant.id(), customerId))
                 .setCurrency("EUR");
         var paymentText = customerRow.get(ZBED_TEXT);
         if (paymentText != null && !paymentText.isBlank()) {

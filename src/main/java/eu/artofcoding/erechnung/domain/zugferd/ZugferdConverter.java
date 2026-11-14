@@ -30,11 +30,11 @@ final class ZugferdConverter {
         throw new AssertionError();
     }
 
-    static TradeParty customerAsTradeParty(String customerId) {
+    static TradeParty customerAsTradeParty(String tenantId, String customerId) {
         var customer = customerData(customerId);
         var party = new TradeParty(customer.get(FIRMA1),
                 customer.get(ANSCHRIFT), customer.get(PLZ), customer.get(ORT), country(customer))
-                .setID(numberRange(CUSTOMERS) + customer.get(KUNDENR));
+                .setID(numberRange(CUSTOMERS, tenantId) + customer.get(KUNDENR));
         var vatId = customer.get(USTID);
         if (vatId != null && !vatId.isBlank()) {
             party.addVATID(vatId);
