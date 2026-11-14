@@ -10,57 +10,97 @@ import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ShadowJarPathTest {
 
     @Test
-    @DisplayName("shadow-jar-path prints the one unclassified JAR")
-    void should_print_the_shadow_jar_when_one_jar_exists(@TempDir Path temp) throws Exception {
-        var jar = temp.resolve("build/libs/erechnung-9.9.9.jar");
-        Files.createDirectories(jar.getParent());
-        Files.writeString(jar, "shadow");
-        var result = run(temp);
-        assertEquals(0, result.status(), result.output());
-        assertEquals("build/libs/erechnung-9.9.9.jar", result.output().trim());
+    @DisplayName("build stages the one unclassified JAR")
+    void should_stage_the_shadow_jar_when_one_jar_exists(@TempDir Path temp) throws Exception {
+        install(temp, "one");
+
+        var result = make(temp);
+
+        assertEquals(0, result.exit(), result.output());
+        assertEquals("shadow", Files.readString(temp.resolve("build/dist/erechnung.jar")).trim());
+        assertTrue(Files.exists(temp.resolve("build/libs/erechnung-1.0.0-original.jar")));
     }
 
     @Test
-    @DisplayName("shadow-jar-path ignores the original classifier")
+    @DisplayName("build ignores the original classifier")
     void should_ignore_the_original_classifier_when_the_shadow_jar_exists(@TempDir Path temp) throws Exception {
-        var libs = temp.resolve("build/libs");
-        Files.createDirectories(libs);
-        Files.writeString(libs.resolve("erechnung-9.9.9-original.jar"), "original");
-        Files.writeString(libs.resolve("erechnung-9.9.9.jar"), "shadow");
-        var result = run(temp);
-        assertEquals(0, result.status(), result.output());
-        assertEquals("build/libs/erechnung-9.9.9.jar", result.output().trim());
+        install(temp, "one");
+
+        var result = make(temp);
+
+        assertEquals(0, result.exit(), result.output());
+        assertFalse(Files.readString(temp.resolve("build/dist/erechnung.jar")).contains("original"));
     }
 
     @Test
-    @DisplayName("shadow-jar-path fails when the shadow JAR is missing")
+    @DisplayName("build fails when the shadow JAR is missing")
     void should_fail_when_no_shadow_jar_exists(@TempDir Path temp) throws Exception {
-        Files.createDirectories(temp.resolve("build/libs"));
-        var result = run(temp);
-        assertNotEquals(0, result.status());
-        assertTrue(result.output().contains("No shadow JAR") || result.output().contains("found 0"));
+        install(temp, "missing");
+
+        var result = make(temp);
+
+        assertTrue(result.exit() != 0, result.output());
+        assertFalse(Files.exists(temp.resolve("build/dist/erechnung.jar")));
     }
 
-    private static Result run(Path root) throws Exception {
-        var script = repo().resolve("scripts/shadow-jar-path.sh");
-        var process = new ProcessBuilder("sh", script.toString(), root.toString())
-                .redirectErrorStream(true)
-                .start();
+    @Test
+    @DisplayName("build fails when more than one shadow JAR exists")
+    void should_fail_when_two_shadow_jars_exist(@TempDir Path temp) throws Exception {
+        install(temp, "two");
+
+        var result = make(temp);
+
+        assertTrue(result.exit() != 0, result.output());
+        assertFalse(Files.exists(temp.resolve("build/dist/erechnung.jar")));
+    }
+
+    private static void install(Path temp, String mode) throws Exception {
+        Files.copy(root().resolve("Makefile"), temp.resolve("Makefile"));
+        Files.copy(root().resolve("sdlc.mk"), temp.resolve("sdlc.mk"));
+        var gradle = temp.resolve("gradlew");
+        Files.writeString(gradle, """
+                #!/bin/sh
+                mode=$(cat "$GRADLE_MODE")
+                mkdir -p build/libs
+                case "$mode" in
+                  missing)
+                    printf '%s\\n' original > build/libs/erechnung-1.0.0-original.jar
+                    ;;
+                  two)
+                    printf '%s\\n' one > build/libs/erechnung-1.0.0.jar
+                    printf '%s\\n' two > build/libs/erechnung-1.0.0-extra.jar
+                    ;;
+                  *)
+                    printf '%s\\n' shadow > build/libs/erechnung-1.0.0.jar
+                    printf '%s\\n' original > build/libs/erechnung-1.0.0-original.jar
+                    ;;
+                esac
+                exit 0
+                """);
+        gradle.toFile().setExecutable(true);
+        Files.writeString(temp.resolve("mode"), mode);
+    }
+
+    private static Result make(Path temp) throws Exception {
+        var builder = new ProcessBuilder("make", "-C", temp.toString(), "--no-print-directory", "build");
+        builder.environment().put("GRADLE_MODE", temp.resolve("mode").toString());
+        builder.redirectErrorStream(true);
+        var process = builder.start();
         var output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         if (!process.waitFor(30, TimeUnit.SECONDS)) {
             process.destroyForcibly();
-            throw new AssertionError("shadow-jar-path timed out\n" + output);
+            throw new AssertionError("make build timed out\n" + output);
         }
         return new Result(process.exitValue(), output);
     }
 
-    private static Path repo() {
+    private static Path root() {
         var dir = Path.of("").toAbsolutePath();
         while (dir != null && !Files.isDirectory(dir.resolve(".github"))) {
             dir = dir.getParent();
@@ -71,6 +111,6 @@ class ShadowJarPathTest {
         return dir;
     }
 
-    private record Result(int status, String output) {
+    private record Result(int exit, String output) {
     }
 }
