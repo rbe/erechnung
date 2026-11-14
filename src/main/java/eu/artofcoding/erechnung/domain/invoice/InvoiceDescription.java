@@ -79,7 +79,7 @@ public record InvoiceDescription(String invoiceNumber, LocalDate issueDate, Loca
         fields.put(TemplateFields.SELLER_COUNTRY, seller.country());
         fields.put(TemplateFields.SELLER_CONTACT, seller.contact());
         fields.put(TemplateFields.SELLER_TAX_ID, seller.taxId());
-        fields.put(TemplateFields.SELLER_VAT_ID, seller.vatId());
+        fields.put(TemplateFields.SELLER_VAT_ID, seller.vatId() == null ? "" : seller.vatId());
         fields.put(TemplateFields.SELLER_IBAN, seller.iban());
         fields.put(TemplateFields.SELLER_BIC, seller.bic());
         fields.put(TemplateFields.SELLER_SMALL_BUSINESS, Boolean.toString(seller.smallBusiness()));
@@ -110,7 +110,7 @@ public record InvoiceDescription(String invoiceNumber, LocalDate issueDate, Loca
         fields.put(TemplateFields.LINE_QUANTITY, plain(line.quantity()));
         fields.put(TemplateFields.LINE_NAME, line.name());
         fields.put(TemplateFields.LINE_DESCRIPTION, line.description());
-        fields.put(TemplateFields.LINE_UNIT_PRICE, money(line.unitPrice()));
+        fields.put(TemplateFields.LINE_UNIT_PRICE, line.unitPrice().toPlainString());
         fields.put(TemplateFields.LINE_VAT_PERCENT, plain(line.vatApplied(smallBusiness)));
         fields.put(TemplateFields.LINE_NET, money(line.netAmount()));
         fields.put(TemplateFields.LINE_TAX, money(line.taxAmount(smallBusiness)));

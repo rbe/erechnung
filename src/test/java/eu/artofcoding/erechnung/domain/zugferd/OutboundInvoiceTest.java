@@ -11,6 +11,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static eu.artofcoding.erechnung.application.PdfUtils.ensurePdfA;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OutboundInvoiceTest {
@@ -50,13 +52,41 @@ class OutboundInvoiceTest {
                     .isEqualTo("20250219");
             assertion.valueByXPath("string(//*[local-name()='BuyerTradeParty']/*[local-name()='ID'])")
                     .isEqualTo("1421");
-            assertion.nodesByXPath("//*[local-name()='PersonName']").isEmpty();
+            assertion.valueByXPath("string(//*[local-name()='SellerTradeParty']//*[local-name()='PersonName'])")
+                    .isEqualTo("Max Mustermann");
+            assertion.valueByXPath("string(//*[local-name()='SellerTradeParty']//*[local-name()='CountryID'])")
+                    .isEqualTo("DE");
 
             var outcome = new InboundInvoice(target).checkZugferdInvoice();
             assertTrue(outcome.valid(), outcome.report());
         } finally {
             if (!pdfA.equals(source)) {
                 Files.deleteIfExists(pdfA);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("an invoice for a different customer is rejected")
+    void should_reject_when_invoice_customer_does_not_match() {
+        var error = assertThrows(IllegalArgumentException.class,
+                () -> new OutboundInvoice("1", "2", "567", Path.of("missing.pdf"), Path.of("out.pdf")));
+
+        assertTrue(error.getMessage().contains("belongs to customer 1, not 2"), error.getMessage());
+    }
+
+    @Test
+    @DisplayName("a blank user name falls back to the application creator")
+    void should_use_default_creator_when_user_name_is_blank() {
+        var previous = System.getProperty("user.name");
+        try {
+            System.setProperty("user.name", " ");
+            assertEquals("erechnung", OutboundInvoice.creatorName());
+        } finally {
+            if (previous == null) {
+                System.clearProperty("user.name");
+            } else {
+                System.setProperty("user.name", previous);
             }
         }
     }

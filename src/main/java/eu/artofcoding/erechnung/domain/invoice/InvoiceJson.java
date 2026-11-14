@@ -106,7 +106,7 @@ public final class InvoiceJson {
                 requiredScalar(node, TemplateFields.SELLER_COUNTRY),
                 optionalText(node, TemplateFields.CONTACT),
                 requiredScalar(node, TemplateFields.SELLER_TAX_ID),
-                requiredScalar(node, TemplateFields.SELLER_VAT_ID),
+                smallBusiness ? optionalText(node, TemplateFields.SELLER_VAT_ID) : requiredScalar(node, TemplateFields.SELLER_VAT_ID),
                 requiredScalar(node, TemplateFields.SELLER_IBAN),
                 requiredScalar(node, TemplateFields.SELLER_BIC),
                 smallBusiness);

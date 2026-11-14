@@ -6,7 +6,10 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 
 /**
- * One invoice line (Excel: Rechnungsposition). Amounts use cent rounding.
+ * One invoice line (Excel: Rechnungsposition). Line net, tax, and gross are
+ * rounded to cents. The unit price keeps the scale it was given: EN 16931
+ * BT-146 may have more than two decimals, and that price is multiplied before
+ * the line net (BT-131) is rounded.
  */
 public record InvoiceLine(BigDecimal quantity, String name, String description, BigDecimal unitPrice,
                           BigDecimal vatPercent) {
@@ -20,7 +23,6 @@ public record InvoiceLine(BigDecimal quantity, String name, String description, 
         if (unitPrice == null || unitPrice.signum() < 0) {
             throw new InvoiceException("Invoice field '" + TemplateFields.UNIT_PRICE + "' must not be negative");
         }
-        unitPrice = InvoiceTotals.money(unitPrice);
         if (vatPercent == null || vatPercent.signum() < 0 || vatPercent.compareTo(new BigDecimal("100")) > 0) {
             throw new InvoiceException("Invoice field '" + TemplateFields.VAT_PERCENT + "' must be between 0 and 100");
         }

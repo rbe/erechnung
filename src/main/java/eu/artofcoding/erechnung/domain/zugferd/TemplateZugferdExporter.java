@@ -57,7 +57,6 @@ public final class TemplateZugferdExporter {
                 creator = DEFAULT_CREATOR;
             }
             exporter = new ZUGFeRDExporterFromPDFA()
-                    .ignorePDFAErrors()
                     .load(Files.readAllBytes(sourcePdf));
             exporter.setProducer(description.seller().name())
                     .setCreator(creator)

@@ -5,12 +5,15 @@ import eu.artofcoding.erechnung.application.PdfUtils;
 import eu.artofcoding.erechnung.domain.zugferd.InboundInvoice;
 import eu.artofcoding.erechnung.domain.zugferd.OutboundInvoice;
 import eu.artofcoding.erechnung.domain.zugferd.ValidationOutcome;
+import eu.artofcoding.erechnung.domain.zugferd.ZugferdValidation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.regex.Pattern;
 
 import static eu.artofcoding.erechnung.domain.data.ExcelLookup.Types.INVOICES;
@@ -38,25 +41,66 @@ public final class Domain {
     /**
      * Embeds an EN 16931 invoice for {@code invoiceId} into the visual PDF
      * {@code {number range}{invoiceId}.pdf} under the configured outbound directory.
+     * The target file is replaced only after the staged PDF passes validation.
+     * A failure leaves an existing target file unchanged.
      */
     public void createZugferdPdf(String tenantId, String customerId, String invoiceId) {
+        OutboundInvoice.requireMatchingCustomer(invoiceId, customerId);
         var invoicePdf = outboundInvoicePdfPath(tenantId, invoiceId);
         if (!Files.isRegularFile(invoicePdf)) {
             throw new IllegalArgumentException("Invoice PDF not found: " + invoicePdf);
         }
         var pdfA = PdfUtils.ensurePdfA(invoicePdf);
         var targetPdf = eu.artofcoding.erechnung.application.IOUtils.changeExtension(invoicePdf, "zugferd.pdf");
+        Path staging = null;
         try {
-            var rechnung = new OutboundInvoice(tenantId, customerId, invoiceId, pdfA, targetPdf);
+            staging = Files.createTempFile("erechnung-zugferd-", ".pdf");
+            var rechnung = new OutboundInvoice(tenantId, customerId, invoiceId, pdfA, staging);
             rechnung.exportZugferdPdf();
+            publishValidatedPdf(staging, targetPdf);
+            staging = null;
+        } catch (IOException e) {
+            throw new IllegalStateException("Could not write ZUGFeRD PDF " + targetPdf, e);
         } finally {
+            deleteQuietly(staging);
             if (!pdfA.equals(invoicePdf)) {
-                try {
-                    Files.deleteIfExists(pdfA);
-                } catch (IOException e) {
-                    LOGGER.warn("Could not delete temporary PDF/A file {}", pdfA, e);
-                }
+                deleteQuietly(pdfA);
             }
+        }
+    }
+
+    /**
+     * Moves {@code staging} onto {@code target} only when Mustang reports the staged file valid.
+     */
+    static void publishValidatedPdf(Path staging, Path target) {
+        ZugferdValidation.assertValid(staging);
+        try {
+            var parent = target.getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
+            }
+            moveIntoPlace(staging, target);
+        } catch (IOException e) {
+            throw new IllegalStateException("Could not write ZUGFeRD PDF " + target, e);
+        }
+    }
+
+    private static void moveIntoPlace(Path staging, Path target) throws IOException {
+        try {
+            Files.move(staging, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(staging, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    private static void deleteQuietly(Path path) {
+        if (path == null) {
+            return;
+        }
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException e) {
+            LOGGER.warn("Could not delete {}", path, e);
         }
     }
 

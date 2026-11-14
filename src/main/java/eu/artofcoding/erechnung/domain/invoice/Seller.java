@@ -7,7 +7,12 @@ import java.util.Locale;
 /**
  * Seller (Excel: Mandant) of an outbound invoice.
  *
- * @param smallBusiness Kleinunternehmer flag. When true, line VAT is exported as zero.
+ * @param smallBusiness Kleinunternehmer flag. When true, line VAT is exported as zero
+ *                      and {@code vatId} may be omitted when {@code taxId} is set.
+ *                      EN 16931 BR-CO-26 requires one of the seller identifiers, not both.
+ * @param vatId        VAT identifier (BT-31). Required unless {@code smallBusiness} is true
+ *                     and {@code taxId} is present. The exporter then sends {@code taxId}
+ *                     as the seller identifier (BT-29), which is what BR-CO-26 accepts.
  */
 public record Seller(String name, String address, String zip, String city, String country, String contact,
                      String taxId, String vatId, String iban, String bic, boolean smallBusiness) {
@@ -20,7 +25,7 @@ public record Seller(String name, String address, String zip, String city, Strin
         country = requireCountry(country, TemplateFields.SELLER_COUNTRY);
         contact = contact == null ? "" : contact.trim();
         taxId = requireText(taxId, TemplateFields.SELLER_TAX_ID);
-        vatId = requireText(vatId, TemplateFields.SELLER_VAT_ID).toUpperCase(Locale.ROOT);
+        vatId = normalizeVatId(vatId, smallBusiness);
         iban = normalizeIban(iban);
         bic = normalizeBic(bic);
     }
@@ -30,6 +35,16 @@ public record Seller(String name, String address, String zip, String city, Strin
             throw new InvoiceException("Invoice field '" + field + "' is required");
         }
         return value.trim();
+    }
+
+    private static String normalizeVatId(String value, boolean smallBusiness) {
+        if (value == null || value.isBlank()) {
+            if (smallBusiness) {
+                return null;
+            }
+            throw new InvoiceException("Invoice field '" + TemplateFields.SELLER_VAT_ID + "' is required");
+        }
+        return value.trim().toUpperCase(Locale.ROOT);
     }
 
     private static String requireCountry(String value, String field) {
