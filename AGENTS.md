@@ -17,10 +17,12 @@ Choose libraries and frameworks for ZUGFeRD/Factur-X compliance first, and prefe
 
 ## Layout
 
-`src/main/java/eu/artofcoding/erechnung`
+`server/src/main/java/eu/artofcoding/erechnung`
 
-- `application` — entry point (`Main`) and the CLI. The CLI stays thin: it delegates to domain or application services and contains no business logic.
+- `application` — entry point (`Main`), the CLI, and the local HTTP API. The CLI stays thin: it delegates to domain or application services and contains no business logic.
 - `domain` — domain logic and models. Separate domain logic from application and infrastructure concerns. `domain` must not depend on `application`.
+
+`shared/openapi.json` is the HTTP contract. `client/` is the TypeScript package `@rbe/erechnung-client`. The Gradle project, Makefile, Containerfile, and `scripts/` stay at the repository root so `make`, the shadow JAR, and the image keep their paths.
 
 Model the domain accurately. Invoices, line items, tenants, and related business objects are first-class domain objects. Prefer immutable domain objects, and use records for immutable value objects where appropriate. Define clear interfaces between layers before implementing. Keep the design scalable, maintainable, and robust. For testability, avoid static state and use constructor injection.
 
@@ -57,7 +59,7 @@ make cleanup-actions-artifacts
 
 Define every dependency version in `gradle/libs.versions.toml` (version catalog). Dependency management also includes BOMs and Gradle's resolution strategy. Keep custom tasks in `build.gradle.kts` unless they are large enough for a `buildSrc` plugin. GitHub Actions runs `.github/workflows/ci.yml`. Its jobs are `setup`, `build`, `test`, `docs`, `publish-container`, `publish-github`, and `report`, and each job calls the Makefile target with the same name. `setup` runs `cleanup-actions-artifacts` before any upload. `make setup`, `make build`, and `make test` are the Gradle calls. The workflow does not call Gradle. `build`, `test`, and `docs` need `setup` and run beside each other. `build` uploads only the staged JAR. `test` compiles again. `make login` reads `REGISTRY_USER` and `REGISTRY_TOKEN` and runs `podman login ghcr.io` before `make publish-container`. `publish-container` and `publish-github` download that JAR. `report` is last. It still runs when an earlier job fails or is skipped, and it uploads one `report` artifact. This repository does not publish to npm. A push to the default branch (`master`) runs both publish jobs after `build` and `test` succeed, then `report`. A push to any other branch skips both publish jobs and still runs `report`. `workflow_dispatch` runs the selected job and the jobs it needs, then `report`. Selecting `publish-container` or `publish-github` also runs `build` and `test`, and that manual run may publish. A tag push does not start a run. The workflow environment variable is `IMAGE_NAME` (`ghcr.io/rbe/erechnung`). The JAR version stays `1.0.0`. The published image tag and the GitHub release come from `make version`: the nearest git tag `vMAJOR.MINOR.PATCH`, without the leading `v`, plus a hyphen and `GITHUB_RUN_NUMBER`. The tag on this repository is `v1.0.0`. Publish fails when that tag is missing or a nearer pre-release tag is closer. Publishing does not create a git tag. Intermediates keep `retention-days: 1`. `report` and rendered docs keep 14. `scripts/` holds the docs renderer and the container entrypoint. Version, cleanup, and the report are makefile targets.
 
-`make publish-container` builds `ghcr.io/rbe/erechnung` from the staged JAR and pushes it. It does not run Gradle. Set `GH_TOKEN` or `GITHUB_TOKEN` (packages write permission) in the environment. The token is not printed. Podman must be on `PATH`. The image tag is `$IMAGE:$version`, for example `ghcr.io/rbe/erechnung:1.0.0-42` when the nearest tag is `v1.0.0` and the GitHub run number is `42`. The same image is also tagged `:latest`. `latest` is a tag on that package version, not another version. The image is not tagged with a commit sha or with the bare `v*` tag. `make image` builds that image and does not push. After the push succeeds, `make cleanup-container-versions` keeps that package version and exactly one former package version, and deletes every older package version of the image. If only one package version exists, it deletes nothing. The `publish-container` job calls that target only after `make publish-container` succeeds. A skipped or failed publish does not delete package versions.
+`make publish-container` builds `ghcr.io/rbe/erechnung` from the staged JAR and pushes it. It does not run Gradle. Set `GH_TOKEN` or `GITHUB_TOKEN` (packages write permission) in the environment. The token is not printed. Podman must be on `PATH`. The image tag is `$IMAGE:$version`, for example `ghcr.io/rbe/erechnung:1.0.0-42` when the nearest tag is `v1.0.0` and the GitHub run number is `42`. The same image is also tagged `:latest`. `latest` is a tag on that package version, not another version. The image is not tagged with a commit sha or with the bare `v*` tag. `make image` builds that image and does not push. After the push succeeds, `make cleanup-container-versions` keeps that package version and exactly one former package version, and deletes every older package version of the image. If only one package version exists, it deletes nothing. The `publish-container` job calls that target only after `make publish-container` succeeds. A skipped or failed publish does not delete package versions. `.github/workflows/publish-client.yml` publishes `@rbe/erechnung-client` to GitHub Packages from a `client-v*` tag and is not a job in ci.yml.
 
 `make publish-github` creates the GitHub release named by that same `MAJOR.MINOR.PATCH-run` version and attaches the staged shadow JAR. It does not also create a `v*` release. It is separate from `make ci`. Set `GH_TOKEN` or `GITHUB_TOKEN` (contents write permission). The token is not printed. `gh` must be on `PATH`. CI runs `build` and `test`, then `publish-github`, on a push to `master` and when `workflow_dispatch` selects `publish-github`. The release is created when it is missing. After that publish succeeds, `make cleanup-github-releases` keeps that release and exactly one former release, and deletes every older release. If only one release exists, it deletes nothing. The `v*` git tag that supplied the version is not deleted. The `publish-github` job calls that target only after `make publish-github` succeeds. A skipped or failed publish does not delete releases.
 
@@ -112,6 +114,12 @@ Writer template: fill a LibreOffice Writer template from invoice JSON, convert i
 java -jar build/libs/erechnung-1.0.0.jar -w -j examples/invoice.json -d examples/invoice-template.odt -u invoice.pdf
 ```
 
+Serve those five operations over HTTP. The API is unauthenticated and binds to `127.0.0.1:8080` unless `--host` or `--port` is set. Request and response JSON is checked against `shared/openapi.json`. Callers pass filesystem paths on this machine, the same paths the CLI accepts.
+
+```bash
+java -jar build/libs/erechnung-1.0.0.jar --serve
+```
+
 ## Code
 
 - Checked exceptions for recoverable domain errors; unchecked exceptions for programming errors. Propagate meaningful exceptions. Do not catch `Exception` or `Throwable` without a good reason.
@@ -123,7 +131,7 @@ java -jar build/libs/erechnung-1.0.0.jar -w -j examples/invoice.json -d examples
 
 ## Tests
 
-Write comprehensive JUnit 5 tests for domain and application logic, and keep them in the development lifecycle. Use `@DisplayName` on every test. Put tests in `src/test/java`, mirroring the main packages. Name them `should_<expected>_when_<condition>`. One assertion concept per test method.
+Write comprehensive JUnit 5 tests for domain and application logic, and keep them in the development lifecycle. Use `@DisplayName` on every test. Put tests in `server/src/test/java`, mirroring the main packages. The shared contract cases in `shared/contract/cases.json` run from JUnit and from `npm test` in `shared/` and `client/`. Name them `should_<expected>_when_<condition>`. One assertion concept per test method.
 
 Use XMLUnit for ZUGFeRD/Factur-X XML. Where possible, also validate that XML against the schema. Cover invoice calculations, data mapping, XML generation, CLI argument parsing and error output, and new code paths. Regression-test so changes do not break existing behavior. File I/O uses `@TempDir`, not fixed paths.
 

@@ -34,7 +34,7 @@ flowchart LR
 - `publish-github` downloads that same JAR and attaches it to a GitHub release. It needs `build` and `test`. After the upload succeeds it keeps that release and one former release.
 - `report` is last. It collects logs and summaries and uploads one `report` artifact. Open `index.md` in that artifact. It still runs when an earlier job is skipped or failed.
 
-A push to `master` runs `setup`, `build`, `test`, and `docs`, runs both publish jobs after `build` and `test` succeed, and then runs `report`. That push publishes the image and the GitHub release as `MAJOR.MINOR.PATCH-run`. The numbers come from the nearest `vMAJOR.MINOR.PATCH` tag (`v1.0.0`), without the `v`, and the GitHub run number. The newest image is also tagged `latest`. There is no commit-sha tag and no second `v*` release. Publishing does not create a git tag. If that `v*` tag is missing, or a nearer pre-release tag is closer, publish fails. A push to any other branch skips both publish jobs and still runs `report`. A tag push does not start a run. This repository does not publish to npm.
+A push to `master` runs `setup`, `build`, `test`, and `docs`, runs both publish jobs after `build` and `test` succeed, and then runs `report`. That push publishes the image and the GitHub release as `MAJOR.MINOR.PATCH-run`. The numbers come from the nearest `vMAJOR.MINOR.PATCH` tag (`v1.0.0`), without the `v`, and the GitHub run number. The newest image is also tagged `latest`. There is no commit-sha tag and no second `v*` release. Publishing does not create a git tag. If that `v*` tag is missing, or a nearer pre-release tag is closer, publish fails. A push to any other branch skips both publish jobs and still runs `report`. A tag push does not start a run. The application pipeline does not publish to npm. `.github/workflows/publish-client.yml` publishes the TypeScript client and is not part of this pipeline.
 
 `workflow_dispatch` (Run workflow) starts the selected job and the jobs it needs: `setup`, `build`, `test`, `docs`, `publish-container`, `publish-github`, or `report`. Choosing `publish-container` or `publish-github` also runs `setup`, `build`, and `test`, then that publish job, then `report`. That manual run is allowed to publish, and it uses the same `MAJOR.MINOR.PATCH-run` name. A published image is also tagged `latest`.
 
@@ -51,3 +51,27 @@ podman run --rm -v "$PWD:/data" ghcr.io/rbe/erechnung:latest --help
 ```
 
 The Writer-template command needs LibreOffice, which is not in the image. Build a local image with `make build` and then `make image`.
+
+## HTTP API
+
+The jar can serve the same five operations over HTTP. There is no authentication. It binds to `127.0.0.1:8080` unless you pass `--host` or `--port`. The contract is `shared/openapi.json`. Callers send JSON and pass filesystem paths on this machine.
+
+```bash
+java -jar build/libs/erechnung-1.0.0.jar --serve
+```
+
+`POST /invoices` creates a ZUGFeRD PDF (`-p`). `POST /invoices/extract` extracts XML (`-x`). `POST /invoices/check` checks PDF/A-3 and EN 16931 (`-k`). `POST /invoices/pdfa` converts to PDF/A-3B (`-a`). `POST /invoices/from-template` fills a Writer template (`-w`).
+
+## TypeScript client
+
+`client/` is the package `@rbe/erechnung-client`. It is not published by the application pipeline. `.github/workflows/publish-client.yml` packs it, creates a GitHub Release, and publishes it to GitHub Packages on a `client-v*` tag (or when that workflow creates the tag). After the `client-v0.1.0` release, another repository depends on it with:
+
+```
+@rbe:registry=https://npm.pkg.github.com
+```
+
+```json
+{
+  "@rbe/erechnung-client": "0.1.0"
+}
+```

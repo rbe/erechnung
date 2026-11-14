@@ -32,6 +32,19 @@ java {
     targetCompatibility = JavaVersion.VERSION_25
 }
 
+// The application lives in server/. The Gradle project stays at the repository
+// root so make, the shadow JAR, and the container publish keep their paths.
+sourceSets {
+    named("main") {
+        java.setSrcDirs(listOf("server/src/main/java"))
+        resources.setSrcDirs(listOf("server/src/main/resources"))
+    }
+    named("test") {
+        java.setSrcDirs(listOf("server/src/test/java"))
+        resources.setSrcDirs(listOf("server/src/test/resources"))
+    }
+}
+
 dependencies {
     // Mustang
     implementation("org.mustangproject:library:2.16.1")
@@ -99,6 +112,10 @@ tasks {
         // skips the build job still have the JAR.
         dependsOn(named("shadowJar"))
         finalizedBy(named("jacocoTestReport"))
+    }
+
+    processResources {
+        from("shared/openapi.json")
     }
 
     named<JacocoReport>("jacocoTestReport") {
