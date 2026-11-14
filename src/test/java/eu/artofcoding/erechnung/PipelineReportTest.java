@@ -60,9 +60,48 @@ class PipelineReportTest {
         assertTrue(Files.exists(temp.resolve("build/report/jobs/local/test-results/test/TEST-sample.xml")));
     }
 
+    @Test
+    @DisplayName("report reads jacocoTestReport.xml and ignores a jacoco.xml decoy")
+    void should_summarize_jacoco_test_report_when_a_decoy_file_is_present(@TempDir Path temp) throws Exception {
+        install(temp);
+        Files.createDirectories(temp.resolve("build/reports/jacoco/test"));
+        // Gradle writes jacocoTestReport.xml. A file named jacoco.xml must not supply the totals.
+        Files.writeString(temp.resolve("build/reports/jacoco/test/jacoco.xml"), """
+                <report name="decoy">
+                  <counter type="INSTRUCTION" missed="0" covered="1"/>
+                  <counter type="LINE" missed="0" covered="1"/>
+                  <counter type="BRANCH" missed="0" covered="1"/>
+                </report>
+                """);
+        Files.writeString(temp.resolve("build/reports/jacoco/test/jacocoTestReport.xml"), """
+                <report name="test">
+                  <package name="example">
+                    <counter type="LINE" missed="50" covered="0"/>
+                  </package>
+                  <counter type="INSTRUCTION" missed="25" covered="75"/>
+                  <counter type="LINE" missed="10" covered="30"/>
+                  <counter type="BRANCH" missed="1" covered="1"/>
+                </report>
+                """);
+
+        var result = report(temp, Map.of("JOB_RESULT_TEST", "success"));
+
+        assertEquals(0, result.exit(), result.output());
+        var page = Files.readString(temp.resolve("build/report/index.md"));
+        assertTrue(page.contains("Instruction: 75.0%"), page);
+        assertTrue(page.contains("Line: 75.0%"), page);
+        assertTrue(page.contains("Branch: 50.0%"), page);
+        assertFalse(page.contains("Line: 37.5%"), page);
+        assertFalse(page.contains("Line: 100.0%"), page);
+        assertTrue(Files.exists(temp.resolve("build/report/jobs/local/reports/jacoco/test/jacoco.xml")));
+        assertTrue(Files.exists(temp.resolve("build/report/jobs/local/reports/jacoco/test/jacocoTestReport.xml")));
+    }
+
     private static void install(Path temp) throws Exception {
         Files.copy(root().resolve("Makefile"), temp.resolve("Makefile"));
         Files.copy(root().resolve("sdlc.mk"), temp.resolve("sdlc.mk"));
+        Files.createDirectories(temp.resolve("scripts"));
+        Files.copy(root().resolve("scripts/jacoco-coverage.py"), temp.resolve("scripts/jacoco-coverage.py"));
     }
 
     private static Run report(Path temp, Map<String, String> env) throws Exception {

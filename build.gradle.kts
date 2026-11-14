@@ -89,8 +89,9 @@ tasks {
 
     test {
         useJUnitPlatform()
-        // The packaging test reads the shadow JAR. test runs beside build in CI,
-        // so the test task builds that JAR itself.
+        // PackagingTest reads the packed shadow JAR. test runs beside build in CI,
+        // so the test task builds that JAR itself. make test and a CI run that
+        // skips the build job still have the JAR.
         dependsOn(named("shadowJar"))
         finalizedBy(named("jacocoTestReport"))
     }
