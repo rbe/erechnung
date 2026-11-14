@@ -211,7 +211,7 @@ class PipelineWorkflowTest {
     void should_declare_pipeline_targets_when_makefile_is_read() throws IOException {
         var makefile = Files.readString(root().resolve("Makefile"));
         assertTrue(makefile.contains(
-                ".PHONY: all setup build test package report docs image publish-container publish-github"));
+                ".PHONY: all setup build test package report docs image publish-container publish-github cleanup-container-versions cleanup-github-releases"));
         for (var job : JOBS) {
             assertTrue(makefile.lines().anyMatch(line -> line.equals(job + ":")), job);
         }
@@ -230,6 +230,89 @@ class PipelineWorkflowTest {
         assertTrue(publish.contains("scripts/publish-container.sh --push"));
         assertFalse(publish.contains("gradlew"));
         assertFalse(publish.contains("assemble"));
+    }
+
+    @Test
+    @DisplayName("publish jobs prune older versions only after a successful publish")
+    void should_prune_older_publishes_only_after_the_publish_step_succeeds_when_workflow_is_read() throws IOException {
+        var yaml = workflow();
+        assertEquals(JOBS, jobNames(yaml));
+        assertEquals(1, countExact(yaml, "run: make cleanup-container-versions"));
+        assertEquals(1, countExact(yaml, "run: make cleanup-github-releases"));
+
+        var container = jobBody(yaml, "publish-container");
+        var github = jobBody(yaml, "publish-github");
+        var report = jobBody(yaml, "report");
+        assertTrue(lineIndex(container, "run: make publish-container") < lineIndex(container, "run: make cleanup-container-versions"));
+        assertTrue(lineIndex(container, "run: make cleanup-container-versions") < lineIndex(container, "if: always()"));
+        assertTrue(lineIndex(github, "run: make publish-github") < lineIndex(github, "run: make cleanup-github-releases"));
+        assertTrue(lineIndex(github, "run: make cleanup-github-releases") < lineIndex(github, "if: always()"));
+        assertFalse(stepForRun(container, "run: make cleanup-container-versions").contains("if:"));
+        assertFalse(stepForRun(github, "run: make cleanup-github-releases").contains("if:"));
+        assertTrue(stepForRun(container, "run: make cleanup-container-versions").contains("GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}"));
+        assertTrue(stepForRun(github, "run: make cleanup-github-releases").contains("GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}"));
+        assertFalse(report.contains("cleanup-container-versions"));
+        assertFalse(report.contains("cleanup-github-releases"));
+        assertTrue(container.contains("fetch-depth: 0"));
+        assertTrue(github.contains("fetch-depth: 0"));
+    }
+
+    @Test
+    @DisplayName("publish uses the nearest v tag and the run number")
+    void should_publish_major_minor_patch_run_without_a_sha_or_v_tag_when_scripts_are_read() throws IOException {
+        var yaml = workflow();
+        assertFalse(yaml.contains("sha-"));
+        assertFalse(yaml.contains("v${VERSION}"));
+        assertFalse(yaml.contains("inputs.release_tag"));
+        assertFalse(yaml.contains("release_tag:"));
+
+        var container = Files.readString(root().resolve("scripts/publish-container.sh"));
+        assertTrue(container.contains("scripts/publish-version.sh"));
+        assertTrue(container.indexOf("push not requested") < container.indexOf(":latest"));
+        assertFalse(container.contains("sha-"));
+        assertFalse(container.contains("${VERSION}"));
+        assertFalse(container.contains(":$VERSION"));
+
+        var github = Files.readString(root().resolve("scripts/publish-github.sh"));
+        assertTrue(github.contains("scripts/publish-version.sh"));
+        assertTrue(github.contains("gh release upload"));
+        assertTrue(github.contains("gh release create"));
+        assertFalse(github.contains("sha-"));
+        assertFalse(github.contains("v$"));
+        assertFalse(github.contains("${VERSION}"));
+
+        var makefile = Files.readString(root().resolve("Makefile"));
+        assertTrue(makefile.contains("scripts/cleanup-published.py container"));
+        assertTrue(makefile.contains("scripts/cleanup-published.py releases"));
+        assertTrue(makefile.contains("all: build test report"));
+    }
+
+    private static int lineIndex(String body, String exactTrimmed) {
+        var lines = body.split("\n", -1);
+        for (var i = 0; i < lines.length; i++) {
+            if (lines[i].trim().equals(exactTrimmed)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static long countExact(String text, String exactTrimmed) {
+        return text.lines().filter(line -> line.trim().equals(exactTrimmed)).count();
+    }
+
+    private static String stepForRun(String body, String runLine) {
+        var lines = body.split("\n", -1);
+        var runAt = lineIndex(body, runLine);
+        var start = runAt;
+        while (start > 0 && !lines[start].trim().startsWith("- ")) {
+            start--;
+        }
+        var step = new StringBuilder();
+        for (var i = start; i <= runAt; i++) {
+            step.append(lines[i]).append('\n');
+        }
+        return step.toString();
     }
 
     private static String workflow() throws IOException {

@@ -1,8 +1,11 @@
 #!/bin/sh
 # Build ghcr.io/rbe/erechnung from the shadow JAR already in build/libs.
 # Pass --push to log in and push. Without --push the image is only built locally.
+# A push tags MAJOR.MINOR.PATCH-RUN and latest. latest is the same image, not a
+# second version. There is no sha tag and no v* tag.
 set -eu
 cd "$(dirname "$0")/.."
+. ./scripts/valid-publish-version.sh
 
 push=0
 if [ "${1:-}" = "--push" ]; then
@@ -12,8 +15,27 @@ elif [ -n "${1:-}" ]; then
   exit 2
 fi
 
-VERSION="${VERSION:-1.0.0}"
 IMAGE="${IMAGE:-ghcr.io/rbe/erechnung}"
+if ! publish_version=$(sh scripts/publish-version.sh); then
+  if [ "$push" -eq 1 ]; then
+    exit 1
+  fi
+  echo "publish-container: building a local image tag because the publish version was not resolved." >&2
+  publish_version=local
+fi
+if [ "$push" -eq 1 ]; then
+  if ! valid_publish_version "$publish_version"; then
+    echo "publish-container: refusing to push $publish_version." >&2
+    exit 1
+  fi
+  case $publish_version in
+    v*)
+      echo "publish-container: refusing to push a v* tag." >&2
+      exit 1
+      ;;
+  esac
+fi
+
 logdir=build/job-logs
 mkdir -p "$logdir"
 : > "$logdir/publish-container.log"
@@ -65,13 +87,13 @@ cp "$jar" build/container-context/erechnung.jar
 cp scripts/container-entrypoint.sh build/container-context/entrypoint.sh
 cp .containerignore build/container-context/.containerignore
 
-primary="$IMAGE:$VERSION"
+primary="$IMAGE:$publish_version"
 note "building $primary from $jar on $runtime"
 run_podman "$logdir/podman-version.txt" version
 run_podman "$logdir/container-build.log" build \
   --pull \
   --file Containerfile \
-  --build-arg "VERSION=$VERSION" \
+  --build-arg "VERSION=$publish_version" \
   --build-arg "REVISION=$revision" \
   --tag "$primary" \
   build/container-context
@@ -89,7 +111,7 @@ write_image() {
     printf 'startup=%s\n' "$startup"
     printf 'native_slot=%s\n' "/opt/erechnung/erechnung"
     printf 'image=%s\n' "$IMAGE"
-    printf 'version=%s\n' "$VERSION"
+    printf 'version=%s\n' "$publish_version"
     printf 'tags=%s\n' "$taglist"
     printf 'id=%s\n' "$image_id"
     printf 'base_id=%s\n' "$base_id"
@@ -130,17 +152,9 @@ if [ -z "$user" ]; then
   user=$(id -un)
 fi
 
-case "${GITHUB_REF:-}" in
-  refs/heads/master|refs/heads/main)
-    podman_cmd tag "$primary" "$IMAGE:latest"
-    taglist="$taglist $IMAGE:latest"
-    ;;
-esac
-if [ -n "${GITHUB_SHA:-}" ]; then
-  short=$(printf '%s' "$GITHUB_SHA" | cut -c 1-12)
-  podman_cmd tag "$primary" "$IMAGE:sha-$short"
-  taglist="$taglist $IMAGE:sha-$short"
-fi
+# latest moves onto the image just built. It is a second tag on that package version.
+podman_cmd tag "$primary" "$IMAGE:latest"
+taglist="$taglist $IMAGE:latest"
 write_image
 
 note "logging in to ghcr.io as $user"

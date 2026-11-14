@@ -7,8 +7,11 @@
 # that run may publish. report runs after either of those selections.
 # build uploads the shadow JAR. Both publish jobs download that tested JAR.
 # publish-container builds and pushes the image with Podman. It does not run Gradle.
-# A default-branch push publishes to the release v${VERSION}, creating it when missing.
-# A manual GitHub publish uses the release_tag input and requires that release to exist.
+# The image tag and the GitHub release are MAJOR.MINOR.PATCH-RUN. The numbers come
+# from the nearest vMAJOR.MINOR.PATCH tag, without the v. RUN is GITHUB_RUN_NUMBER.
+# The newest image also gets latest. There is no sha tag and no second v* release.
+# Publish fails when that v* tag is missing. After a successful publish, the same
+# job keeps the current version and one former, and deletes every older one.
 # docs renders docs/ to HTML. That HTML is not part of the JAR or the image.
 # report runs last and collects logs, tests, coverage, the JAR, the container
 # build, and publish results into one artifact. It runs when a publish job is skipped.
@@ -33,10 +36,6 @@ on:
           - publish-container
           - publish-github
           - report
-      release_tag:
-        description: Existing GitHub release tag. publish-github attaches the shadow JAR to this release.
-        required: false
-        type: string
 
 env:
   VERSION: "1.0.0"
@@ -297,7 +296,10 @@ jobs:
       contents: read
       packages: write
     steps:
+      # Full history so the publish can read the nearest vMAJOR.MINOR.PATCH tag.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - name: Install Podman
         run: |
           set -eu
@@ -326,6 +328,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PODMAN_ROOTFUL: "1"
         run: make publish-container
+      - name: Delete older image versions
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: make cleanup-container-versions
       - name: Upload container trace
         if: always()
         uses: actions/upload-artifact@v7
@@ -343,7 +349,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      # Full history so the publish can read the nearest vMAJOR.MINOR.PATCH tag.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - name: Download shadow JAR
         uses: actions/download-artifact@v8
         with:
@@ -359,40 +368,14 @@ jobs:
             exit 1
           fi
           cp "$jar" build/libs/
-      - name: Choose release tag
-        env:
-          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
-        run: |
-          set -eu
-          mkdir -p build/job-logs
-          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
-            tag="v${VERSION}"
-          else
-            tag="$INPUT_RELEASE_TAG"
-          fi
-          printf 'RELEASE_TAG=%s\n' "$tag" >> "$GITHUB_ENV"
-          printf 'release_tag=%s\n' "$tag" > build/job-logs/release-tag.txt
-      - name: Ensure version release
-        if: ${{ github.event_name == 'push' }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -eu
-          mkdir -p build/job-logs
-          {
-            if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-              gh release create "$RELEASE_TAG" --title "$RELEASE_TAG" --notes "E-Rechnung ${VERSION}"
-              echo "created release $RELEASE_TAG"
-            else
-              echo "release $RELEASE_TAG already exists"
-            fi
-            gh release view "$RELEASE_TAG"
-          } > build/job-logs/release-ensure.log 2>&1
-          cat build/job-logs/release-ensure.log
       - name: Publish to GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: make publish-github
+      - name: Delete older GitHub releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: make cleanup-github-releases
       - name: Upload GitHub publish trace
         if: always()
         uses: actions/upload-artifact@v7
@@ -421,7 +404,6 @@ jobs:
           PUBLISH_CONTAINER_RESULT: ${{ needs['publish-container'].result }}
           PUBLISH_GITHUB_RESULT: ${{ needs['publish-github'].result }}
           JOB_INPUT: ${{ inputs.job }}
-          RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
         run: |
           set -eu
           mkdir -p build/report-input
@@ -435,7 +417,6 @@ jobs:
           } > build/report-input/jobs.tsv
           subject=$(git log -1 --format=%s 2>/dev/null || true)
           subject=$(printf '%s' "$subject" | tr '\n\r' '  ')
-          release_input=$(printf '%s' "${RELEASE_TAG_INPUT:-}" | tr '\n\r' '  ')
           {
             printf 'repository=%s\n' "$GITHUB_REPOSITORY"
             printf 'ref=%s\n' "$GITHUB_REF"
@@ -450,7 +431,6 @@ jobs:
             printf 'version=%s\n' "$VERSION"
             printf 'image=%s\n' "$IMAGE"
             printf 'selected_job=%s\n' "${JOB_INPUT:-}"
-            printf 'release_tag_input=%s\n' "$release_input"
           } > build/report-input/run.properties
       - name: Download run artifacts
         if: ${{ !cancelled() }}

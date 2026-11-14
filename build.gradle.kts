@@ -12,7 +12,8 @@ plugins {
 }
 
 group = "eu.artofcoding.erechnung"
-// CI sets VERSION on the workflow. A local build keeps 1.0.0 when VERSION is unset.
+// CI sets VERSION for the Gradle JAR. A local build keeps 1.0.0 when VERSION is unset.
+// The published image tag and GitHub release come from scripts/publish-version.sh.
 version = System.getenv("VERSION")?.takeIf { it.isNotBlank() } ?: "1.0.0"
 
 jacoco {
