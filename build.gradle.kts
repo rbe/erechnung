@@ -62,7 +62,7 @@ application {
 }
 
 tasks {
-    // .gitignore lists the same instruction and private paths. They are not packed.
+    // Git tracks instruction files. The JAR leaves them, and private files, unpacked.
     withType<Jar>().configureEach {
         exclude(
                 "docs/**",

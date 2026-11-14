@@ -13,14 +13,7 @@ build/
 # macOS
 .DS_Store
 
-# Instruction and private files. The published JAR excludes these paths.
-/.claude/
-/AGENTS.md
-/CLAUDE.md
-/ANALYSIS.md
-/.cursor/
-/.cursorrules
-/docs/
+# Private files. Git tracks instruction files; the JAR and image leave them out.
 .env
 .env.*
 *.pem
