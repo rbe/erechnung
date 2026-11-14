@@ -60,12 +60,15 @@ class LibreOfficeConverterTest {
     @DisplayName("reports a non-zero LibreOffice exit code")
     void should_reject_when_converter_exits_nonzero() throws Exception {
         var odt = tempDir.resolve("invoice.odt");
+        var script = tempDir.resolve("fail.sh");
         SampleOdt.write(odt);
+        Files.writeString(script, "#!/bin/sh\nexit 1\n");
+        script.toFile().setExecutable(true);
 
         var error = assertThrows(InvoiceException.class,
-                () -> new LibreOfficeConverter("/bin/false").convert(odt, tempDir.resolve("out.pdf")));
+                () -> new LibreOfficeConverter(script.toString()).convert(odt, tempDir.resolve("out.pdf")));
 
-        assertTrue(error.getMessage().contains("exit 1"));
+        assertTrue(error.getMessage().contains("exit 1"), error.getMessage());
     }
 
     @Test
