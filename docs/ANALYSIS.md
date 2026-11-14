@@ -4,9 +4,9 @@
 
 1.  **Check Mode Implementation**:
     *   **Status: Completed**.
-    *   The `-k` / `--check` CLI option has been implemented.
-    *   Logic verifies PDF line item totals (Net, Tax) against document header totals (Net, Tax, Gross).
-    *   Unit tests in `InboundInvoiceTest.java` cover this functionality.
+    *   The `-k` / `--check` CLI option validates PDF/A-3 and the EN 16931 schematron through Mustang's `ZUGFeRDValidator`.
+    *   It does not compare invoice line totals with the header totals in this application.
+    *   `InboundInvoiceTest` checks that a PDF without ZUGFeRD data fails the check. It does not cover line-total verification.
 
 2.  **PDF Generation Issue**:
     *   **Status: Resolved**.
@@ -16,8 +16,9 @@
     *   A new CLI option `-a` / `--pdfa` allows manual conversion of PDFs.
 
 3.  **Code Consistency**:
-    *   `OutboundInvoice.java` still contains commented-out code related to `TransactionCalculator`. While not critical for the current task, it indicates potential future work for deeper validation.
-    *   `MainTest.java` remains limited to data lookup tests. However, new tests (`PdfUtilsTest`, `InboundInvoiceTest`) cover the newly added core logic.
+    *   `OutboundInvoice` does not contain commented-out `TransactionCalculator` code.
+    *   `domain` still imports types from `application` (`Configuration`, `PdfUtils`, and `IOUtils` in `ExcelLookup`, `Domain`, and `InboundInvoice`). The `AGENTS.md` rule that `domain` must not depend on `application` is not met.
+    *   `MainTest` covers workbook lookup. PDF/A conversion and the ZUGFeRD check have their own tests (`PdfUtilsTest`, `InboundInvoiceTest`).
 
 4.  **Dependencies**:
     *   The project uses `Mustangproject` for ZUGFeRD operations.
@@ -27,5 +28,5 @@
 
 5.  **Recommendations**:
     *   **Integration Testing**: While unit tests are in place, an end-to-end integration test that generates a PDF (using the new conversion logic) and then validates it with the check mode would be beneficial.
-    *   **PDF Template**: The project still relies on *some* input PDF being present (even if not PDF/A). Ensure a mechanism exists to generate the base PDF if one isn't provided (e.g., from HTML or a library like OpenPDF/iText, though Mustangproject focuses on ZUGFeRD embedding).
+    *   **PDF Template**: The Excel command still embeds XML into an existing visual PDF, converted to PDF/A when needed. The Writer-template command (`-w`) fills an `.odt` template and converts it with LibreOffice, which is not in the container image.
     *   **Logging**: Enhance logging in `PdfUtils` to provide more detailed feedback on *why* a PDF failed validation before conversion.

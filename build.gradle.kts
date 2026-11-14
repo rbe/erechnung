@@ -12,8 +12,8 @@ plugins {
 }
 
 group = "eu.artofcoding.erechnung"
-// CI sets VERSION for the Gradle JAR. A local build keeps 1.0.0 when VERSION is unset.
-// The published image tag and GitHub release come from scripts/publish-version.sh.
+// The JAR stays 1.0.0 unless VERSION is set. CI does not set it.
+// The published image tag and GitHub release come from `make version`.
 version = System.getenv("VERSION")?.takeIf { it.isNotBlank() } ?: "1.0.0"
 
 jacoco {
@@ -37,7 +37,7 @@ java {
 sourceSets {
     named("main") {
         java.setSrcDirs(listOf("server/src/main/java"))
-        resources.setSrcDirs(emptyList<String>())
+        resources.setSrcDirs(listOf("server/src/main/resources"))
     }
     named("test") {
         java.setSrcDirs(listOf("server/src/test/java"))
@@ -50,7 +50,6 @@ dependencies {
     implementation("org.mustangproject:library:2.16.1")
     implementation("org.mustangproject:validator:2.16.1")
     implementation("com.fasterxml.jackson.core:jackson-databind:2.18.2")
-    compileOnly("org.codehaus.groovy:groovy-all:2.3.11")
     // Microsoft Excel
     implementation("org.apache.poi:poi-ooxml:5.2.3")
     // Command Line
@@ -67,7 +66,13 @@ dependencies {
     // Logging
     implementation("org.slf4j:slf4j-api:2.0.9")
     implementation("org.slf4j:slf4j-simple:2.0.9")
-    implementation("org.apache.logging.log4j:log4j-core:2.24.3")
+    // POI logs through the Log4j API. Forward that to SLF4J. log4j-slf4j2-impl is the
+    // opposite bridge and would fight slf4j-simple. Do not also ship log4j-core.
+    implementation("org.apache.logging.log4j:log4j-to-slf4j:2.24.3")
+}
+
+configurations.configureEach {
+    exclude(group = "org.apache.logging.log4j", module = "log4j-core")
 }
 
 application {
@@ -75,7 +80,7 @@ application {
 }
 
 tasks {
-    // .gitignore lists the same instruction and private paths. They are not packed.
+    // Git tracks instruction files. The JAR leaves them, and private files, unpacked.
     withType<Jar>().configureEach {
         exclude(
                 "docs/**",
@@ -102,6 +107,10 @@ tasks {
 
     test {
         useJUnitPlatform()
+        // PackagingTest reads the packed shadow JAR. test runs beside build in CI,
+        // so the test task builds that JAR itself. make test and a CI run that
+        // skips the build job still have the JAR.
+        dependsOn(named("shadowJar"))
         finalizedBy(named("jacocoTestReport"))
     }
 

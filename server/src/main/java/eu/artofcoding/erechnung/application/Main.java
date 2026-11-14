@@ -4,10 +4,13 @@ import eu.artofcoding.erechnung.application.http.InvoiceHttpServer;
 import eu.artofcoding.erechnung.domain.impl.Domain;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import eu.artofcoding.erechnung.domain.InvoiceException;
 import picocli.CommandLine;
 import picocli.CommandLine.ArgGroup;
 import picocli.CommandLine.Command;
+import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
+import picocli.CommandLine.Spec;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -35,6 +38,9 @@ public class Main implements Callable<Integer> {
 
     @ArgGroup(exclusive = false)
     private ServeParameters serveParameters;
+
+    @Spec
+    private CommandSpec spec;
 
     private InvoiceHttpServer server;
 
@@ -70,34 +76,40 @@ public class Main implements Callable<Integer> {
             selected++;
         }
         if (selected == 0) {
-            LOGGER.error("No operation selected. Run with --help.");
+            report("No operation selected. Run with --help.");
             return 2;
         }
         if (selected > 1) {
-            LOGGER.error("Choose one operation: create (-p), extract (-x), check (-k), PDF/A (-a), Writer template (-w), or HTTP (--serve).");
+            report("Choose one operation: create (-p), extract (-x), check (-k), PDF/A (-a), Writer template (-w), or HTTP (--serve).");
             return 2;
         }
         if (serveParameters != null) {
             return serve();
         }
-        var domain = new Domain();
-        if (createZugferdPdfParameters != null) {
-            domain.createZugferdPdf(createZugferdPdfParameters.tenantId,
-                    createZugferdPdfParameters.customerId, createZugferdPdfParameters.invoiceId);
-        } else if (extractZugferdPdfParameters != null) {
-            if (!domain.extractZugferdXml(extractZugferdPdfParameters.invoicePdf)) {
-                return 1;
+        try {
+            var domain = new Domain();
+            if (createZugferdPdfParameters != null) {
+                domain.createZugferdPdf(createZugferdPdfParameters.tenantId,
+                        createZugferdPdfParameters.customerId, createZugferdPdfParameters.invoiceId);
+            } else if (extractZugferdPdfParameters != null) {
+                if (!domain.extractZugferdXml(extractZugferdPdfParameters.invoicePdf)) {
+                    return 1;
+                }
+            } else if (checkZugferdPdfParameters != null) {
+                var outcome = domain.checkZugferdPdf(checkZugferdPdfParameters.invoicePdf);
+                if (!outcome.valid()) {
+                    return 1;
+                }
+            } else if (fromTemplateParameters != null) {
+                new TemplateInvoiceService().createValidatedZugferdPdf(
+                        fromTemplateParameters.json, fromTemplateParameters.template, fromTemplateParameters.output);
+            } else {
+                domain.convertPdfToPdfA(convertPdfAParameters.sourcePdf, convertPdfAParameters.targetPdf);
             }
-        } else if (checkZugferdPdfParameters != null) {
-            var outcome = domain.checkZugferdPdf(checkZugferdPdfParameters.invoicePdf);
-            if (!outcome.valid()) {
-                return 1;
-            }
-        } else if (fromTemplateParameters != null) {
-            new TemplateInvoiceService().createValidatedZugferdPdf(
-                    fromTemplateParameters.json, fromTemplateParameters.template, fromTemplateParameters.output);
-        } else {
-            domain.convertPdfToPdfA(convertPdfAParameters.sourcePdf, convertPdfAParameters.targetPdf);
+        } catch (InvoiceException | IllegalStateException | IllegalArgumentException e) {
+            LOGGER.debug("Command failed", e);
+            report(e.getMessage() == null ? e.toString() : e.getMessage());
+            return 1;
         }
         LOGGER.info("Done");
         return 0;
@@ -110,17 +122,18 @@ public class Main implements Callable<Integer> {
         var host = serveParameters.host;
         var port = serveParameters.port;
         if (host == null || host.isBlank()) {
-            LOGGER.error("HTTP host is required");
+            report("HTTP host is required");
             return 2;
         }
         if (port < 0 || port > 65535) {
-            LOGGER.error("HTTP port must be between 0 and 65535");
+            report("HTTP port must be between 0 and 65535");
             return 2;
         }
         try {
             server = InvoiceHttpServer.start(host, port);
         } catch (IOException e) {
             LOGGER.error("Could not serve the invoice API on {}:{}", host, port, e);
+            report(e.getMessage() == null ? "Could not serve the invoice API" : e.getMessage());
             return 1;
         }
         LOGGER.info("Serving the invoice API at http://{}:{}/", host, server.port());
@@ -136,6 +149,10 @@ public class Main implements Callable<Integer> {
             running.close();
         }
         return 0;
+    }
+
+    private void report(String message) {
+        spec.commandLine().getErr().println(message);
     }
 
     static class CreateZugferdPdfParameters {

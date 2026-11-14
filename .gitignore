@@ -11,20 +11,18 @@ node_modules/
 client/dist/
 *.tgz
 
-# Instruction and private files
-/.claude/
-/AGENTS.md
-/CLAUDE.md
-/ANALYSIS.md
-/.cursor/
-/docs/
-.env
-.env.*
-*.pem
-
 # IntelliJ IDEA
 .idea/
 *.iml
 
 # macOS
 .DS_Store
+
+# Private files. Git tracks instruction files; the JAR and image leave them out.
+.env
+.env.*
+*.pem
+
+# Image tars and local data stay out of git.
+data/
+*.tar

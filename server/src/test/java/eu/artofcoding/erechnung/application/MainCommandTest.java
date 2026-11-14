@@ -76,16 +76,12 @@ class MainCommandTest {
     @Test
     @DisplayName("rejects an invocation that combines two operations")
     void should_reject_when_two_operations_are_combined() {
-        var err = new java.io.ByteArrayOutputStream();
-        var previous = System.err;
-        System.setErr(new java.io.PrintStream(err, true));
-        int code;
-        try {
-            code = new CommandLine(new Main()).execute(
-                    "-w", "-j", "invoice.json", "-d", "template.odt", "-u", "out.pdf", "-k", "other.pdf");
-        } finally {
-            System.setErr(previous);
-        }
+        var err = new StringWriter();
+        var command = new CommandLine(new Main());
+        command.setErr(new PrintWriter(err, true));
+
+        var code = command.execute(
+                "-w", "-j", "invoice.json", "-d", "template.odt", "-u", "out.pdf", "-k", "other.pdf");
 
         assertEquals(2, code);
         assertTrue(err.toString().contains("Choose one operation"));
@@ -107,18 +103,46 @@ class MainCommandTest {
     @Test
     @DisplayName("rejects serve combined with another operation")
     void should_reject_when_serve_is_combined_with_check() {
-        var err = new java.io.ByteArrayOutputStream();
-        var previous = System.err;
-        System.setErr(new java.io.PrintStream(err, true));
-        int code;
-        try {
-            code = new CommandLine(new Main()).execute("--serve", "-k", "invoice.pdf");
-        } finally {
-            System.setErr(previous);
-        }
+        var err = new StringWriter();
+        var command = new CommandLine(new Main());
+        command.setErr(new PrintWriter(err, true));
+
+        var code = command.execute("--serve", "-k", "invoice.pdf");
 
         assertEquals(2, code);
         assertTrue(err.toString().contains("Choose one operation"));
+    }
+
+    @Test
+    @DisplayName("a bare run exits 2 and does not print help")
+    void should_exit_2_without_help_when_no_operation_is_selected() {
+        var out = new StringWriter();
+        var err = new StringWriter();
+        var command = new CommandLine(new Main());
+        command.setOut(new PrintWriter(out, true));
+        command.setErr(new PrintWriter(err, true));
+
+        var code = command.execute();
+
+        assertEquals(2, code);
+        assertTrue(err.toString().contains("No operation selected"));
+        assertFalse(out.toString().contains("Usage"));
+        assertFalse(err.toString().contains("Usage"));
+    }
+
+    @Test
+    @DisplayName("a missing template is reported without a stack trace")
+    void should_print_the_message_without_a_stack_when_the_template_is_missing() throws Exception {
+        var err = new StringWriter();
+        var command = new CommandLine(new Main());
+        command.setErr(new PrintWriter(err, true));
+
+        var code = command.execute("-w", "-j", InvoiceJsonTest.sample().toString(),
+                "-d", tempDir.resolve("missing.odt").toString(), "-u", tempDir.resolve("invoice.pdf").toString());
+
+        assertEquals(1, code);
+        assertTrue(err.toString().contains("Writer template not found"));
+        assertFalse(err.toString().contains("\tat "));
     }
 
 }

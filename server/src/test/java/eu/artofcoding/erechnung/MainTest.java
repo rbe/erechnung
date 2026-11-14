@@ -45,8 +45,8 @@ class MainTest {
         assertEquals(0, new BigDecimal("19").compareTo(new BigDecimal(position.get(MWST))));
         assertEquals(0, new BigDecimal("132").compareTo(new BigDecimal(position.get(EINZELPREIS))));
 
-        assertEquals("142", numberRange(CUSTOMERS));
-        assertEquals("152", numberRange(INVOICES));
+        assertEquals("142", numberRange(CUSTOMERS, "1"));
+        assertEquals("152", numberRange(INVOICES, "1"));
     }
 
     @Test
