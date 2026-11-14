@@ -1,6 +1,6 @@
 package eu.artofcoding.erechnung.domain.zugferd;
 
-import eu.artofcoding.erechnung.application.PdfUtils;
+import eu.artofcoding.erechnung.domain.support.PdfUtils;
 import eu.artofcoding.erechnung.domain.invoice.InvoiceJson;
 import eu.artofcoding.erechnung.domain.invoice.InvoiceJsonTest;
 import org.junit.jupiter.api.DisplayName;

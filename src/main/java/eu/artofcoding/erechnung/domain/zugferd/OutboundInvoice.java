@@ -1,6 +1,6 @@
 package eu.artofcoding.erechnung.domain.zugferd;
 
-import eu.artofcoding.erechnung.application.IOUtils;
+import eu.artofcoding.erechnung.domain.support.IOUtils;
 import org.mustangproject.Invoice;
 import org.mustangproject.Item;
 import org.mustangproject.Product;
