@@ -11,12 +11,15 @@
 #   make report              write build/report/index.md
 #   make docs                render docs/ to HTML under build/docs
 #   make image               build the image from the staged JAR. No push
-#   make publish-container   push MAJOR.MINOR.PATCH-run and latest
+#   make publish-container   push the version, and latest on the default branch
 #   make publish-github      GitHub release of that version with the staged JAR
 #
 # The published version is the nearest strict vMAJOR.MINOR.PATCH tag, without
 # the v, plus GITHUB_RUN_NUMBER. The repository tag is v1.0.0. A nearer
 # pre-release tag fails the publish. There is no sha tag and no bare v* tag.
+# publish-tags adds latest only on the default branch. Cleanup then keeps that
+# run and the next-lower run on the same line, and it leaves latest and any
+# tag that is not MAJOR.MINOR.PATCH-<run>. Any other ref tags the version only.
 
 NAME ?= erechnung
 OWNER ?= rbe
@@ -86,7 +89,7 @@ image: ## Build the image from the tested JAR. No Gradle, no push
 	  -t "$(CI_IMAGE)" build/image-context; \
 	$$podman run --rm "$(CI_IMAGE)" --help
 
-publish-container: ## Match CI: push MAJOR.MINOR.PATCH-run and latest
+publish-container: ## Match CI: push the version, and latest on the default branch
 	@$(call SDLC_LOG,publish-container,_publish-container)
 
 publish-github: ## Match CI: release MAJOR.MINOR.PATCH-run with the tested JAR
@@ -132,11 +135,13 @@ _publish-container:
 	mkdir -p build; \
 	printf '%s\n' "$$version" > build/publish-version.txt; \
 	IMAGE_VERSION="$$version" $(THIS_MAKE) --no-print-directory image; \
-	for tag in "$$version" latest; do \
+	tags=$$($(THIS_MAKE) -s --no-print-directory publish-tags); \
+	for tag in $$tags; do \
 	  $$podman tag "$(CI_IMAGE)" "$(IMAGE):$$tag"; \
 	  $$podman push "$(IMAGE):$$tag"; \
 	done; \
-	printf '# publish-container\n\nStatus: pushed\nImage: %s\nTags:\n- %s\n- latest\n' "$(IMAGE)" "$$version" > build/summaries/publish-container.md
+	shown=$$(printf '%s\n' "$$tags" | sed 's/^/- /'); \
+	printf '# publish-container\n\nStatus: pushed\nImage: %s\nTags:\n%s\n' "$(IMAGE)" "$$shown" > build/summaries/publish-container.md
 
 _publish-github:
 	@set -eu; \

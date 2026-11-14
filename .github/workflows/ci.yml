@@ -5,9 +5,9 @@
 # Gradle runs inside make setup, make build, and make test. The workflow does
 # not call Gradle. Between jobs only the tested JAR moves. test compiles again.
 # Publishing runs on a push to the default branch and when workflow_dispatch
-# selects a publish job. A tag push does not start a run. Versions are
-# <X.Y.Z>-<run> from the nearest strict vX.Y.Z tag, plus latest on the image.
-# After each publish the job keeps that version and one former.
+# selects a publish job. A tag push does not start a run. A default-branch
+# publish tags <X.Y.Z>-<run> and latest, then keeps that run and the next-lower
+# run. A manual publish from any other ref tags the version only.
 # report is last and still runs when an earlier job fails or is skipped.
 
 name: CI
@@ -31,7 +31,8 @@ permissions:
   contents: read
 
 env:
-  IMAGE_NAME: ghcr.io/rbe/erechnung
+  IMAGE: ghcr.io/rbe/erechnung
+  SDLC_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
 
 jobs:
   setup:
