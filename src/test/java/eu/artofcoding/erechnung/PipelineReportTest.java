@@ -46,7 +46,15 @@ class PipelineReportTest {
                 </testsuite>
                 """);
         Files.createDirectories(build.resolve("reports/jacoco/test"));
+        // Gradle writes jacocoTestReport.xml. A file named jacoco.xml must not supply the totals.
         Files.writeString(build.resolve("reports/jacoco/test/jacoco.xml"), """
+                <report name="decoy">
+                  <counter type="INSTRUCTION" missed="0" covered="1"/>
+                  <counter type="LINE" missed="0" covered="1"/>
+                  <counter type="BRANCH" missed="0" covered="1"/>
+                </report>
+                """);
+        Files.writeString(build.resolve("reports/jacoco/test/jacocoTestReport.xml"), """
                 <report name="test">
                   <package name="example">
                     <counter type="LINE" missed="50" covered="0"/>

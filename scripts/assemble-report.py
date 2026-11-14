@@ -171,7 +171,8 @@ def find_jacoco(build):
     reports = build / "reports" / "jacoco"
     if not reports.is_dir():
         return None
-    matches = sorted(reports.rglob("jacoco.xml"))
+    # JacocoReport writes jacocoTestReport.xml. A file named jacoco.xml is not the report.
+    matches = sorted(reports.rglob("jacocoTestReport.xml"))
     return matches[0] if matches else None
 
 

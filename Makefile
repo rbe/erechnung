@@ -55,6 +55,8 @@ build:
 	sh scripts/run-logged.sh build/job-logs/build.log $(GRADLEW) --console=plain classes testClasses assemble
 	sh scripts/run-logged.sh build/job-logs/dependencies.txt $(GRADLEW) --console=plain dependencies --configuration runtimeClasspath
 
+# The test task builds the shadow JAR first. PackagingTest checks that JAR, so this
+# target succeeds on a clean checkout and when CI runs test without the build job.
 test:
 	sh scripts/run-logged.sh build/job-logs/test.log $(GRADLEW) --console=plain test
 

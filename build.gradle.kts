@@ -89,6 +89,9 @@ tasks {
 
     test {
         useJUnitPlatform()
+        // PackagingTest reads the packed shadow JAR. Build it before the tests so
+        // `make test` and a CI run that skips the build job still have that JAR.
+        dependsOn(named("shadowJar"))
         finalizedBy(named("jacocoTestReport"))
     }
 
