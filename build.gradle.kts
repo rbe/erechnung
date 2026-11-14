@@ -12,8 +12,8 @@ plugins {
 }
 
 group = "eu.artofcoding.erechnung"
-// CI sets VERSION for the Gradle JAR. A local build keeps 1.0.0 when VERSION is unset.
-// The published image tag and GitHub release come from scripts/publish-version.sh.
+// The JAR stays 1.0.0 unless VERSION is set. CI does not set it.
+// The published image tag and GitHub release come from `make version`.
 version = System.getenv("VERSION")?.takeIf { it.isNotBlank() } ?: "1.0.0"
 
 jacoco {
@@ -89,6 +89,9 @@ tasks {
 
     test {
         useJUnitPlatform()
+        // The packaging test reads the shadow JAR. test runs beside build in CI,
+        // so the test task builds that JAR itself.
+        dependsOn(named("shadowJar"))
         finalizedBy(named("jacocoTestReport"))
     }
 

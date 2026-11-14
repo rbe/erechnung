@@ -1,455 +1,222 @@
-# E-Rechnung pipeline. Each job runs the Makefile target of the same name.
-# A push to master or main runs setup, build, test, docs, publish-container,
-# publish-github, and report.
-# A push to any other branch skips both publish jobs. report still runs.
-# workflow_dispatch runs the one job selected by the job input.
-# Selecting publish-container or publish-github also runs build and test, and
-# that run may publish. report runs after either of those selections.
-# build uploads the shadow JAR. Both publish jobs download that tested JAR.
-# publish-container builds and pushes the image with Podman. It does not run Gradle.
-# The image tag and the GitHub release are MAJOR.MINOR.PATCH-RUN. The numbers come
-# from the nearest vMAJOR.MINOR.PATCH tag, without the v. RUN is GITHUB_RUN_NUMBER.
-# The newest image also gets latest. There is no sha tag and no second v* release.
-# Publish fails when that v* tag is missing. After a successful publish, the same
-# job keeps the current version and one former, and deletes every older one.
-# docs renders docs/ to HTML. That HTML is not part of the JAR or the image.
-# report runs last and collects logs, tests, coverage, the JAR, the container
-# build, and publish results into one artifact. It runs when a publish job is skipped.
+# One pipeline. Delivery is the container image and a GitHub release of the
+# shadow JAR. The image runs that JAR on Eclipse Temurin 25 JRE.
+# Jobs: setup, then build, test, and docs beside each other, then
+# publish-container and publish-github (each needs build and test), then report.
+# Gradle runs inside make setup, make build, and make test. The workflow does
+# not call Gradle. Between jobs only the tested JAR moves. test compiles again.
+# Publishing runs on a push to the default branch and when workflow_dispatch
+# selects a publish job. A tag push does not start a run. Versions are
+# <X.Y.Z>-<run> from the nearest strict vX.Y.Z tag, plus latest on the image.
+# After each publish the job keeps that version and one former.
+# report is last and still runs when an earlier job fails or is skipped.
 
 name: CI
 
 on:
   push:
-    branches:
-      - "**"
+    branches: ['**']
   workflow_dispatch:
     inputs:
       job:
-        description: Job to run on the selected branch
+        description: Job to run (with the jobs it needs, then report)
         required: true
         type: choice
-        options:
-          - setup
-          - build
-          - test
-          - docs
-          - publish-container
-          - publish-github
-          - report
+        options: [setup, build, test, docs, publish-container, publish-github, report]
 
-env:
-  VERSION: "1.0.0"
-  IMAGE: ghcr.io/rbe/erechnung
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
 
 permissions:
   contents: read
 
+env:
+  IMAGE_NAME: ghcr.io/rbe/erechnung
+
 jobs:
   setup:
-    if: ${{ github.event_name == 'push' || inputs.job == 'setup' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      actions: write
     steps:
       - uses: actions/checkout@v7
-      - name: Set up JDK 25
-        uses: actions/setup-java@v6
-        with:
-          java-version: "25"
-          distribution: temurin
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-read-only: false
-      - name: Setup
-        run: make setup
-      - name: Pack Gradle cache
-        run: |
-          set -eu
-          home="${GRADLE_USER_HOME:-$HOME/.gradle}"
-          mkdir -p "$home/caches" "$home/notifications" "$home/wrapper"
-          tar --exclude='*.lock' -cf "${{ runner.temp }}/gradle-user-home.tar" -C "$home" caches notifications wrapper
-      - name: Upload Gradle cache
-        uses: actions/upload-artifact@v7
-        with:
-          name: gradle-user-home
-          path: ${{ runner.temp }}/gradle-user-home.tar
-          if-no-files-found: error
-          compression-level: 0
-      - name: Upload setup trace
+      - name: Free artifact storage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: make cleanup-actions-artifacts
+      - run: make setup
+      - uses: actions/upload-artifact@v7
         if: always()
-        uses: actions/upload-artifact@v7
         with:
-          name: trace-setup
-          path: build/job-logs/
+          name: report-setup
+          path: |
+            build/logs
+            build/summaries
           if-no-files-found: ignore
+          retention-days: 1
 
   build:
     needs: setup
-    if: ${{ !cancelled() && (github.event_name == 'push' || inputs.job == 'build' || inputs.job == 'publish-container' || inputs.job == 'publish-github') && (needs.setup.result == 'success' || needs.setup.result == 'skipped') }}
-    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || contains(fromJSON('["build","publish-container","publish-github","report"]'), inputs.job)
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
-      - name: Set up JDK 25
-        uses: actions/setup-java@v6
+      - run: make build
+      - uses: actions/upload-artifact@v7
         with:
-          java-version: "25"
-          distribution: temurin
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-disabled: ${{ github.event_name == 'push' }}
-      - name: Download Gradle cache
-        if: github.event_name == 'push'
-        uses: actions/download-artifact@v8
-        with:
-          name: gradle-user-home
-          path: ${{ runner.temp }}/gradle-user-home
-      - name: Restore Gradle cache
-        if: github.event_name == 'push'
-        run: |
-          set -eu
-          home="${GRADLE_USER_HOME:-$HOME/.gradle}"
-          mkdir -p "$home"
-          tarfile=$(find "${{ runner.temp }}/gradle-user-home" -name '*.tar' -type f -print -quit)
-          if [ -z "$tarfile" ]; then
-            echo "gradle-user-home artifact did not contain a tar archive" >&2
-            exit 1
-          fi
-          tar -xf "$tarfile" -C "$home"
-      - name: Build
-        run: make build
-      - name: Pack build output
-        run: |
-          set -eu
-          tar -cf "${{ runner.temp }}/build-output.tar" -C "$GITHUB_WORKSPACE" build .gradle
-      - name: Upload build output
-        uses: actions/upload-artifact@v7
-        with:
-          name: build-output
-          path: ${{ runner.temp }}/build-output.tar
+          name: jar
+          path: build/dist
           if-no-files-found: error
-          compression-level: 0
-      - name: Stage shadow JAR
-        run: |
-          set -eu
-          dest="${{ runner.temp }}/shadow-jar"
-          rm -rf "$dest"
-          mkdir -p "$dest"
-          count=0
-          for f in build/libs/erechnung-*.jar; do
-            case "$f" in
-              *'erechnung-*.jar')
-                echo "build did not produce a shadow JAR" >&2
-                exit 1
-                ;;
-              *-original.jar)
-                ;;
-              *)
-                count=$((count + 1))
-                cp "$f" "$dest/"
-                ;;
-            esac
-          done
-          if [ "$count" -ne 1 ]; then
-            echo "expected one shadow JAR, found $count" >&2
-            exit 1
-          fi
-      - name: Upload shadow JAR
-        uses: actions/upload-artifact@v7
-        with:
-          name: shadow-jar
-          path: ${{ runner.temp }}/shadow-jar
-          if-no-files-found: error
-      - name: Upload build trace
+          retention-days: 1
+      - uses: actions/upload-artifact@v7
         if: always()
-        uses: actions/upload-artifact@v7
         with:
-          name: trace-build
-          path: build/job-logs/
+          name: report-build
+          path: |
+            build/logs
+            build/summaries
           if-no-files-found: ignore
+          retention-days: 1
 
   test:
-    needs: build
-    if: ${{ !cancelled() && (github.event_name == 'push' || inputs.job == 'test' || inputs.job == 'publish-container' || inputs.job == 'publish-github') && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
-    runs-on: ubuntu-latest
+    needs: setup
+    if: github.event_name == 'push' || contains(fromJSON('["test","publish-container","publish-github","report"]'), inputs.job)
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
-      - name: Set up JDK 25
-        uses: actions/setup-java@v6
-        with:
-          java-version: "25"
-          distribution: temurin
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-disabled: ${{ github.event_name == 'push' }}
-      - name: Download Gradle cache
-        if: github.event_name == 'push'
-        uses: actions/download-artifact@v8
-        with:
-          name: gradle-user-home
-          path: ${{ runner.temp }}/gradle-user-home
-      - name: Restore Gradle cache
-        if: github.event_name == 'push'
-        run: |
-          set -eu
-          home="${GRADLE_USER_HOME:-$HOME/.gradle}"
-          mkdir -p "$home"
-          tarfile=$(find "${{ runner.temp }}/gradle-user-home" -name '*.tar' -type f -print -quit)
-          if [ -z "$tarfile" ]; then
-            echo "gradle-user-home artifact did not contain a tar archive" >&2
-            exit 1
-          fi
-          tar -xf "$tarfile" -C "$home"
-      - name: Download build output
-        if: needs.build.result == 'success'
-        uses: actions/download-artifact@v8
-        with:
-          name: build-output
-          path: ${{ runner.temp }}/build-output
-      - name: Restore build output
-        if: needs.build.result == 'success'
-        run: |
-          set -eu
-          tarfile=$(find "${{ runner.temp }}/build-output" -name '*.tar' -type f -print -quit)
-          if [ -z "$tarfile" ]; then
-            echo "build-output artifact did not contain a tar archive" >&2
-            exit 1
-          fi
-          tar -xf "$tarfile" -C "$GITHUB_WORKSPACE"
-      - name: Test
-        run: make test
-      - name: Record report artifacts
-        id: reports
+      - run: make test
+      - uses: actions/upload-artifact@v7
         if: always()
-        run: |
-          set -eu
-          found=0
-          if [ -d build/reports ] && find build/reports -type f | grep -q .; then
-            found=1
-          fi
-          if [ -d build/test-results ] && find build/test-results -type f | grep -q .; then
-            found=1
-          fi
-          if [ "$found" -eq 1 ]; then
-            echo "reports=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "reports=false" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Pack test output
-        if: always() && steps.reports.outputs.reports == 'true'
-        run: |
-          set -eu
-          stage="${{ runner.temp }}/test-output-stage"
-          rm -rf "$stage"
-          mkdir -p "$stage"
-          if [ -d build/reports ]; then
-            cp -a build/reports "$stage/reports"
-          fi
-          if [ -d build/test-results ]; then
-            cp -a build/test-results "$stage/test-results"
-          fi
-          tar -cf "${{ runner.temp }}/test-output.tar" -C "$stage" .
-      - name: Upload test output
-        if: always() && steps.reports.outputs.reports == 'true'
-        uses: actions/upload-artifact@v7
         with:
-          name: test-output
-          path: ${{ runner.temp }}/test-output.tar
-          if-no-files-found: error
-          compression-level: 0
-      - name: Upload test trace
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: trace-test
-          path: build/job-logs/
+          name: report-test
+          path: |
+            build/logs
+            build/summaries
+            build/test-results
+            build/reports
           if-no-files-found: ignore
+          retention-days: 1
 
   docs:
-    if: ${{ github.event_name == 'push' || inputs.job == 'docs' }}
-    runs-on: ubuntu-latest
+    needs: setup
+    if: github.event_name == 'push' || contains(fromJSON('["docs","report"]'), inputs.job)
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
-      - name: Docs
-        run: make docs
-      - name: Upload rendered docs
-        uses: actions/upload-artifact@v7
+      - run: make docs
+      - uses: actions/upload-artifact@v7
         with:
           name: docs
           path: build/docs
-          if-no-files-found: error
-      - name: Upload docs trace
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: trace-docs
-          path: build/job-logs/
           if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: report-docs
+          path: |
+            build/logs
+            build/summaries
+          if-no-files-found: ignore
+          retention-days: 1
 
   publish-container:
     needs: [build, test]
-    # !cancelled() opts out of the implicit success() check. That check is false on a
-    # manual publish because setup is skipped, so the job would never start.
-    if: ${{ !cancelled() && needs.build.result == 'success' && needs.test.result == 'success' && ((github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')) || (github.event_name == 'workflow_dispatch' && inputs.job == 'publish-container')) }}
-    runs-on: ubuntu-latest
+    if: >-
+      (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) ||
+      inputs.job == 'publish-container'
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       packages: write
     steps:
-      # Full history so the publish can read the nearest vMAJOR.MINOR.PATCH tag.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Install Podman
-        run: |
-          set -eu
-          if ! command -v podman >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold podman
-          fi
-          sudo podman info
-      - name: Download shadow JAR
-        uses: actions/download-artifact@v8
+          fetch-tags: true
+      - uses: actions/download-artifact@v8
         with:
-          name: shadow-jar
-          path: ${{ runner.temp }}/shadow-jar
-      - name: Restore shadow JAR
-        run: |
-          set -eu
-          mkdir -p build/libs
-          jar=$(find "${{ runner.temp }}/shadow-jar" -type f -name 'erechnung-*.jar' ! -name '*-original.jar' -print -quit)
-          if [ -z "$jar" ]; then
-            echo "shadow-jar artifact did not contain a shadow JAR" >&2
-            exit 1
-          fi
-          cp "$jar" build/libs/
-      - name: Publish container
+          name: jar
+          path: build/dist
+      - run: make login
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PODMAN_ROOTFUL: "1"
-        run: make publish-container
-      - name: Delete older image versions
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ github.token }}
+      - run: make publish-container
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: make cleanup-container-versions
-      - name: Upload container trace
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+      - run: make cleanup-container-versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v7
         if: always()
-        uses: actions/upload-artifact@v7
         with:
-          name: trace-publish-container
-          path: build/job-logs/
+          name: report-publish-container
+          path: |
+            build/logs
+            build/summaries
           if-no-files-found: ignore
+          retention-days: 1
 
   publish-github:
     needs: [build, test]
-    # !cancelled() opts out of the implicit success() check. That check is false on a
-    # manual publish because setup is skipped, so the job would never start.
-    if: ${{ !cancelled() && needs.build.result == 'success' && needs.test.result == 'success' && ((github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')) || (github.event_name == 'workflow_dispatch' && inputs.job == 'publish-github')) }}
-    runs-on: ubuntu-latest
+    if: >-
+      (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) ||
+      inputs.job == 'publish-github'
+    runs-on: ubuntu-26.04
     permissions:
       contents: write
     steps:
-      # Full history so the publish can read the nearest vMAJOR.MINOR.PATCH tag.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Download shadow JAR
-        uses: actions/download-artifact@v8
+          fetch-tags: true
+      - uses: actions/download-artifact@v8
         with:
-          name: shadow-jar
-          path: ${{ runner.temp }}/shadow-jar
-      - name: Restore shadow JAR
-        run: |
-          set -eu
-          mkdir -p build/libs
-          jar=$(find "${{ runner.temp }}/shadow-jar" -type f -name 'erechnung-*.jar' ! -name '*-original.jar' -print -quit)
-          if [ -z "$jar" ]; then
-            echo "shadow-jar artifact did not contain a shadow JAR" >&2
-            exit 1
-          fi
-          cp "$jar" build/libs/
-      - name: Publish to GitHub release
+          name: jar
+          path: build/dist
+      - run: make publish-github
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: make publish-github
-      - name: Delete older GitHub releases
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+      - run: make cleanup-github-releases
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: make cleanup-github-releases
-      - name: Upload GitHub publish trace
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v7
         if: always()
-        uses: actions/upload-artifact@v7
         with:
-          name: trace-publish-github
-          path: build/job-logs/
+          name: report-publish-github
+          path: |
+            build/logs
+            build/summaries
           if-no-files-found: ignore
+          retention-days: 1
 
   report:
     needs: [setup, build, test, docs, publish-container, publish-github]
-    # Publish jobs are skipped off the default branch, and a failed test skips them
-    # too. !cancelled() keeps this job when a needed job is skipped or failed.
-    if: ${{ !cancelled() && (github.event_name == 'push' || inputs.job == 'publish-container' || inputs.job == 'publish-github' || (inputs.job == 'report' && needs.test.result == 'success')) }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: read
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
-      - name: Record run metadata
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          pattern: report-*
+          path: build/inputs
+      - run: make report
         env:
-          SETUP_RESULT: ${{ needs.setup.result }}
-          BUILD_RESULT: ${{ needs.build.result }}
-          TEST_RESULT: ${{ needs.test.result }}
-          DOCS_RESULT: ${{ needs.docs.result }}
-          PUBLISH_CONTAINER_RESULT: ${{ needs['publish-container'].result }}
-          PUBLISH_GITHUB_RESULT: ${{ needs['publish-github'].result }}
-          JOB_INPUT: ${{ inputs.job }}
-        run: |
-          set -eu
-          mkdir -p build/report-input
-          {
-            printf '%s\t%s\n' setup "$SETUP_RESULT"
-            printf '%s\t%s\n' build "$BUILD_RESULT"
-            printf '%s\t%s\n' test "$TEST_RESULT"
-            printf '%s\t%s\n' docs "$DOCS_RESULT"
-            printf '%s\t%s\n' publish-container "$PUBLISH_CONTAINER_RESULT"
-            printf '%s\t%s\n' publish-github "$PUBLISH_GITHUB_RESULT"
-          } > build/report-input/jobs.tsv
-          subject=$(git log -1 --format=%s 2>/dev/null || true)
-          subject=$(printf '%s' "$subject" | tr '\n\r' '  ')
-          {
-            printf 'repository=%s\n' "$GITHUB_REPOSITORY"
-            printf 'ref=%s\n' "$GITHUB_REF"
-            printf 'sha=%s\n' "$GITHUB_SHA"
-            printf 'commit_subject=%s\n' "$subject"
-            printf 'event=%s\n' "$GITHUB_EVENT_NAME"
-            printf 'workflow=%s\n' "$GITHUB_WORKFLOW"
-            printf 'run_id=%s\n' "$GITHUB_RUN_ID"
-            printf 'run_attempt=%s\n' "$GITHUB_RUN_ATTEMPT"
-            printf 'actor=%s\n' "$GITHUB_ACTOR"
-            printf 'server=%s\n' "$GITHUB_SERVER_URL"
-            printf 'version=%s\n' "$VERSION"
-            printf 'image=%s\n' "$IMAGE"
-            printf 'selected_job=%s\n' "${JOB_INPUT:-}"
-          } > build/report-input/run.properties
-      - name: Download run artifacts
-        if: ${{ !cancelled() }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: sh scripts/run-logged.sh build/job-logs/report-download.log sh scripts/download-report-inputs.sh
-      - name: Report
-        if: ${{ !cancelled() }}
-        run: make report
-      - name: Add job summary
-        if: ${{ !cancelled() }}
-        run: |
-          if [ -f build/pipeline-report/summary.md ]; then
-            cat build/pipeline-report/summary.md >> "$GITHUB_STEP_SUMMARY"
-          fi
-      - name: Upload report
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
+          DISPATCH_JOB: ${{ inputs.job }}
+          JOB_RESULT_SETUP: ${{ needs.setup.result }}
+          JOB_RESULT_BUILD: ${{ needs.build.result }}
+          JOB_RESULT_TEST: ${{ needs.test.result }}
+          JOB_RESULT_DOCS: ${{ needs.docs.result }}
+          JOB_RESULT_PUBLISH_CONTAINER: ${{ needs.publish-container.result }}
+          JOB_RESULT_PUBLISH_GITHUB: ${{ needs.publish-github.result }}
+      - uses: actions/upload-artifact@v7
+        if: always()
         with:
           name: report
-          path: build/pipeline-report
+          path: build/report
           if-no-files-found: error
+          retention-days: 14
