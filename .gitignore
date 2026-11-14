@@ -17,3 +17,7 @@ build/
 .env
 .env.*
 *.pem
+
+# Image tars and local data stay out of git.
+data/
+*.tar
