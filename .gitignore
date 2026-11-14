@@ -6,6 +6,11 @@ build/
 .gradle
 !gradle/wrapper/gradle-wrapper.jar
 
+# Node
+node_modules/
+client/dist/
+*.tgz
+
 # IntelliJ IDEA
 .idea/
 *.iml

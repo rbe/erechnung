@@ -2,12 +2,52 @@
 """Render Markdown files under docs/ to HTML. The HTML is not packed into the JAR."""
 
 import html
+import re
 import sys
 from pathlib import Path
 
+LINK_OR_CODE = re.compile(r"\[([^\]]+)\]\(([^)\s]+)\)|`([^`]+)`")
+LIST_ITEM = re.compile(r"^(\s*)([-*]|\d+\.)\s+(.*)$")
+BOLD = re.compile(r"\*\*([^*]+)\*\*|__([^_]+)__")
+ITALIC = re.compile(r"(?<!\*)\*([^*]+)\*(?!\*)|(?<!_)_([^_]+)_(?!_)")
+
+
+def rewrite_href(url):
+    url = url.strip()
+    if "://" in url or url.startswith("mailto:") or url.startswith("#"):
+        return url
+    path, sep, fragment = url.partition("#")
+    if path.endswith(".md"):
+        path = path[:-3] + ".html"
+    return path + sep + fragment
+
+
+def emphasis(escaped):
+    def strong(match):
+        inner = match.group(1) if match.group(1) is not None else match.group(2)
+        return "<strong>" + inner + "</strong>"
+
+    def em(match):
+        inner = match.group(1) if match.group(1) is not None else match.group(2)
+        return "<em>" + inner + "</em>"
+
+    return ITALIC.sub(em, BOLD.sub(strong, escaped))
+
 
 def inline(text):
-    return html.escape(text, quote=False)
+    pieces = []
+    pos = 0
+    for match in LINK_OR_CODE.finditer(text):
+        pieces.append(emphasis(html.escape(text[pos:match.start()], quote=False)))
+        if match.group(1) is not None:
+            label = emphasis(html.escape(match.group(1), quote=False))
+            href = html.escape(rewrite_href(match.group(2)), quote=True)
+            pieces.append(f'<a href="{href}">{label}</a>')
+        else:
+            pieces.append("<code>" + html.escape(match.group(3), quote=False) + "</code>")
+        pos = match.end()
+    pieces.append(emphasis(html.escape(text[pos:], quote=False)))
+    return "".join(pieces)
 
 
 def render_markdown(text):
@@ -15,7 +55,7 @@ def render_markdown(text):
     out = []
     paragraph = []
     in_code = False
-    in_list = False
+    lists = []
 
     def flush_paragraph():
         nonlocal paragraph
@@ -23,16 +63,27 @@ def render_markdown(text):
             out.append("<p>" + inline(" ".join(paragraph)) + "</p>")
             paragraph = []
 
-    def close_list():
-        nonlocal in_list
-        if in_list:
-            out.append("</ul>")
-            in_list = False
+    def close_lists():
+        while lists:
+            out.append(f"</{lists.pop()[1]}>")
+
+    def close_deeper_than(indent):
+        while lists and lists[-1][0] > indent:
+            out.append(f"</{lists.pop()[1]}>")
+
+    def add_item(indent, tag, body):
+        if lists and lists[-1][0] == indent and lists[-1][1] != tag:
+            out.append(f"</{lists.pop()[1]}>")
+        close_deeper_than(indent)
+        if not lists or lists[-1][0] != indent or lists[-1][1] != tag:
+            out.append(f"<{tag}>")
+            lists.append((indent, tag))
+        out.append("<li>" + inline(body) + "</li>")
 
     for line in lines:
         if line.startswith("```"):
             flush_paragraph()
-            close_list()
+            close_lists()
             if in_code:
                 out.append("</code></pre>")
                 in_code = False
@@ -45,27 +96,29 @@ def render_markdown(text):
             continue
         if not line.strip():
             flush_paragraph()
-            close_list()
+            close_lists()
             continue
         if line.startswith("#"):
             flush_paragraph()
-            close_list()
+            close_lists()
             level = len(line) - len(line.lstrip("#"))
             level = min(max(level, 1), 6)
             title = line[level:].strip()
             out.append(f"<h{level}>{inline(title)}</h{level}>")
             continue
-        if line.startswith("- "):
+        item = LIST_ITEM.match(line)
+        if item:
             flush_paragraph()
-            if not in_list:
-                out.append("<ul>")
-                in_list = True
-            out.append("<li>" + inline(line[2:].strip()) + "</li>")
+            indent = len(item.group(1))
+            tag = "ol" if item.group(2)[0].isdigit() else "ul"
+            add_item(indent, tag, item.group(3).strip())
             continue
+        if not paragraph:
+            close_lists()
         paragraph.append(line.strip())
 
     flush_paragraph()
-    close_list()
+    close_lists()
     if in_code:
         out.append("</code></pre>")
     return "\n".join(out)

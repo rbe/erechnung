@@ -1,0 +1,14 @@
+{
+  "name": "@rbe/erechnung-shared",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "OpenAPI contract, generated types, and contract tests for E-Rechnung.",
+  "scripts": {
+    "generate": "openapi-typescript openapi.json -o src/generated.ts",
+    "test": "node --test test/contract.test.mjs"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.10.1"
+  }
+}

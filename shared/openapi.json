@@ -1,0 +1,360 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "E-Rechnung",
+    "version": "1.0.0",
+    "description": "JSON API for the E-Rechnung command-line operations. There is no authentication scheme. The server binds to the local machine and reads filesystem paths the caller can already use."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8080"
+    }
+  ],
+  "paths": {
+    "/invoices": {
+      "post": {
+        "operationId": "createZugferdPdf",
+        "summary": "Embed an EN 16931 ZUGFeRD invoice into the visual PDF for an invoice id.",
+        "description": "Same operation as `erechnung -p -t tenant -c customer -i invoice`. The workbook and the visual PDF stay on the server.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateZugferdPdfRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The ZUGFeRD PDF was written beside the visual PDF.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateZugferdPdfResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/extract": {
+      "post": {
+        "operationId": "extractZugferdXml",
+        "summary": "Write the embedded ZUGFeRD XML next to a PDF.",
+        "description": "Same operation as `erechnung -x -f invoice.pdf`. `extracted` is false when the PDF has no ZUGFeRD data.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtractZugferdXmlRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Extraction finished. `extracted` reports whether XML was written.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtractZugferdXmlResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/check": {
+      "post": {
+        "operationId": "checkZugferdPdf",
+        "summary": "Check PDF/A-3 and the EN 16931 schematron.",
+        "description": "Same operation as `erechnung -k invoice.pdf`. An invalid file is a normal result: HTTP 200 with `valid` false.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckZugferdPdfRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The check finished.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckZugferdPdfResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/pdfa": {
+      "post": {
+        "operationId": "convertPdfToPdfA",
+        "summary": "Convert a PDF to PDF/A-3B.",
+        "description": "Same operation as `erechnung -a input.pdf -o output.pdf`. Omit `target` to write a sibling file ending in pdfa.pdf.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConvertPdfARequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The PDF/A file was written.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConvertPdfAResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/from-template": {
+      "post": {
+        "operationId": "createFromTemplate",
+        "summary": "Fill a Writer template, embed Factur-X XML, and validate the PDF.",
+        "description": "Same operation as `erechnung -w -j invoice.json -d template.odt -u invoice.pdf`. The server needs LibreOffice.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFromTemplateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The validated ZUGFeRD PDF was written.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateFromTemplateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "responses": {
+      "Error": {
+        "description": "The operation was rejected or failed.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "CreateZugferdPdfRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tenantId", "customerId", "invoiceId"],
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "customerId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "invoiceId": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "CreateZugferdPdfResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["pdf"],
+        "properties": {
+          "pdf": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Path of the written ZUGFeRD PDF."
+          }
+        }
+      },
+      "ExtractZugferdXmlRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file"],
+        "properties": {
+          "file": {
+            "type": "string",
+            "minLength": 1,
+            "description": "ZUGFeRD PDF to read."
+          }
+        }
+      },
+      "ExtractZugferdXmlResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["extracted", "xml"],
+        "properties": {
+          "extracted": {
+            "type": "boolean"
+          },
+          "xml": {
+            "type": "string",
+            "description": "Path of the written XML, or empty when extracted is false."
+          }
+        }
+      },
+      "CheckZugferdPdfRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file"],
+        "properties": {
+          "file": {
+            "type": "string",
+            "minLength": 1,
+            "description": "PDF to check."
+          }
+        }
+      },
+      "CheckZugferdPdfResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["valid", "report"],
+        "properties": {
+          "valid": {
+            "type": "boolean",
+            "description": "True only when PDF/A-3 and EN 16931 both accept the file."
+          },
+          "report": {
+            "type": "string"
+          }
+        }
+      },
+      "ConvertPdfARequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source"],
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "target": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "ConvertPdfAResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["target"],
+        "properties": {
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Path of the written PDF/A file."
+          }
+        }
+      },
+      "CreateFromTemplateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["json", "template", "output"],
+        "properties": {
+          "json": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Invoice JSON path."
+          },
+          "template": {
+            "type": "string",
+            "minLength": 1,
+            "description": "LibreOffice Writer template path."
+          },
+          "output": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Validated ZUGFeRD PDF to write."
+          }
+        }
+      },
+      "CreateFromTemplateResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["output"],
+        "properties": {
+          "output": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["message"],
+        "properties": {
+          "message": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

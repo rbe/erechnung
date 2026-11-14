@@ -40,6 +40,8 @@ setup: ## Match CI: resolve Gradle dependencies into the Gradle cache
 build: ## Match CI: build the runnable JAR and stage it in build/dist
 	@$(call SDLC_LOG,build,_build)
 
+# The test task builds the shadow JAR first. PackagingTest checks that JAR, so this
+# target succeeds on a clean checkout and when CI runs test without the build job.
 test: ## Match CI: tests, JUnit XML, and coverage under build/
 	@$(call SDLC_LOG,test,_test)
 
@@ -158,3 +160,11 @@ _publish-github:
 	    --notes "E-Rechnung $$version." --target "$$(git rev-parse HEAD)"; \
 	fi; \
 	printf '# publish-github\n\nStatus: released\nRelease: %s\n' "$$version" > build/summaries/publish-github.md
+
+# Gradle writes jacocoTestReport.xml. A file named jacoco.xml is not the report.
+# This runs before the shared report recipe, which copies build/summaries into index.md.
+report: jacoco-coverage
+
+.PHONY: jacoco-coverage
+jacoco-coverage:
+	@python3 scripts/jacoco-coverage.py
