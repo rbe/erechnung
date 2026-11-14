@@ -17,31 +17,60 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PackagingTest {
 
-    private static final List<String> PACKED_EXCLUDES = List.of(
+    private static final List<String> INSTRUCTION_PATHS = List.of(
             "/.claude/",
             "/AGENTS.md",
             "/CLAUDE.md",
             "/ANALYSIS.md",
             "/.cursor/",
+            "/.cursorrules",
             "/docs/");
 
+    private static final List<String> JAR_EXCLUDES = List.of(
+            "docs/**",
+            ".claude/**",
+            "AGENTS.md",
+            "CLAUDE.md",
+            "ANALYSIS.md",
+            ".cursor/**",
+            ".cursorrules");
+
+    private static final List<String> IMAGE_EXCLUDES = List.of(
+            ".claude",
+            "AGENTS.md",
+            "CLAUDE.md",
+            "ANALYSIS.md",
+            ".cursor",
+            ".cursorrules",
+            "docs");
+
     @Test
-    @DisplayName("gitignore keeps instruction files and docs out of the published tree")
-    void should_ignore_instruction_files_when_gitignore_is_read() throws IOException {
+    @DisplayName("gitignore ignores private files and tracks instruction files")
+    void should_track_instruction_files_when_gitignore_is_read() throws IOException {
         var gitignore = Files.readString(root().resolve(".gitignore"));
-        for (var entry : PACKED_EXCLUDES) {
-            assertTrue(gitignore.contains(entry), entry);
-        }
         assertTrue(gitignore.contains(".env"));
+        assertTrue(gitignore.contains(".env.*"));
         assertTrue(gitignore.contains("*.pem"));
+        for (var entry : INSTRUCTION_PATHS) {
+            assertFalse(gitignore.contains(entry), entry);
+        }
     }
 
     @Test
     @DisplayName("the JAR task excludes docs and instruction files")
     void should_exclude_docs_and_instruction_files_when_jar_task_is_configured() throws IOException {
         var gradle = Files.readString(root().resolve("build.gradle.kts"));
-        for (var pattern : List.of("docs/**", ".claude/**", "AGENTS.md", "CLAUDE.md", "ANALYSIS.md", ".cursor/**")) {
+        for (var pattern : JAR_EXCLUDES) {
             assertTrue(gradle.contains("\"" + pattern + "\""), pattern);
+        }
+    }
+
+    @Test
+    @DisplayName("containerignore keeps instruction files out of the image")
+    void should_exclude_instruction_files_when_containerignore_is_read() throws IOException {
+        var text = Files.readString(root().resolve(".containerignore"));
+        for (var entry : IMAGE_EXCLUDES) {
+            assertTrue(text.contains(entry), entry);
         }
     }
 

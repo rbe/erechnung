@@ -34,7 +34,7 @@ Pass artifacts between jobs. Do not repeat a job's work in a later job. A job th
 
 `report` needs `setup`, `build`, `test`, `docs`, `publish-container`, and `publish-github`. It downloads whatever those jobs uploaded and writes `build/pipeline-report`. The artifact's `index.html` is the single report: run metadata, job results, make output, Gradle output, test results, coverage, the shadow JAR (name, size, checksum, Main-Class), the container build (runtime, tags, image id, digest), and publish results. Rendered HTML docs stay in the separate `docs` artifact.
 
-The shadow JAR and the image contain the tested build only. `.gitignore` and `.containerignore` keep out `.claude/`, `AGENTS.md`, `docs/`, and other instruction and private files, and the JAR task excludes those paths. The image build context is a staged directory that holds the tested JAR and the entrypoint.
+The shadow JAR and the image contain the tested build only. Git tracks `.claude/`, `AGENTS.md`, `docs/`, and the other instruction files. The JAR task excludes those paths, and `.containerignore` keeps them out of the image context. The image build context is a staged directory that holds the tested JAR and the entrypoint.
 
 ## Runs
 
