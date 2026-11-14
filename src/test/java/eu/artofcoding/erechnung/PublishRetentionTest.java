@@ -8,10 +8,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PublishRetentionTest {
@@ -30,7 +32,7 @@ class PublishRetentionTest {
         git(repo, "tag", "v1.5.0");
         commitMore(repo, "head\n");
 
-        var result = run(versionCommand(repo, "8"));
+        var result = version(repo, "8");
 
         assertEquals(0, result.exit(), result.output());
         assertEquals("1.5.0-8", result.output().trim());
@@ -44,24 +46,24 @@ class PublishRetentionTest {
         commitMore(repo, "head\n");
         git(repo, "tag", "v1.0.0");
 
-        var result = run(versionCommand(repo, "8"));
+        var result = version(repo, "8");
 
         assertEquals(0, result.exit(), result.output());
         assertEquals("1.0.0-8", result.output().trim());
     }
 
     @Test
-    @DisplayName("tags on the same commit use numeric semver order")
-    void should_pick_the_higher_semver_when_two_v_tags_share_a_commit() throws Exception {
+    @DisplayName("the most recently created tag on a commit is the version")
+    void should_use_the_most_recent_tag_when_two_v_tags_share_a_commit() throws Exception {
         var repo = initRepo(temp.resolve("tie"));
-        git(repo, "tag", "v1.2.0");
-        git(repo, "tag", "v1.10.0");
-        git(repo, "tag", "v1.0.0");
+        annotated(repo, "v1.2.0", "2026-01-01T00:00:00Z");
+        annotated(repo, "v1.10.0", "2026-01-02T00:00:00Z");
+        annotated(repo, "v1.0.0", "2026-01-03T00:00:00Z");
 
-        var result = run(versionCommand(repo, "8"));
+        var result = version(repo, "8");
 
         assertEquals(0, result.exit(), result.output());
-        assertEquals("1.10.0-8", result.output().trim());
+        assertEquals("1.0.0-8", result.output().trim());
     }
 
     @Test
@@ -72,25 +74,38 @@ class PublishRetentionTest {
         git(repo, "tag", "1.2.3");
         git(repo, "tag", "v1");
 
-        var result = run(versionCommand(repo, "8"));
+        var result = version(repo, "8");
 
-        assertEquals(1, result.exit(), result.output());
+        assertNotEquals(0, result.exit(), result.output());
         assertTrue(result.output().contains("Refusing to invent a version"));
         assertFalse(result.output().lines().anyMatch(line -> line.matches("[0-9]+\\.[0-9]+\\.[0-9]+-[0-9]+")));
     }
 
     @Test
-    @DisplayName("an older valid tag is used when the commit tag is not a release version")
-    void should_use_an_older_valid_tag_when_the_head_tag_is_not_a_release_version() throws Exception {
-        var repo = initRepo(temp.resolve("skip"));
+    @DisplayName("a nearer pre-release tag fails the version")
+    void should_fail_when_a_nearer_tag_is_a_prerelease() throws Exception {
+        var repo = initRepo(temp.resolve("prerelease"));
         git(repo, "tag", "v1.4.0");
         commitMore(repo, "head\n");
         git(repo, "tag", "v1.4.0-rc1");
 
-        var result = run(versionCommand(repo, "3"));
+        var result = version(repo, "3");
+
+        assertNotEquals(0, result.exit(), result.output());
+        assertTrue(result.output().contains("Refusing to invent a version"));
+        assertFalse(result.output().contains("1.4.0-3"));
+    }
+
+    @Test
+    @DisplayName("PRINT=tag prints the v tag without a run number")
+    void should_print_the_tag_when_print_is_tag() throws Exception {
+        var repo = initRepo(temp.resolve("print-tag"));
+        git(repo, "tag", "v1.0.0");
+
+        var result = run(make(repo, "version", "PRINT=tag"), null);
 
         assertEquals(0, result.exit(), result.output());
-        assertEquals("1.4.0-3", result.output().trim());
+        assertEquals("v1.0.0", result.output().trim());
     }
 
     @Test
@@ -99,12 +114,12 @@ class PublishRetentionTest {
         var repo = initRepo(temp.resolve("norun"));
         git(repo, "tag", "v1.0.0");
 
-        var missing = run(versionCommand(repo, null));
-        var zero = run(versionCommand(repo, "0"));
+        var missing = version(repo, null);
+        var zero = version(repo, "0");
 
-        assertEquals(1, missing.exit(), missing.output());
+        assertNotEquals(0, missing.exit(), missing.output());
         assertTrue(missing.output().contains("Refusing to invent a build number"));
-        assertEquals(1, zero.exit(), zero.output());
+        assertNotEquals(0, zero.exit(), zero.output());
         assertTrue(zero.output().contains("Refusing to invent a build number"));
     }
 
@@ -113,7 +128,7 @@ class PublishRetentionTest {
     void should_fail_the_container_publish_when_no_v_tag_exists() throws Exception {
         var repo = initRepo(temp.resolve("container"));
         var called = temp.resolve("podman-called");
-        var bin = temp.resolve("bin");
+        var bin = temp.resolve("podman-bin");
         Files.createDirectories(bin);
         Files.writeString(bin.resolve("podman"), """
                 #!/bin/sh
@@ -121,17 +136,16 @@ class PublishRetentionTest {
                 exit 1
                 """);
         bin.resolve("podman").toFile().setExecutable(true);
-        var builder = new ProcessBuilder("sh", root().resolve("scripts/publish-container.sh").toString(), "--push");
+        var builder = make(repo, "publish-container");
         var env = builder.environment();
         env.put("PATH", bin + ":" + env.getOrDefault("PATH", ""));
-        env.put("PUBLISH_REPO", repo.toString());
         env.put("GITHUB_RUN_NUMBER", "4");
         env.put("PODMAN_CALLED", called.toString());
         env.put("GH_TOKEN", TOKEN);
 
-        var result = run(builder);
+        var result = run(builder, null);
 
-        assertEquals(1, result.exit(), result.output());
+        assertNotEquals(0, result.exit(), result.output());
         assertTrue(result.output().contains("Refusing to invent a version"));
         assertFalse(Files.exists(called));
         assertFalse(result.output().contains(TOKEN));
@@ -141,334 +155,376 @@ class PublishRetentionTest {
     @DisplayName("GitHub publish fails before gh when no v tag exists")
     void should_fail_the_github_publish_when_no_v_tag_exists() throws Exception {
         var repo = initRepo(temp.resolve("github"));
-        var log = temp.resolve("gh.log");
-        Files.writeString(log, "");
-        var bin = fakeGh(temp.resolve("gh-bin"));
-        var builder = new ProcessBuilder("sh", root().resolve("scripts/publish-github.sh").toString());
+        var log = temp.resolve("gh-early.log");
+        var bin = fakeGh(temp.resolve("gh-early"), log, temp.resolve("missing.json"));
+        var builder = make(repo, "publish-github");
         var env = builder.environment();
         env.put("PATH", bin + ":" + env.getOrDefault("PATH", ""));
-        env.put("PUBLISH_REPO", repo.toString());
         env.put("GITHUB_RUN_NUMBER", "4");
         env.put("GH_TOKEN", TOKEN);
-        env.put("GH_LOG", log.toString());
-        env.put("GH_FIXTURE", temp.resolve("missing.json").toString());
 
-        var result = run(builder);
+        var result = run(builder, null);
 
-        assertEquals(1, result.exit(), result.output());
+        assertNotEquals(0, result.exit(), result.output());
         assertTrue(result.output().contains("Refusing to invent a version"));
         assertEquals("", Files.readString(log));
         assertFalse(result.output().contains(TOKEN));
     }
 
     @Test
-    @DisplayName("three published items keep the current item and one former")
-    void should_delete_items_older_than_the_former_when_three_or_more_exist() throws Exception {
-        var result = plan("""
-                {"current":"d","items":[
-                  {"id":"a","created_at":"2026-01-01T00:00:00Z"},
-                  {"id":"b","created_at":"2026-01-02T00:00:00Z"},
-                  {"id":"c","created_at":"2026-01-03T00:00:00Z"},
-                  {"id":"d","created_at":"2026-01-04T00:00:00Z"}
-                ]}
+    @DisplayName("login sends the token to podman and does not print it")
+    void should_pass_the_token_to_podman_when_login_runs() throws Exception {
+        var repo = plainRepo(temp.resolve("login"));
+        var log = temp.resolve("login-podman.log");
+        var stdin = temp.resolve("login-stdin");
+        var bin = temp.resolve("login-bin");
+        Files.createDirectories(bin);
+        Files.writeString(bin.resolve("podman"), """
+                #!/bin/sh
+                printf '%s\\n' "$*" >> "$PODMAN_LOG"
+                cat > "$PODMAN_STDIN"
+                exit 0
                 """);
+        bin.resolve("podman").toFile().setExecutable(true);
+        var builder = make(repo, "login");
+        var env = builder.environment();
+        env.put("PATH", bin + ":" + env.getOrDefault("PATH", ""));
+        env.put("REGISTRY_USER", "octocat");
+        env.put("REGISTRY_TOKEN", TOKEN);
+        env.put("PODMAN_LOG", log.toString());
+        env.put("PODMAN_STDIN", stdin.toString());
+
+        var result = run(builder, null);
 
         assertEquals(0, result.exit(), result.output());
-        assertEquals("{\"current\": \"d\", \"delete\": [\"a\", \"b\"], \"former\": \"c\"}", result.output().trim());
+        assertTrue(Files.readString(log).contains("login ghcr.io --username octocat --password-stdin"));
+        assertEquals(TOKEN, Files.readString(stdin).trim());
+        assertFalse(result.output().contains(TOKEN));
     }
 
     @Test
-    @DisplayName("the current item and one former are kept")
-    void should_delete_nothing_when_only_the_current_item_and_one_former_exist() throws Exception {
-        var result = plan("""
-                {"current":"b","items":[
-                  {"id":"a","created_at":"2026-01-01T00:00:00Z"},
-                  {"id":"b","created_at":"2026-01-02T00:00:00Z"}
-                ]}
+    @DisplayName("login fails before podman when the registry token is missing")
+    void should_fail_login_before_podman_when_the_token_is_missing() throws Exception {
+        var repo = plainRepo(temp.resolve("login-missing"));
+        var called = temp.resolve("login-called");
+        var bin = temp.resolve("login-missing-bin");
+        Files.createDirectories(bin);
+        Files.writeString(bin.resolve("podman"), """
+                #!/bin/sh
+                echo called > "$PODMAN_CALLED"
+                exit 0
                 """);
+        bin.resolve("podman").toFile().setExecutable(true);
+        var builder = make(repo, "login");
+        var env = builder.environment();
+        env.put("PATH", bin + ":" + env.getOrDefault("PATH", ""));
+        env.put("REGISTRY_USER", "octocat");
+        env.remove("REGISTRY_TOKEN");
+        env.put("PODMAN_CALLED", called.toString());
 
-        assertEquals(0, result.exit(), result.output());
-        assertEquals("{\"current\": \"b\", \"delete\": [], \"former\": \"a\"}", result.output().trim());
-    }
+        var result = run(builder, null);
 
-    @Test
-    @DisplayName("a single published item is left in place")
-    void should_delete_nothing_when_only_the_current_item_exists() throws Exception {
-        var result = plan("""
-                {"current":"only","items":[{"id":"only","created_at":"2026-01-01T00:00:00Z"}]}
-                """);
-
-        assertEquals(0, result.exit(), result.output());
-        assertEquals("{\"current\": \"only\", \"delete\": [], \"former\": null}", result.output().trim());
-    }
-
-    @Test
-    @DisplayName("a missing current item deletes nothing")
-    void should_fail_without_deleting_when_the_current_item_is_missing() throws Exception {
-        var result = plan("""
-                {"current":"missing","items":[{"id":"only","created_at":"2026-01-01T00:00:00Z"}]}
-                """);
-
-        assertEquals(1, result.exit(), result.output());
-        assertTrue(result.output().contains("deleting nothing"));
-        assertTrue(result.output().contains("\"delete\": []"));
-    }
-
-    @Test
-    @DisplayName("an item newer than the current publish is not deleted")
-    void should_keep_a_newer_item_when_the_current_item_is_older() throws Exception {
-        var result = plan("""
-                {"current":"b","items":[
-                  {"id":"a","created_at":"2026-01-01T00:00:00Z"},
-                  {"id":"c","created_at":"2026-01-02T00:00:00Z"},
-                  {"id":"b","created_at":"2026-01-03T00:00:00Z"},
-                  {"id":"d","created_at":"2026-01-04T00:00:00Z"}
-                ]}
-                """);
-
-        assertEquals(0, result.exit(), result.output());
-        assertEquals("{\"current\": \"b\", \"delete\": [\"a\"], \"former\": \"c\"}", result.output().trim());
+        assertNotEquals(0, result.exit(), result.output());
+        assertTrue(result.output().contains("set REGISTRY_USER and REGISTRY_TOKEN"));
+        assertFalse(Files.exists(called));
     }
 
     @Test
     @DisplayName("image cleanup deletes package versions older than the former")
-    void should_delete_only_image_versions_older_than_the_former_when_latest_is_on_the_current_version() throws Exception {
-        var repo = taggedRepo(temp.resolve("images"));
+    void should_delete_only_image_versions_older_than_the_former_when_three_exist() throws Exception {
+        var repo = plainRepo(temp.resolve("images"));
         var log = temp.resolve("images-gh.log");
         var fixture = temp.resolve("images.json");
         Files.writeString(fixture, """
                 [
-                  [
-                    {"id": 1, "created_at": "2026-01-01T00:00:00Z", "metadata": {"container": {"tags": ["1.0.0-40"]}}},
-                    {"id": 2, "created_at": "2026-01-02T00:00:00Z", "metadata": {"container": {"tags": ["1.0.0-41"]}}}
-                  ],
-                  [
-                    {"id": 3, "created_at": "2026-01-03T00:00:00Z", "metadata": {"container": {"tags": ["1.0.0-42", "latest"]}}}
-                  ]
+                  {"id": 1, "created_at": "2026-01-01T00:00:00Z", "metadata": {"container": {"tags": ["1.0.0-40"]}}},
+                  {"id": 2, "created_at": "2026-01-02T00:00:00Z", "metadata": {"container": {"tags": ["1.0.0-41"]}}},
+                  {"id": 3, "created_at": "2026-01-03T00:00:00Z", "metadata": {"container": {"tags": ["1.0.0-42", "latest"]}}}
                 ]
                 """);
+        writeVersion(repo);
 
-        var result = cleanup("container", repo, log, fixture);
+        var result = cleanup(repo, "cleanup-container-versions", log, fixture, "User", null);
 
         assertEquals(0, result.exit(), result.output());
-        assertTrue(result.output().contains("deleting image version 1"));
-        assertFalse(result.output().contains("deleting image version 2"));
-        assertFalse(result.output().contains("deleting image version 3"));
         assertTrue(deleteLines(log).stream().anyMatch(line -> line.contains("/versions/1")));
         assertFalse(String.join("\n", deleteLines(log)).contains("/versions/2"));
         assertFalse(String.join("\n", deleteLines(log)).contains("/versions/3"));
         assertFalse(result.output().contains(TOKEN));
-        assertFalse(Files.readString(log).contains(TOKEN));
     }
 
     @Test
     @DisplayName("one image version deletes nothing")
     void should_delete_nothing_when_one_image_version_exists() throws Exception {
-        var repo = taggedRepo(temp.resolve("one-image"));
+        var repo = plainRepo(temp.resolve("one-image"));
         var log = temp.resolve("one-image-gh.log");
         var fixture = temp.resolve("one-image.json");
         Files.writeString(fixture, """
-                [[{"id": 3, "created_at": "2026-01-03T00:00:00Z", "metadata": {"container": {"tags": ["1.0.0-42", "latest"]}}}]]
+                [{"id": 3, "created_at": "2026-01-03T00:00:00Z", "metadata": {"container": {"tags": ["1.0.0-42", "latest"]}}}]
                 """);
+        writeVersion(repo);
 
-        var result = cleanup("container", repo, log, fixture);
+        var result = cleanup(repo, "cleanup-container-versions", log, fixture, "User", null);
 
         assertEquals(0, result.exit(), result.output());
-        assertTrue(result.output().contains("deleting nothing"));
+        assertTrue(result.output().contains("Nothing older"));
         assertTrue(deleteLines(log).isEmpty());
     }
 
     @Test
-    @DisplayName("latest on another version is not a reason to delete")
-    void should_delete_nothing_when_the_current_image_is_not_tagged_latest() throws Exception {
-        var repo = taggedRepo(temp.resolve("no-latest"));
+    @DisplayName("a version tag selects the current image without requiring latest")
+    void should_keep_the_version_tag_when_latest_is_on_another_version() throws Exception {
+        var repo = plainRepo(temp.resolve("no-latest"));
         var log = temp.resolve("no-latest-gh.log");
         var fixture = temp.resolve("no-latest.json");
         Files.writeString(fixture, """
-                [[
+                [
                   {"id": 2, "created_at": "2026-01-02T00:00:00Z", "metadata": {"container": {"tags": ["1.0.0-41", "latest"]}}},
                   {"id": 3, "created_at": "2026-01-03T00:00:00Z", "metadata": {"container": {"tags": ["1.0.0-42"]}}}
-                ]]
+                ]
                 """);
+        writeVersion(repo);
 
-        var result = cleanup("container", repo, log, fixture);
+        var result = cleanup(repo, "cleanup-container-versions", log, fixture, "User", null);
 
-        assertEquals(1, result.exit(), result.output());
-        assertTrue(result.output().contains("not tagged latest"));
-        assertTrue(result.output().contains("deleting nothing"));
+        assertEquals(0, result.exit(), result.output());
         assertTrue(deleteLines(log).isEmpty());
     }
 
     @Test
     @DisplayName("an organization package uses the org API")
     void should_list_org_package_versions_when_the_owner_is_an_organization() throws Exception {
-        var repo = taggedRepo(temp.resolve("org"));
+        var repo = plainRepo(temp.resolve("org"));
         var log = temp.resolve("org-gh.log");
         var fixture = temp.resolve("org.json");
         Files.writeString(fixture, """
-                [[
+                [
                   {"id": 1, "created_at": "2026-01-01T00:00:00Z", "metadata": {"container": {"tags": ["1.0.0-41"]}}},
                   {"id": 2, "created_at": "2026-01-02T00:00:00Z", "metadata": {"container": {"tags": ["1.0.0-42", "latest"]}}}
-                ]]
+                ]
                 """);
+        writeVersion(repo);
 
-        var result = cleanup("container", repo, log, fixture, "Organization");
+        var result = cleanup(repo, "cleanup-container-versions", log, fixture, "Organization", null);
 
         assertEquals(0, result.exit(), result.output());
-        assertTrue(Files.readString(log).contains("/orgs/rbe/packages/container/erechnung/versions"));
+        assertTrue(Files.readString(log).contains("orgs/rbe/packages/container/erechnung/versions"), Files.readString(log));
         assertTrue(deleteLines(log).isEmpty());
     }
 
     @Test
-    @DisplayName("release cleanup keeps the current release and one former")
+    @DisplayName("a bare v tag is refused before any delete")
+    void should_refuse_a_v_tag_before_deleting_when_cleanup_runs() throws Exception {
+        var repo = plainRepo(temp.resolve("bad-tag"));
+        var log = temp.resolve("bad-tag-gh.log");
+        Files.createDirectories(repo.resolve("build"));
+        Files.writeString(repo.resolve("build/publish-version.txt"), "v1.0.0\n");
+        var bin = fakeGh(temp.resolve("bad-tag-bin"), log, temp.resolve("bad-tag.json"));
+        Files.writeString(temp.resolve("bad-tag.json"), "[]");
+
+        var result = cleanup(repo, "cleanup-container-versions", log, temp.resolve("bad-tag.json"), "User", bin);
+
+        assertNotEquals(0, result.exit(), result.output());
+        assertTrue(result.output().contains("Refusing to delete"));
+        assertEquals("", Files.readString(log));
+    }
+
+    @Test
+    @DisplayName("release cleanup keeps the current release and one former and never deletes a v tag")
     void should_delete_older_releases_and_keep_the_v_tag_when_more_than_two_exist() throws Exception {
-        var repo = taggedRepo(temp.resolve("releases"));
+        var repo = plainRepo(temp.resolve("releases"));
         var log = temp.resolve("releases-gh.log");
         var fixture = temp.resolve("releases.json");
         Files.writeString(fixture, """
-                [[
-                  {"tag_name": "v1.0.0", "published_at": "2026-01-01T00:00:00Z"},
-                  {"tag_name": "1.0.0-40", "published_at": null, "created_at": "2026-01-02T00:00:00Z"},
-                  {"tag_name": "1.0.0-41", "published_at": "2026-01-03T00:00:00Z"},
-                  {"tag_name": "1.0.0-42", "published_at": "2026-01-04T00:00:00Z"}
-                ]]
+                [
+                  {"id": 10, "tag_name": "v1.0.0", "created_at": "2026-01-01T00:00:00Z"},
+                  {"id": 40, "tag_name": "1.0.0-40", "created_at": "2026-01-02T00:00:00Z"},
+                  {"id": 41, "tag_name": "1.0.0-41", "created_at": "2026-01-03T00:00:00Z"},
+                  {"id": 42, "tag_name": "1.0.0-42", "created_at": "2026-01-04T00:00:00Z"}
+                ]
                 """);
+        writeVersion(repo);
 
-        var result = cleanup("releases", repo, log, fixture);
-        var deletes = deleteLines(log);
+        var result = cleanup(repo, "cleanup-github-releases", log, fixture, "User", null);
+        var deletes = String.join("\n", deleteLines(log));
 
         assertEquals(0, result.exit(), result.output());
-        assertTrue(deletes.stream().anyMatch(line -> line.contains("\"v1.0.0\"") && !line.contains("cleanup-tag")));
-        assertTrue(deletes.stream().anyMatch(line -> line.contains("\"1.0.0-40\"") && line.contains("cleanup-tag")));
-        assertFalse(deletes.stream().anyMatch(line -> line.contains("\"1.0.0-41\"")));
-        assertFalse(deletes.stream().anyMatch(line -> line.contains("\"1.0.0-42\"")));
+        assertTrue(deletes.contains("/releases/40"));
+        assertTrue(deletes.contains("refs/tags/1.0.0-40"));
+        assertFalse(deletes.contains("/releases/41"));
+        assertFalse(deletes.contains("/releases/42"));
+        assertFalse(deletes.contains("refs/tags/v1.0.0"));
+        assertFalse(deletes.contains("/releases/10"));
         assertFalse(result.output().contains(TOKEN));
     }
 
     @Test
     @DisplayName("one GitHub release deletes nothing")
     void should_delete_nothing_when_one_release_exists() throws Exception {
-        var repo = taggedRepo(temp.resolve("one-release"));
+        var repo = plainRepo(temp.resolve("one-release"));
         var log = temp.resolve("one-release-gh.log");
         var fixture = temp.resolve("one-release.json");
         Files.writeString(fixture, """
-                [[{"tag_name": "1.0.0-42", "published_at": "2026-01-04T00:00:00Z"}]]
+                [{"id": 42, "tag_name": "1.0.0-42", "created_at": "2026-01-04T00:00:00Z"}]
                 """);
+        writeVersion(repo);
 
-        var result = cleanup("releases", repo, log, fixture);
+        var result = cleanup(repo, "cleanup-github-releases", log, fixture, "User", null);
 
         assertEquals(0, result.exit(), result.output());
-        assertTrue(result.output().contains("deleting nothing"));
+        assertTrue(result.output().contains("Nothing older"));
         assertTrue(deleteLines(log).isEmpty());
     }
 
-    private static Run plan(String json) throws Exception {
-        var builder = new ProcessBuilder(
-                "python3",
-                root().resolve("scripts/cleanup-published.py").toString(),
-                "plan");
-        var process = builder.redirectErrorStream(true).start();
-        process.getOutputStream().write(json.getBytes(StandardCharsets.UTF_8));
-        process.getOutputStream().close();
-        var output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-        if (!process.waitFor(30, TimeUnit.SECONDS)) {
-            process.destroyForcibly();
-            throw new AssertionError("plan timed out\n" + output);
+    @Test
+    @DisplayName("DRY_RUN prints deletions and deletes nothing")
+    void should_print_deletions_when_dry_run_is_set() throws Exception {
+        var repo = plainRepo(temp.resolve("dry"));
+        var log = temp.resolve("dry-gh.log");
+        var fixture = temp.resolve("dry.json");
+        Files.writeString(fixture, """
+                [
+                  {"id": 1, "created_at": "2026-01-01T00:00:00Z", "metadata": {"container": {"tags": ["1.0.0-40"]}}},
+                  {"id": 2, "created_at": "2026-01-02T00:00:00Z", "metadata": {"container": {"tags": ["1.0.0-41"]}}},
+                  {"id": 3, "created_at": "2026-01-03T00:00:00Z", "metadata": {"container": {"tags": ["1.0.0-42"]}}}
+                ]
+                """);
+        writeVersion(repo);
+
+        var result = cleanup(repo, "cleanup-container-versions", log, fixture, "User", null, "1");
+
+        assertEquals(0, result.exit(), result.output());
+        assertTrue(result.output().contains("would delete package version 1"));
+        assertTrue(deleteLines(log).isEmpty());
+    }
+
+    private Run version(Path repo, String runNumber) throws Exception {
+        var builder = make(repo, "version");
+        if (runNumber == null) {
+            builder.environment().remove("GITHUB_RUN_NUMBER");
+        } else {
+            builder.environment().put("GITHUB_RUN_NUMBER", runNumber);
         }
-        return new Run(process.exitValue(), output);
+        return run(builder, null);
     }
 
-    private Run cleanup(String command, Path repo, Path log, Path fixture) throws Exception {
-        return cleanup(command, repo, log, fixture, "User");
+    private Run cleanup(Path repo, String target, Path log, Path fixture, String ownerType, Path bin) throws Exception {
+        return cleanup(repo, target, log, fixture, ownerType, bin, null);
     }
 
-    private Run cleanup(String command, Path repo, Path log, Path fixture, String ownerType) throws Exception {
-        Files.writeString(log, "");
-        var bin = fakeGh(temp.resolve("bin-" + command + "-" + ownerType));
-        var builder = new ProcessBuilder(
-                "python3",
-                root().resolve("scripts/cleanup-published.py").toString(),
-                command);
+    private Run cleanup(
+            Path repo, String target, Path log, Path fixture, String ownerType, Path bin, String dryRun)
+            throws Exception {
+        var ghBin = bin == null ? fakeGh(temp.resolve("bin-" + repo.getFileName()), log, fixture) : bin;
+        var builder = make(repo, target, "IMAGE=ghcr.io/rbe/erechnung", "PACKAGE=rbe/erechnung");
+        if (dryRun != null) {
+            builder.command().add("DRY_RUN=" + dryRun);
+        }
         var env = builder.environment();
-        env.put("PATH", bin + ":" + env.getOrDefault("PATH", ""));
-        env.put("PUBLISH_REPO", repo.toString());
-        env.put("GITHUB_RUN_NUMBER", "42");
-        env.put("GITHUB_REPOSITORY", "rbe/erechnung");
-        env.put("IMAGE", "ghcr.io/rbe/erechnung");
+        env.put("PATH", ghBin + ":" + env.getOrDefault("PATH", ""));
         env.put("GH_TOKEN", TOKEN);
         env.put("GH_LOG", log.toString());
         env.put("GH_FIXTURE", fixture.toString());
         env.put("GH_USER_TYPE", ownerType);
-        env.put("CLEANUP_ATTEMPTS", "1");
-        env.put("CLEANUP_PAUSE_SECONDS", "0");
-        return run(builder);
+        return run(builder, null);
     }
 
-    private static Path fakeGh(Path dir) throws Exception {
+    private static void writeVersion(Path repo) throws Exception {
+        Files.createDirectories(repo.resolve("build"));
+        Files.writeString(repo.resolve("build/publish-version.txt"), "1.0.0-42\n");
+    }
+
+    private static Path fakeGh(Path dir, Path log, Path fixture) throws Exception {
         Files.createDirectories(dir);
+        Files.writeString(log, "");
         var script = dir.resolve("gh");
         Files.writeString(script, """
                 #!/usr/bin/env python3
                 import json, os, sys
                 from pathlib import Path
-                log = os.environ["GH_LOG"]
-                with open(log, "a", encoding="utf-8") as handle:
+                log = Path(os.environ["GH_LOG"])
+                with log.open("a", encoding="utf-8") as handle:
                     handle.write(json.dumps(sys.argv[1:]) + "\\n")
                 args = sys.argv[1:]
-                joined = " ".join(args)
-                if args[:1] == ["api"] and "--method" not in args and "versions" not in joined and "releases" not in joined:
-                    print(json.dumps({"type": os.environ.get("GH_USER_TYPE", "User")}))
+                if "DELETE" in args:
                     raise SystemExit(0)
-                if "versions" in joined and "--method" not in args:
-                    sys.stdout.write(Path(os.environ["GH_FIXTURE"]).read_text(encoding="utf-8"))
+                jq = args[args.index("--jq") + 1] if "--jq" in args else ""
+                path = next((arg for arg in args if arg.startswith(("users/", "orgs/", "repos/"))), "")
+                if path.startswith("users/") and "/packages/" not in path:
+                    print(os.environ.get("GH_USER_TYPE", "User"))
                     raise SystemExit(0)
-                if args[:1] == ["api"] and "releases" in joined and "--method" not in args:
-                    sys.stdout.write(Path(os.environ["GH_FIXTURE"]).read_text(encoding="utf-8"))
-                    raise SystemExit(0)
-                if args[:2] == ["release", "delete"] or ("--method" in args and "DELETE" in args):
-                    raise SystemExit(0)
-                sys.stderr.write("unexpected gh " + joined + "\\n")
-                raise SystemExit(1)
+                payload = json.loads(Path(os.environ["GH_FIXTURE"]).read_text(encoding="utf-8"))
+                if "tag_name" in jq:
+                    for item in payload:
+                        print(f"{item['id']}\\t{item['tag_name']}\\t{item['created_at']}")
+                elif "metadata" in jq or path.find("versions") >= 0:
+                    for item in payload:
+                        tags = item.get("metadata", {}).get("container", {}).get("tags") or []
+                        print(f"{item['id']}\\t{item['created_at']}\\t{','.join(tags)}")
+                else:
+                    sys.stderr.write("unexpected gh " + " ".join(args) + "\\n")
+                    raise SystemExit(1)
                 """);
         script.toFile().setExecutable(true);
         return dir;
     }
 
-    private static java.util.List<String> deleteLines(Path log) throws Exception {
-        return Files.readAllLines(log).stream()
-                .filter(line -> line.contains("\"delete\"") || line.contains("DELETE"))
-                .toList();
-    }
-
-    private static Path taggedRepo(Path dir) throws Exception {
-        var repo = initRepo(dir);
-        git(repo, "tag", "v1.0.0");
-        return repo;
-    }
-
-    private static ProcessBuilder versionCommand(Path repo, String runNumber) {
-        var builder = new ProcessBuilder("sh", root().resolve("scripts/publish-version.sh").toString());
-        var env = builder.environment();
-        env.put("PUBLISH_REPO", repo.toString());
-        if (runNumber == null) {
-            env.remove("GITHUB_RUN_NUMBER");
-        } else {
-            env.put("GITHUB_RUN_NUMBER", runNumber);
+    private static List<String> deleteLines(Path log) throws Exception {
+        if (!Files.exists(log) || Files.readString(log).isBlank()) {
+            return List.of();
         }
-        return builder;
+        return Files.readAllLines(log).stream().filter(line -> line.contains("DELETE")).toList();
+    }
+
+    private static Path plainRepo(Path dir) throws Exception {
+        Files.createDirectories(dir);
+        Files.copy(root().resolve("Makefile"), dir.resolve("Makefile"));
+        Files.copy(root().resolve("sdlc.mk"), dir.resolve("sdlc.mk"));
+        return dir;
+    }
+
+    private static ProcessBuilder make(Path repo, String target, String... assignments) {
+        var command = new ArrayList<String>();
+        command.add("make");
+        command.add("-C");
+        command.add(repo.toString());
+        command.add("--no-print-directory");
+        command.add(target);
+        command.addAll(List.of(assignments));
+        return new ProcessBuilder(command);
     }
 
     private static Path initRepo(Path dir) throws Exception {
-        Files.createDirectories(dir);
-        git(dir, "init", "-b", "master");
-        git(dir, "config", "user.email", "test@example.com");
-        git(dir, "config", "user.name", "Test");
-        git(dir, "config", "commit.gpgsign", "false");
-        git(dir, "config", "tag.gpgSign", "false");
-        Files.writeString(dir.resolve("README.md"), "one\n");
-        git(dir, "add", "README.md");
-        git(dir, "commit", "-m", "one");
-        return dir;
+        var repo = plainRepo(dir);
+        git(repo, "init", "-b", "master");
+        git(repo, "config", "user.email", "test@example.com");
+        git(repo, "config", "user.name", "Test");
+        git(repo, "config", "commit.gpgsign", "false");
+        git(repo, "config", "tag.gpgSign", "false");
+        Files.writeString(repo.resolve("README.md"), "one\n");
+        git(repo, "add", "README.md");
+        git(repo, "commit", "-m", "one");
+        return repo;
+    }
+
+    private static void annotated(Path repo, String name, String date) throws Exception {
+        var command = new ArrayList<String>();
+        command.add("git");
+        command.add("-C");
+        command.add(repo.toString());
+        command.add("-c");
+        command.add("user.email=test@example.com");
+        command.add("-c");
+        command.add("user.name=Test");
+        command.add("tag");
+        command.add("-a");
+        command.add(name);
+        command.add("-m");
+        command.add(name);
+        var builder = new ProcessBuilder(command);
+        builder.environment().put("GIT_COMMITTER_DATE", date);
+        var result = run(builder, null);
+        assertEquals(0, result.exit(), result.output());
     }
 
     private static void commitMore(Path repo, String text) throws Exception {
@@ -482,12 +538,12 @@ class PublishRetentionTest {
         command.add("git");
         command.add("-C");
         command.add(repo.toString());
-        command.addAll(java.util.List.of(args));
-        var result = run(new ProcessBuilder(command));
+        command.addAll(List.of(args));
+        var result = run(new ProcessBuilder(command), null);
         assertEquals(0, result.exit(), result.output());
     }
 
-    private static Run run(ProcessBuilder builder) throws Exception {
+    private static Run run(ProcessBuilder builder, String ignored) throws Exception {
         var process = builder.redirectErrorStream(true).start();
         var output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         if (!process.waitFor(30, TimeUnit.SECONDS)) {

@@ -51,6 +51,8 @@ class PackagingTest {
         assertTrue(gitignore.contains(".env"));
         assertTrue(gitignore.contains(".env.*"));
         assertTrue(gitignore.contains("*.pem"));
+        assertTrue(gitignore.contains("data/"));
+        assertTrue(gitignore.contains("*.tar"));
         for (var entry : INSTRUCTION_PATHS) {
             assertFalse(gitignore.contains(entry), entry);
         }
@@ -72,6 +74,12 @@ class PackagingTest {
         for (var entry : IMAGE_EXCLUDES) {
             assertTrue(text.contains(entry), entry);
         }
+        assertTrue(text.contains("build/"));
+        assertTrue(text.contains("data/"));
+        assertTrue(text.contains("*.tar"));
+        assertFalse(text.lines().anyMatch(line -> line.equals("BUGS.md")));
+        assertFalse(text.lines().anyMatch(line -> line.equals("FEATURES.md")));
+        assertFalse(text.lines().anyMatch(line -> line.equals("WAVES.md")));
     }
 
     @Test

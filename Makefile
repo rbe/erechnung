@@ -1,94 +1,170 @@
-# Local and CI entry points for E-Rechnung.
-# Portable to BSD make (macOS) and GNU make. Recipes use POSIX sh.
-# Requires Java 25 and the Gradle wrapper (./gradlew).
-# Does not require a system Gradle install or LibreOffice.
-# make image and make publish-container require Podman.
+# E-Rechnung. The Makefile is the interface. A laptop and CI run the same targets.
+# GNU make. Recipes use POSIX sh. sdlc.mk is the shared pipeline makefile.
+# Java 25 comes from the Gradle toolchain. The wrapper is ./gradlew.
+# Podman builds and pushes the image. LibreOffice is not required here.
 #
-#   make                 compile, test, and collect the pipeline report
-#   make setup           resolve runtime and test classpaths
-#   make build           compile sources and build the shadow JAR
-#   make test            run unit tests and write coverage
-#   make report          assemble build/pipeline-report
-#   make docs            render docs/ to HTML under build/docs
-#   make package         build the runnable shadow JAR
-#   make image           build the container image from the shadow JAR, no push
-#   make publish-container  push ghcr.io/rbe/erechnung
-#   make publish-github  upload the shadow JAR from build/libs to a GitHub release
-#   make cleanup-container-versions  keep the published image version and one former
-#   make cleanup-github-releases     keep the published GitHub release and one former
+#   make                     list targets
+#   make ci                  setup, build, test, docs, and report. Does not publish
+#   make setup               resolve runtime and test classpaths into the Gradle cache
+#   make build               shadow JAR, staged at build/dist/erechnung.jar
+#   make test                unit tests, JUnit XML, and JaCoCo
+#   make report              write build/report/index.md
+#   make docs                render docs/ to HTML under build/docs
+#   make image               build the image from the staged JAR. No push
+#   make publish-container   push MAJOR.MINOR.PATCH-run and latest
+#   make publish-github      GitHub release of that version with the staged JAR
 #
-# publish-container reads IMAGE (default ghcr.io/rbe/erechnung). The published
-# tag is MAJOR.MINOR.PATCH-RUN: the nearest git tag vMAJOR.MINOR.PATCH, without
-# the leading v, and GITHUB_RUN_NUMBER. The same image is also tagged latest.
-# latest is a tag on that package version, not a second version. There is no
-# sha tag and no v* image tag. A push reads GH_TOKEN or GITHUB_TOKEN
-# (packages:write). The token is never printed. Podman must be on PATH. The
-# image is the shadow JAR make build already wrote, on the JRE named in the
-# Containerfile. Set PODMAN_ROOTFUL=1 to run sudo podman. If the v* tag or the
-# run number is missing, the push fails instead of inventing a version.
-#
-# publish-github publishes that same MAJOR.MINOR.PATCH-RUN release and uploads
-# the JAR make build already wrote. It does not publish a v* release or a sha
-# tag. It reads GH_TOKEN or GITHUB_TOKEN (contents:write). The token is never
-# printed. gh must be on PATH. This target does not assemble the JAR.
-# Gradle reads VERSION for the JAR name. The published tag does not.
-#
-# cleanup-container-versions and cleanup-github-releases keep the version just
-# published and exactly one former, and delete every older one. One existing
-# version is left in place. They use the same token as publish and do not print
-# it. These targets do not publish to Maven Central, GitHub Packages, or npm.
+# The published version is the nearest strict vMAJOR.MINOR.PATCH tag, without
+# the v, plus GITHUB_RUN_NUMBER. The repository tag is v1.0.0. A nearer
+# pre-release tag fails the publish. There is no sha tag and no bare v* tag.
 
-SHELL = /bin/sh
+NAME ?= erechnung
+OWNER ?= rbe
+IMAGE_NAME ?= ghcr.io/$(OWNER)/$(NAME)
+IMAGE ?= $(IMAGE_NAME)
+PACKAGE ?= $(OWNER)/$(NAME)
+KEEP_VERSIONS ?= 2
+SDLC_JOBS ?= setup build test docs publish-container publish-github
+HELP_LEAD ?= E-Rechnung. The Makefile is the interface. A laptop and CI run the same targets.
+CI_IMAGE ?= localhost/$(NAME):ci
+# Host JDK. Recorded under Divergences in docs/pipeline-rules.md.
+GRADLE ?= ./gradlew --console=plain
 
-.PHONY: all setup build test package report docs image publish-container publish-github cleanup-container-versions cleanup-github-releases
+include sdlc.mk
 
-# Default for local development: compile, test, and collect the report. No LibreOffice, no Podman.
-all: build test report
+.PHONY: login
 
-GRADLEW = ./gradlew
+setup: ## Match CI: resolve Gradle dependencies into the Gradle cache
+	@$(call SDLC_LOG,setup,_setup)
 
-setup:
-	sh scripts/run-logged.sh build/job-logs/setup.log $(GRADLEW) --version
-	sh scripts/run-logged.sh build/job-logs/setup-resolve.log $(GRADLEW) --console=plain resolveDependencies
-
-build:
-	sh scripts/run-logged.sh build/job-logs/build.log $(GRADLEW) --console=plain classes testClasses assemble
-	sh scripts/run-logged.sh build/job-logs/dependencies.txt $(GRADLEW) --console=plain dependencies --configuration runtimeClasspath
+build: ## Match CI: build the runnable JAR and stage it in build/dist
+	@$(call SDLC_LOG,build,_build)
 
 # The test task builds the shadow JAR first. PackagingTest checks that JAR, so this
 # target succeeds on a clean checkout and when CI runs test without the build job.
-test:
-	sh scripts/run-logged.sh build/job-logs/test.log $(GRADLEW) --console=plain test
+test: ## Match CI: tests, JUnit XML, and coverage under build/
+	@$(call SDLC_LOG,test,_test)
 
-package:
-	$(GRADLEW) assemble
+docs: ## Match CI: render docs/ to HTML under build/docs
+	@$(call SDLC_LOG,docs,_docs)
 
-# Assembles build/pipeline-report from logs, tests, coverage, the shadow JAR,
-# and container or release metadata when those files are present.
-report:
-	python3 scripts/assemble-report.py
+login: ## Match CI: log in to ghcr.io with REGISTRY_USER and REGISTRY_TOKEN
+	@set -eu; \
+	if [ -z "$${REGISTRY_USER:-}" ] || [ -z "$${REGISTRY_TOKEN:-}" ]; then \
+	  echo "login: set REGISTRY_USER and REGISTRY_TOKEN. The token is not printed." >&2; \
+	  exit 1; \
+	fi; \
+	printf '%s\n' "$$REGISTRY_TOKEN" | podman login ghcr.io --username "$$REGISTRY_USER" --password-stdin
 
-# Renders docs/**/*.md to HTML under build/docs. That HTML is not packed into the JAR or the image.
-docs:
-	sh scripts/run-logged.sh build/job-logs/docs.log python3 scripts/render-docs.py docs build/docs
+image: ## Build the image from the tested JAR. No Gradle, no push
+	@set -eu; \
+	podman=podman; \
+	if [ "$${PODMAN_ROOTFUL:-}" = 1 ]; then podman="sudo podman"; fi; \
+	if ! command -v podman >/dev/null 2>&1; then \
+	  if command -v sudo >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; then \
+	    sudo apt-get update; \
+	    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold podman; \
+	  else \
+	    echo "image: podman is required on PATH." >&2; \
+	    exit 1; \
+	  fi; \
+	fi; \
+	test -f build/dist/$(NAME).jar; \
+	rm -rf build/image-context; \
+	mkdir -p build/image-context; \
+	cp build/dist/$(NAME).jar build/image-context/erechnung.jar; \
+	cp scripts/container-entrypoint.sh build/image-context/entrypoint.sh; \
+	cp .containerignore build/image-context/.containerignore; \
+	cp Containerfile build/image-context/Containerfile; \
+	revision="$${GITHUB_SHA:-}"; \
+	if [ -z "$$revision" ]; then revision=$$(git rev-parse HEAD 2>/dev/null || printf '%s' unknown); fi; \
+	version="$${IMAGE_VERSION:-local}"; \
+	$$podman build -f build/image-context/Containerfile --pull \
+	  --build-arg "VERSION=$$version" \
+	  --build-arg "REVISION=$$revision" \
+	  --label org.opencontainers.image.source="https://github.com/$(PACKAGE)" \
+	  -t "$(CI_IMAGE)" build/image-context; \
+	$$podman run --rm "$(CI_IMAGE)" --help
 
-# Builds the container from the shadow JAR. Does not push.
-image:
-	sh scripts/publish-container.sh
+publish-container: ## Match CI: push MAJOR.MINOR.PATCH-run and latest
+	@$(call SDLC_LOG,publish-container,_publish-container)
 
-# Builds and pushes the container. Does not run Gradle.
-publish-container:
-	sh scripts/publish-container.sh --push
+publish-github: ## Match CI: release MAJOR.MINOR.PATCH-run with the tested JAR
+	@$(call SDLC_LOG,publish-github,_publish-github)
 
-# Creates the MAJOR.MINOR.PATCH-RUN release and attaches the shadow JAR in build/libs.
-# The JAR is produced by make build. The release is not named with a v* tag.
-publish-github:
-	sh scripts/run-logged.sh build/job-logs/publish-github.log sh scripts/publish-github.sh
+clean: ## Remove build/ and .gradle/
+	rm -rf build .gradle
 
-# After a successful image push: keep that package version and one former.
-cleanup-container-versions:
-	sh scripts/run-logged.sh build/job-logs/cleanup-container-versions.log python3 scripts/cleanup-published.py container
+_setup:
+	@set -eu; \
+	$(GRADLE) --version; \
+	$(GRADLE) resolveDependencies; \
+	printf '# setup\n\nDependencies resolved into the Gradle cache.\n' > build/summaries/setup.md
 
-# After a successful GitHub publish: keep that release and one former.
-cleanup-github-releases:
-	sh scripts/run-logged.sh build/job-logs/cleanup-github-releases.log python3 scripts/cleanup-published.py releases
+_build:
+	@set -eu; \
+	$(GRADLE) assemble; \
+	jars=$$(ls build/libs/$(NAME)-*.jar 2>/dev/null | grep -v -- '-original.jar$$' || true); \
+	test "$$(printf '%s\n' "$$jars" | grep -c .)" -eq 1; \
+	mkdir -p build/dist; \
+	cp "$$jars" build/dist/$(NAME).jar; \
+	printf '# build\n\nJAR build/dist/%s.jar\n' "$(NAME)" > build/summaries/build.md
+
+_test:
+	@set -eu; \
+	$(GRADLE) test jacocoTestReport; \
+	printf '# test\n\nJUnit XML in build/test-results. Coverage in build/reports/jacoco.\n' > build/summaries/test.md
+
+_docs:
+	@set -eu; \
+	mkdir -p build/docs; \
+	python3 scripts/render-docs.py docs build/docs; \
+	printf '# docs\n\n%s HTML files.\n' "$$(find build/docs -type f | wc -l | tr -d ' ')" > build/summaries/docs.md
+
+_publish-container:
+	@set -eu; \
+	podman=podman; \
+	if [ "$${PODMAN_ROOTFUL:-}" = 1 ]; then podman="sudo podman"; fi; \
+	version=$$($(THIS_MAKE) -s --no-print-directory version); \
+	case "$$version" in \
+	  v*) echo "publish-container: refusing to push a v* tag." >&2; exit 1 ;; \
+	esac; \
+	mkdir -p build; \
+	printf '%s\n' "$$version" > build/publish-version.txt; \
+	IMAGE_VERSION="$$version" $(THIS_MAKE) --no-print-directory image; \
+	for tag in "$$version" latest; do \
+	  $$podman tag "$(CI_IMAGE)" "$(IMAGE):$$tag"; \
+	  $$podman push "$(IMAGE):$$tag"; \
+	done; \
+	printf '# publish-container\n\nStatus: pushed\nImage: %s\nTags:\n- %s\n- latest\n' "$(IMAGE)" "$$version" > build/summaries/publish-container.md
+
+_publish-github:
+	@set -eu; \
+	version=$$($(THIS_MAKE) -s --no-print-directory version); \
+	case "$$version" in \
+	  v*) echo "publish-github: refusing a v* release name." >&2; exit 1 ;; \
+	esac; \
+	if [ -z "$${GH_TOKEN:-}" ] && [ -z "$${GITHUB_TOKEN:-}" ]; then \
+	  echo "publish-github: set GH_TOKEN or GITHUB_TOKEN with contents:write. The token is not printed." >&2; \
+	  exit 1; \
+	fi; \
+	if [ -z "$${GH_TOKEN:-}" ]; then GH_TOKEN="$$GITHUB_TOKEN"; export GH_TOKEN; fi; \
+	command -v gh >/dev/null 2>&1 || { echo "publish-github: gh is required on PATH." >&2; exit 1; }; \
+	test -f build/dist/$(NAME).jar; \
+	asset=build/dist/$(NAME)-$$version.jar; \
+	cp build/dist/$(NAME).jar "$$asset"; \
+	if gh release view "$$version" >/dev/null 2>&1; then \
+	  gh release upload "$$version" "$$asset" --clobber; \
+	else \
+	  gh release create "$$version" "$$asset" --title "$$version" \
+	    --notes "E-Rechnung $$version." --target "$$(git rev-parse HEAD)"; \
+	fi; \
+	printf '# publish-github\n\nStatus: released\nRelease: %s\n' "$$version" > build/summaries/publish-github.md
+
+# Gradle writes jacocoTestReport.xml. A file named jacoco.xml is not the report.
+# This runs before the shared report recipe, which copies build/summaries into index.md.
+report: jacoco-coverage
+
+.PHONY: jacoco-coverage
+jacoco-coverage:
+	@python3 scripts/jacoco-coverage.py
