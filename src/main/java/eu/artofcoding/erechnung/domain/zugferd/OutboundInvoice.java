@@ -117,14 +117,17 @@ public final class OutboundInvoice {
         requireMatchingCustomer(invoiceId, customerId);
         var customerRow = customerData(customerId);
         var outboundInvoice = invoiceData(invoiceId);
-        var invoiceDate = LocalDate.parse(outboundInvoice.get(RECHNUNGSDATUM));
+        var invoiceDate = ZugferdConverter.parseIsoDate(outboundInvoice.get(RECHNUNGSDATUM), RECHNUNGSDATUM);
+        var periodStart = ZugferdConverter.parseIsoDate(outboundInvoice.get(LEISTUNGSZEITRAUM_START), LEISTUNGSZEITRAUM_START);
+        var periodEnd = ZugferdConverter.parseIsoDate(outboundInvoice.get(LEISTUNGSZEITRAUM_ENDE), LEISTUNGSZEITRAUM_ENDE);
+        requireServicePeriod(periodStart, periodEnd);
         var due = dueDate(invoiceDate, parseDays(customerRow.get(ZBED_TAGE)), tenant.bundesland());
         var invoice = new Invoice()
                 .setNumber(numberRange(INVOICES, tenant.id()) + invoiceId)
                 .setIssueDate(toDate(invoiceDate))
                 .setDetailedDeliveryPeriod(
-                        ZugferdConverter.parseToDate(outboundInvoice.get(LEISTUNGSZEITRAUM_START)),
-                        ZugferdConverter.parseToDate(outboundInvoice.get(LEISTUNGSZEITRAUM_ENDE)))
+                        toDate(periodStart),
+                        toDate(periodEnd))
                 .setDueDate(toDate(due))
                 .setSender(ZugferdConverter.tenantAsTradeParty(tenant))
                 .setRecipient(ZugferdConverter.customerAsTradeParty(tenant.id(), customerId))
@@ -144,12 +147,35 @@ public final class OutboundInvoice {
     private LineItem toLineItem(Map<String, String> data) {
         var quantity = decimal(data.get(ANZAHL), ANZAHL);
         var price = decimal(data.get(EINZELPREIS), EINZELPREIS);
+        var vat = decimal(data.get(MWST), MWST);
+        requireLineAmounts(quantity, price, vat);
         if (tenant.smallBusiness()) {
             return LineItem.of(quantity, data.get(BEZEICHNUNG_POSITION), data.get(BESCHREIBUNG), price,
                     BigDecimal.ZERO, true);
         }
         return LineItem.of(quantity, data.get(BEZEICHNUNG_POSITION), data.get(BESCHREIBUNG), price,
-                decimal(data.get(MWST), MWST), false);
+                vat, false);
+    }
+
+    static void requireLineAmounts(BigDecimal quantity, BigDecimal price, BigDecimal vat) {
+        if (quantity == null || quantity.signum() <= 0) {
+            throw new IllegalArgumentException(ANZAHL + " must be greater than zero");
+        }
+        if (price == null || price.signum() < 0) {
+            throw new IllegalArgumentException(EINZELPREIS + " must not be negative");
+        }
+        if (vat == null || vat.signum() < 0 || vat.compareTo(new BigDecimal("100")) > 0) {
+            throw new IllegalArgumentException(MWST + " must be between 0 and 100");
+        }
+    }
+
+    static void requireServicePeriod(LocalDate start, LocalDate end) {
+        if (start == null || end == null) {
+            throw new IllegalArgumentException("LEISTUNGSZEITRAUM is empty");
+        }
+        if (start.isAfter(end)) {
+            throw new IllegalArgumentException(LEISTUNGSZEITRAUM_START + " must not be after " + LEISTUNGSZEITRAUM_ENDE);
+        }
     }
 
     private Item toItem(LineItem lineItem) {

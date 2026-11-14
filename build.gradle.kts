@@ -53,7 +53,13 @@ dependencies {
     // Logging
     implementation("org.slf4j:slf4j-api:2.0.9")
     implementation("org.slf4j:slf4j-simple:2.0.9")
-    implementation("org.apache.logging.log4j:log4j-core:2.24.3")
+    // POI logs through the Log4j API. Forward that to SLF4J. log4j-slf4j2-impl is the
+    // opposite bridge and would fight slf4j-simple. Do not also ship log4j-core.
+    implementation("org.apache.logging.log4j:log4j-to-slf4j:2.24.3")
+}
+
+configurations.configureEach {
+    exclude(group = "org.apache.logging.log4j", module = "log4j-core")
 }
 
 application {

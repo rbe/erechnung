@@ -33,6 +33,8 @@ class DocsRenderTest {
                 2. Second
 
                 External: [site](https://example.com/readme.md)
+
+                A **bold** word, an *italic* word, and __also bold__.
                 """);
 
         var process = new ProcessBuilder(
@@ -54,6 +56,34 @@ class DocsRenderTest {
         assertTrue(html.contains("<li>First</li>"), html);
         assertTrue(html.contains("<li>Second</li>"), html);
         assertTrue(html.contains("<a href=\"https://example.com/readme.md\">site</a>"), html);
+        assertTrue(html.contains("<strong>bold</strong>"), html);
+        assertTrue(html.contains("<em>italic</em>"), html);
+        assertTrue(html.contains("<strong>also bold</strong>"), html);
+        assertTrue(html.contains("<code>make test</code>"), html);
+    }
+
+    @Test
+    @DisplayName("bold and italic markers become HTML")
+    void should_render_bold_and_italic_when_markdown_uses_emphasis() throws Exception {
+        var source = tempDir.resolve("emphasis");
+        var output = tempDir.resolve("emphasis-html");
+        Files.createDirectories(source);
+        Files.writeString(source.resolve("note.md"), "Keep `*literal*` and write *slanted* **thick** text.\n");
+
+        var process = new ProcessBuilder(
+                "python3",
+                root().resolve("scripts/render-docs.py").toString(),
+                source.toString(),
+                output.toString())
+                .redirectErrorStream(true)
+                .start();
+        var log = new String(process.getInputStream().readAllBytes());
+        assertEquals(0, process.waitFor(), log);
+
+        var html = Files.readString(output.resolve("note.html"));
+        assertTrue(html.contains("<code>*literal*</code>"), html);
+        assertTrue(html.contains("<em>slanted</em>"), html);
+        assertTrue(html.contains("<strong>thick</strong>"), html);
     }
 
     private static Path root() {

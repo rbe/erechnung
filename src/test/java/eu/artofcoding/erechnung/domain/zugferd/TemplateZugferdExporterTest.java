@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import static eu.artofcoding.erechnung.domain.data.Constants.SMALL_BUSINESS_EXEMPTION;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -89,6 +90,7 @@ class TemplateZugferdExporterTest {
 
         assertTrue(xml.contains("12/345/67890"), xml);
         assertFalse(xml.contains("DE136695976"), xml);
+        assertTrue(xml.contains(SMALL_BUSINESS_EXEMPTION), xml);
     }
 
 }

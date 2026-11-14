@@ -17,6 +17,8 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Date;
 
+import static eu.artofcoding.erechnung.domain.data.Constants.SMALL_BUSINESS_EXEMPTION;
+
 /**
  * Builds a Mustang invoice from the JSON description using the same trade-party
  * data the Excel path sends (name, address, tax ids, bank account, contact).
@@ -34,12 +36,9 @@ public final class ZugferdInvoiceMapper {
     static final String TAX_ZERO = "Z";
 
     /**
-     * Exempt. Small-business sellers have no VAT exemption-reason code in the Excel
-     * model, so the JSON path records the Kleinunternehmer reason as free text.
+     * Exempt. Small-business sellers use the same § 19 UStG sentence as the Excel path.
      */
     static final String TAX_EXEMPT = "E";
-
-    static final String SMALL_BUSINESS_REASON = "Kleinunternehmer nach §19 UStG";
 
     private ZugferdInvoiceMapper() {
         throw new AssertionError();
@@ -97,7 +96,7 @@ public final class ZugferdInvoiceMapper {
     private static void applyTaxCategory(Product product, BigDecimal vat, boolean smallBusiness) {
         if (smallBusiness) {
             product.setTaxCategoryCode(TAX_EXEMPT);
-            product.setTaxExemptionReason(SMALL_BUSINESS_REASON);
+            product.setTaxExemptionReason(SMALL_BUSINESS_EXEMPTION);
             return;
         }
         product.setTaxCategoryCode(vat.signum() == 0 ? TAX_ZERO : TAX_STANDARD);

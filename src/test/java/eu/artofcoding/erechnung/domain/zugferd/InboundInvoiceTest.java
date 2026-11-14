@@ -12,6 +12,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class InboundInvoiceTest {
 
     @Test
+    @DisplayName("the checked-in sample invoice passes EN 16931")
+    void should_pass_check_when_sample_zugferd_pdf_is_read() {
+        var outcome = new InboundInvoice(Path.of("src/test/resources/invoice-pdfs/152567.zugferd.pdf")).checkZugferdInvoice();
+
+        assertTrue(outcome.valid(), outcome.report());
+    }
+
+    @Test
     @DisplayName("A PDF without ZUGFeRD data fails the check")
     void should_fail_check_when_pdf_has_no_invoice() {
         var outcome = new InboundInvoice(Path.of("src/test/resources/EmptyPDF.pdf")).checkZugferdInvoice();

@@ -2,6 +2,8 @@ package eu.artofcoding.erechnung.domain.zugferd;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -24,6 +26,18 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TenantTest {
+
+    @ParameterizedTest(name = "{0} is required")
+    @ValueSource(strings = {FIRMA, ANSCHRIFT, PLZ, ORT, STEUERNR, IBAN, BIC})
+    @DisplayName("a blank seller field is rejected")
+    void should_reject_when_seller_field_is_blank(String field) {
+        var data = row("DE");
+        data.put(field, " ");
+
+        var error = assertThrows(IllegalArgumentException.class, () -> Tenant.fromRow("9", data));
+
+        assertTrue(error.getMessage().contains(field + " is empty"), error.getMessage());
+    }
 
     @Test
     @DisplayName("reads the tenant country from LAND")

@@ -30,19 +30,26 @@ record Tenant(String id, String name, String address, String zip, String city, S
         var smallBusinessFlag = tenant.get(KLEINUNTERNEHMER);
         return new Tenant(
                 tenantId,
-                tenant.get(FIRMA),
-                tenant.get(ANSCHRIFT),
-                tenant.get(PLZ),
-                tenant.get(ORT),
+                requireText(tenant.get(FIRMA), FIRMA),
+                requireText(tenant.get(ANSCHRIFT), ANSCHRIFT),
+                requireText(tenant.get(PLZ), PLZ),
+                requireText(tenant.get(ORT), ORT),
                 ZugferdConverter.countryCode(tenant.get(LAND)),
                 Bundesland.parse(tenant.get(BUNDESLAND)),
                 tenant.get(ANSPRECHPARTNER),
-                tenant.get(STEUERNR),
+                requireText(tenant.get(STEUERNR), STEUERNR),
                 blankToNull(tenant.get(USTID)),
-                tenant.get(IBAN),
-                tenant.get(BIC),
+                requireText(tenant.get(IBAN), IBAN),
+                requireText(tenant.get(BIC), BIC),
                 smallBusinessFlag != null && smallBusinessFlag.equalsIgnoreCase("J")
         );
+    }
+
+    private static String requireText(String value, String field) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(field + " is empty");
+        }
+        return value.trim();
     }
 
     private static String blankToNull(String value) {

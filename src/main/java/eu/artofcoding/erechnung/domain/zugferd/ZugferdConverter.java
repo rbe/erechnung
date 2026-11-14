@@ -5,7 +5,7 @@ import org.mustangproject.Contact;
 import org.mustangproject.TradeParty;
 
 import java.time.LocalDate;
-import java.util.Date;
+import java.time.format.DateTimeParseException;
 import java.util.Locale;
 import java.util.Map;
 
@@ -22,7 +22,6 @@ import static eu.artofcoding.erechnung.domain.data.ExcelColumns.USTID;
 import static eu.artofcoding.erechnung.domain.data.ExcelLookup.Types.CUSTOMERS;
 import static eu.artofcoding.erechnung.domain.data.ExcelLookup.customerData;
 import static eu.artofcoding.erechnung.domain.data.ExcelLookup.numberRange;
-import static eu.artofcoding.erechnung.domain.data.PaymentDueDate.toDate;
 
 final class ZugferdConverter {
 
@@ -74,8 +73,19 @@ final class ZugferdConverter {
         throw new IllegalArgumentException("LAND must be an ISO 3166-1 alpha-2 code: " + land);
     }
 
-    static Date parseToDate(String isoDate) {
-        return toDate(LocalDate.parse(isoDate));
+    /**
+     * Parses an ISO date from a workbook cell. A blank cell is a domain error,
+     * not a {@link DateTimeParseException}.
+     */
+    static LocalDate parseIsoDate(String raw, String field) {
+        if (raw == null || raw.isBlank()) {
+            throw new IllegalArgumentException(field + " is empty");
+        }
+        try {
+            return LocalDate.parse(raw.trim());
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException(field + " is not an ISO date (yyyy-MM-dd): " + raw, e);
+        }
     }
 
     private static void addContactIfPresent(TradeParty party, Map<String, String> customer) {

@@ -8,6 +8,8 @@ from pathlib import Path
 
 LINK_OR_CODE = re.compile(r"\[([^\]]+)\]\(([^)\s]+)\)|`([^`]+)`")
 LIST_ITEM = re.compile(r"^(\s*)([-*]|\d+\.)\s+(.*)$")
+BOLD = re.compile(r"\*\*([^*]+)\*\*|__([^_]+)__")
+ITALIC = re.compile(r"(?<!\*)\*([^*]+)\*(?!\*)|(?<!_)_([^_]+)_(?!_)")
 
 
 def rewrite_href(url):
@@ -20,19 +22,31 @@ def rewrite_href(url):
     return path + sep + fragment
 
 
+def emphasis(escaped):
+    def strong(match):
+        inner = match.group(1) if match.group(1) is not None else match.group(2)
+        return "<strong>" + inner + "</strong>"
+
+    def em(match):
+        inner = match.group(1) if match.group(1) is not None else match.group(2)
+        return "<em>" + inner + "</em>"
+
+    return ITALIC.sub(em, BOLD.sub(strong, escaped))
+
+
 def inline(text):
     pieces = []
     pos = 0
     for match in LINK_OR_CODE.finditer(text):
-        pieces.append(html.escape(text[pos:match.start()], quote=False))
+        pieces.append(emphasis(html.escape(text[pos:match.start()], quote=False)))
         if match.group(1) is not None:
-            label = html.escape(match.group(1), quote=False)
+            label = emphasis(html.escape(match.group(1), quote=False))
             href = html.escape(rewrite_href(match.group(2)), quote=True)
             pieces.append(f'<a href="{href}">{label}</a>')
         else:
             pieces.append("<code>" + html.escape(match.group(3), quote=False) + "</code>")
         pos = match.end()
-    pieces.append(html.escape(text[pos:], quote=False))
+    pieces.append(emphasis(html.escape(text[pos:], quote=False)))
     return "".join(pieces)
 
 
