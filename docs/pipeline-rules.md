@@ -1,6 +1,6 @@
 # Pipeline rules
 
-E-Rechnung. One GitHub workflow, `.github/workflows/ci.yml` (CI). Each job calls the Makefile target with the same name. A job belongs here only when this repository produces that output.
+E-Rechnung. The application pipeline is one GitHub workflow, `.github/workflows/ci.yml` (CI). Each job calls the Makefile target with the same name. A job belongs here only when this repository produces that output. The TypeScript client is published by `.github/workflows/publish-client.yml`, which is not a job in this pipeline.
 
 ## Jobs
 
@@ -14,7 +14,7 @@ The jobs, in workflow order:
 - `publish-github`
 - `report`
 
-`publish-container` pushes `ghcr.io/rbe/erechnung`. `publish-github` attaches the shadow JAR to a GitHub release. This repository does not publish to npm. `report` is last so it can include both publish results. It still runs when a publish job is skipped.
+`publish-container` pushes `ghcr.io/rbe/erechnung`. `publish-github` attaches the shadow JAR to a GitHub release. The application pipeline does not publish to npm. `report` is last so it can include both publish results. It still runs when a publish job is skipped.
 
 ## Artifacts
 

@@ -7,7 +7,7 @@
 #   make                 compile, test, and collect the pipeline report
 #   make setup           resolve runtime and test classpaths
 #   make build           compile sources and build the shadow JAR
-#   make test            run unit tests and write coverage
+#   make test            run unit tests, the shared contract tests, and the client tests
 #   make report          assemble build/pipeline-report
 #   make docs            render docs/ to HTML under build/docs
 #   make package         build the runnable shadow JAR
@@ -57,6 +57,10 @@ build:
 
 test:
 	sh scripts/run-logged.sh build/job-logs/test.log $(GRADLEW) --console=plain test
+	sh scripts/run-logged.sh build/job-logs/contract-install.log npm ci --prefix shared
+	sh scripts/run-logged.sh build/job-logs/contract-test.log npm test --prefix shared
+	sh scripts/run-logged.sh build/job-logs/client-install.log npm ci --prefix client
+	sh scripts/run-logged.sh build/job-logs/client-test.log npm test --prefix client
 
 package:
 	$(GRADLEW) assemble

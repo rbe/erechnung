@@ -1,0 +1,170 @@
+[
+  {
+    "name": "create ZugFeRD pdf",
+    "path": "/invoices",
+    "method": "post",
+    "request": {
+      "tenantId": "1",
+      "customerId": "1",
+      "invoiceId": "567"
+    },
+    "status": 200,
+    "response": {
+      "pdf": "/data/152567.zugferd.pdf"
+    }
+  },
+  {
+    "name": "create rejects a missing invoice id",
+    "path": "/invoices",
+    "method": "post",
+    "request": {
+      "tenantId": "1",
+      "customerId": "1"
+    },
+    "requestValid": false
+  },
+  {
+    "name": "create rejects an unknown field",
+    "path": "/invoices",
+    "method": "post",
+    "request": {
+      "tenantId": "1",
+      "customerId": "1",
+      "invoiceId": "567",
+      "extra": true
+    },
+    "requestValid": false
+  },
+  {
+    "name": "extract writes xml",
+    "path": "/invoices/extract",
+    "method": "post",
+    "request": {
+      "file": "/data/invoice.zugferd.pdf"
+    },
+    "status": 200,
+    "response": {
+      "extracted": true,
+      "xml": "/data/invoice.zugferd.xml"
+    }
+  },
+  {
+    "name": "extract reports a pdf without ZUGFeRD data",
+    "path": "/invoices/extract",
+    "method": "post",
+    "request": {
+      "file": "/data/plain.pdf"
+    },
+    "status": 200,
+    "response": {
+      "extracted": false,
+      "xml": ""
+    }
+  },
+  {
+    "name": "check accepts a validation report",
+    "path": "/invoices/check",
+    "method": "post",
+    "request": {
+      "file": "/data/invoice.zugferd.pdf"
+    },
+    "status": 200,
+    "response": {
+      "valid": false,
+      "report": "PDF/A-3 failed"
+    }
+  },
+  {
+    "name": "check rejects a file that is not a string",
+    "path": "/invoices/check",
+    "method": "post",
+    "request": {
+      "file": 567
+    },
+    "requestValid": false
+  },
+  {
+    "name": "pdfa names the written file",
+    "path": "/invoices/pdfa",
+    "method": "post",
+    "request": {
+      "source": "/data/input.pdf"
+    },
+    "status": 200,
+    "response": {
+      "target": "/data/input.pdfa.pdf"
+    }
+  },
+  {
+    "name": "pdfa keeps an explicit target",
+    "path": "/invoices/pdfa",
+    "method": "post",
+    "request": {
+      "source": "/data/input.pdf",
+      "target": "/data/output.pdf"
+    },
+    "status": 200,
+    "response": {
+      "target": "/data/output.pdf"
+    }
+  },
+  {
+    "name": "pdfa rejects a missing source",
+    "path": "/invoices/pdfa",
+    "method": "post",
+    "request": {
+      "target": "/data/output.pdf"
+    },
+    "requestValid": false
+  },
+  {
+    "name": "writer template names the output",
+    "path": "/invoices/from-template",
+    "method": "post",
+    "request": {
+      "json": "/data/invoice.json",
+      "template": "/data/invoice-template.odt",
+      "output": "/data/invoice.pdf"
+    },
+    "status": 200,
+    "response": {
+      "output": "/data/invoice.pdf"
+    }
+  },
+  {
+    "name": "writer template rejects a missing template",
+    "path": "/invoices/from-template",
+    "method": "post",
+    "request": {
+      "json": "/data/invoice.json",
+      "output": "/data/invoice.pdf"
+    },
+    "requestValid": false
+  },
+  {
+    "name": "a rejected check is an error document",
+    "path": "/invoices/check",
+    "method": "post",
+    "request": {
+      "file": "/data/missing.pdf"
+    },
+    "status": 400,
+    "response": {
+      "message": "Could not read /data/missing.pdf"
+    }
+  },
+  {
+    "name": "an internal failure is an error document",
+    "path": "/invoices",
+    "method": "post",
+    "request": {
+      "tenantId": "1",
+      "customerId": "1",
+      "invoiceId": "567"
+    },
+    "status": 500,
+    "response": {
+      "message": "Invoice operation failed"
+    }
+  }
+]

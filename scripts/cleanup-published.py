@@ -275,6 +275,9 @@ def release_items(raw_items):
         created = raw.get("published_at") or raw.get("created_at")
         if not tag or not created:
             raise ValueError("a release is missing a tag or timestamp")
+        # client-v* releases belong to the TypeScript client workflow.
+        if str(tag).startswith("client-v"):
+            continue
         items.append({"id": tag, "created_at": created})
     return items
 

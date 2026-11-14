@@ -1,0 +1,156 @@
+# Publishes @rbe/erechnung-client. This is not the application pipeline in ci.yml.
+# workflow_dispatch creates the client-v* tag. The tag push packs the client,
+# creates the GitHub Release, and publishes to GitHub Packages.
+# The API this client calls is unauthenticated.
+
+name: Publish client
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Client version to tag, for example 0.1.0
+        required: true
+        type: string
+  push:
+    tags:
+      - "client-v*"
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Resolve the client version
+        id: version
+        env:
+          CLIENT_VERSION: ${{ inputs.version }}
+        run: |
+          set -eu
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            version=$CLIENT_VERSION
+          else
+            tag=$GITHUB_REF_NAME
+            case $tag in
+              client-v*) version=${tag#client-v} ;;
+              *)
+                echo "publish-client: refusing $tag" >&2
+                exit 1
+                ;;
+            esac
+          fi
+          case $version in
+            ''|*[!0-9.]*)
+              echo "publish-client: refusing version $version" >&2
+              exit 1
+              ;;
+          esac
+          old_ifs=$IFS
+          IFS=.
+          set -f
+          # shellcheck disable=SC2086
+          set -- $version
+          set +f
+          IFS=$old_ifs
+          if [ "$#" -ne 3 ] || [ -z "$1" ] || [ -z "$2" ] || [ -z "$3" ]; then
+            echo "publish-client: refusing version $version" >&2
+            exit 1
+          fi
+          case $1$2$3 in
+            *[!0-9]*)
+              echo "publish-client: refusing version $version" >&2
+              exit 1
+              ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=client-v$version" >> "$GITHUB_OUTPUT"
+
+      - name: Create the client tag
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          tag="${{ steps.version.outputs.tag }}"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
+            echo "publish-client: $tag already exists" >&2
+            exit 1
+          fi
+          git tag "$tag"
+          git push origin "refs/tags/$tag"
+
+      - uses: actions/setup-node@v7
+        if: github.event_name == 'push'
+        with:
+          node-version: "22"
+          registry-url: https://npm.pkg.github.com
+          scope: "@rbe"
+          package-manager-cache: false
+
+      - name: Test the contract and the client
+        if: github.event_name == 'push'
+        run: |
+          set -eu
+          npm ci --prefix shared
+          npm ci --prefix client
+          npm test --prefix shared
+          npm test --prefix client
+
+      - name: Pack the client
+        if: github.event_name == 'push'
+        env:
+          CLIENT_PACKAGE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -eu
+          npm pkg set "version=$CLIENT_PACKAGE_VERSION" --prefix client
+          npm pack --prefix client
+
+      - name: Create the GitHub Release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          tag="${{ steps.version.outputs.tag }}"
+          version="${{ steps.version.outputs.version }}"
+          tarball=$(find client -maxdepth 1 -type f -name 'rbe-erechnung-client-*.tgz' -print -quit)
+          if [ -z "$tarball" ]; then
+            echo "publish-client: package tarball is missing" >&2
+            exit 1
+          fi
+          notes=$(cat <<EOF
+          @rbe/erechnung-client ${version}
+
+          Another repository installs it from GitHub Packages:
+
+          \`\`\`
+          @rbe:registry=https://npm.pkg.github.com
+          \`\`\`
+
+          \`\`\`json
+          {
+            "@rbe/erechnung-client": "${version}"
+          }
+          \`\`\`
+
+          The invoice API is unauthenticated.
+          EOF
+          )
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$tarball" --clobber
+          else
+            gh release create "$tag" --title "$tag" --notes "$notes" "$tarball"
+          fi
+
+      - name: Publish to GitHub Packages
+        if: github.event_name == 'push'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm publish --prefix client

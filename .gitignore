@@ -6,6 +6,22 @@ build/
 .gradle
 !gradle/wrapper/gradle-wrapper.jar
 
+# Node
+node_modules/
+client/dist/
+*.tgz
+
+# Instruction and private files
+/.claude/
+/AGENTS.md
+/CLAUDE.md
+/ANALYSIS.md
+/.cursor/
+/docs/
+.env
+.env.*
+*.pem
+
 # IntelliJ IDEA
 .idea/
 *.iml
