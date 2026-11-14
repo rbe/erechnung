@@ -1,7 +1,10 @@
-package eu.artofcoding.erechnung.application;
+package eu.artofcoding.erechnung.domain.support;
 
 import java.nio.file.Path;
 
+/**
+ * File-name helpers for ZUGFeRD create and extract.
+ */
 public final class IOUtils {
 
     private IOUtils() {

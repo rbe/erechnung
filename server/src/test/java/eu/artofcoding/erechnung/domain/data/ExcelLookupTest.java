@@ -1,6 +1,6 @@
 package eu.artofcoding.erechnung.domain.data;
 
-import eu.artofcoding.erechnung.application.Configuration;
+import eu.artofcoding.erechnung.domain.support.Configuration;
 import eu.artofcoding.erechnung.domain.InvoiceException;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Row;

@@ -1,6 +1,6 @@
 package eu.artofcoding.erechnung.domain.zugferd;
 
-import eu.artofcoding.erechnung.application.IOUtils;
+import eu.artofcoding.erechnung.domain.support.IOUtils;
 import org.mustangproject.ZUGFeRD.ZUGFeRDImporter;
 import org.mustangproject.validator.ZUGFeRDValidator;
 import org.slf4j.Logger;

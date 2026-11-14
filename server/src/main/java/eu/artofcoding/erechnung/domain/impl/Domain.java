@@ -1,7 +1,8 @@
 package eu.artofcoding.erechnung.domain.impl;
 
-import eu.artofcoding.erechnung.application.Configuration;
-import eu.artofcoding.erechnung.application.PdfUtils;
+import eu.artofcoding.erechnung.domain.support.Configuration;
+import eu.artofcoding.erechnung.domain.support.IOUtils;
+import eu.artofcoding.erechnung.domain.support.PdfUtils;
 import eu.artofcoding.erechnung.domain.zugferd.InboundInvoice;
 import eu.artofcoding.erechnung.domain.zugferd.OutboundInvoice;
 import eu.artofcoding.erechnung.domain.zugferd.ValidationOutcome;
@@ -53,7 +54,7 @@ public final class Domain {
             throw new IllegalArgumentException("Invoice PDF not found: " + invoicePdf);
         }
         var pdfA = PdfUtils.ensurePdfA(invoicePdf);
-        var targetPdf = eu.artofcoding.erechnung.application.IOUtils.changeExtension(invoicePdf, "zugferd.pdf");
+        var targetPdf = IOUtils.changeExtension(invoicePdf, "zugferd.pdf");
         Path staging = null;
         try {
             staging = Files.createTempFile("erechnung-zugferd-", ".pdf");
@@ -123,7 +124,7 @@ public final class Domain {
      */
     public Path convertPdfToPdfA(Path sourcePdf, Path targetPdf) {
         if (targetPdf == null) {
-            targetPdf = eu.artofcoding.erechnung.application.IOUtils.changeExtension(sourcePdf, "pdfa.pdf");
+            targetPdf = IOUtils.changeExtension(sourcePdf, "pdfa.pdf");
         }
         PdfUtils.convertToPdfA(sourcePdf, targetPdf);
         return targetPdf;

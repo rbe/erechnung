@@ -4,7 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import eu.artofcoding.erechnung.application.IOUtils;
+import eu.artofcoding.erechnung.domain.support.IOUtils;
 import eu.artofcoding.erechnung.application.TemplateInvoiceService;
 import eu.artofcoding.erechnung.domain.InvoiceException;
 import eu.artofcoding.erechnung.domain.impl.Domain;

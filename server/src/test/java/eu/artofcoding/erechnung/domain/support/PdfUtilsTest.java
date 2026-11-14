@@ -1,4 +1,4 @@
-package eu.artofcoding.erechnung.application;
+package eu.artofcoding.erechnung.domain.support;
 
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;

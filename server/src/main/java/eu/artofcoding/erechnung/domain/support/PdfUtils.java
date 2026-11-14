@@ -1,4 +1,4 @@
-package eu.artofcoding.erechnung.application;
+package eu.artofcoding.erechnung.domain.support;
 
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSArray;
@@ -61,6 +61,9 @@ public final class PdfUtils {
         throw new AssertionError();
     }
 
+    /**
+     * Reports whether veraPDF accepts {@code pdf} as PDF/A-3.
+     */
     public static boolean isPdfA3(Path pdf) {
         var result = validate(pdf);
         return result != null && result.isCompliant() && isPdfA3Flavour(result.getPDFAFlavour());

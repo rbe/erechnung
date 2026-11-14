@@ -2,7 +2,9 @@ package eu.artofcoding.erechnung.domain.zugferd;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -10,6 +12,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class InboundInvoiceTest {
+
+    @TempDir
+    Path tempDir;
 
     @Test
     @DisplayName("the checked-in sample invoice passes EN 16931")
@@ -44,6 +49,18 @@ class InboundInvoiceTest {
         var error = assertThrows(IllegalArgumentException.class, () -> new InboundInvoice(null));
 
         assertTrue(error.getMessage().contains("required"));
+    }
+
+    @Test
+    @DisplayName("extract writes the embedded invoice XML beside the ZUGFeRD PDF")
+    void should_write_sibling_xml_when_the_pdf_contains_zugferd() throws Exception {
+        var pdf = tempDir.resolve("152567.zugferd.pdf");
+        Files.copy(Path.of("server/src/test/resources/invoice-pdfs/152567.zugferd.pdf"), pdf);
+
+        assertTrue(new InboundInvoice(pdf).extractZugferdXml());
+
+        var xml = Files.readString(tempDir.resolve("152567.zugferd.zugferd.xml"));
+        assertTrue(xml.contains("CrossIndustryInvoice"));
     }
 
 }

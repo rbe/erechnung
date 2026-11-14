@@ -1,4 +1,4 @@
-package eu.artofcoding.erechnung.application;
+package eu.artofcoding.erechnung.domain.support;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,6 +11,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
 
+/**
+ * Reads {@code erechnung.properties} from the classpath, then overlays a file
+ * of the same name in the working directory. Callers use it for the tenant
+ * workbook and the directory of visual invoice PDFs.
+ */
 public final class Configuration {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(Configuration.class);
@@ -59,10 +64,16 @@ public final class Configuration {
         target.putAll(userProperties);
     }
 
+    /**
+     * Tenant workbook from {@code erechnung.book.path}.
+     */
     public static Path bookPath() {
         return requiredPath("erechnung.book.path");
     }
 
+    /**
+     * Directory of visual invoice PDFs from {@code erechnung.outboundInvoice.path}.
+     */
     public static Path outboundInvoicePath() {
         return requiredPath("erechnung.outboundInvoice.path");
     }

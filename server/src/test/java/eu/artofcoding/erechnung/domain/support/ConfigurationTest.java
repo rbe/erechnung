@@ -1,4 +1,4 @@
-package eu.artofcoding.erechnung.application;
+package eu.artofcoding.erechnung.domain.support;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,6 +20,19 @@ class ConfigurationTest {
 
     @TempDir
     Path temp;
+
+    @Test
+    @DisplayName("the Excel book path is the workbook from erechnung.properties")
+    void should_read_the_workbook_when_the_book_path_is_loaded() {
+        assertEquals(Path.of("server/src/test/resources/Book.xlsx"), Configuration.bookPath());
+        assertTrue(Files.isRegularFile(Configuration.bookPath()));
+    }
+
+    @Test
+    @DisplayName("the outbound invoice directory comes from erechnung.properties")
+    void should_read_the_invoice_directory_when_the_outbound_path_is_loaded() {
+        assertEquals(Path.of("server/src/test/resources/invoice-pdfs"), Configuration.outboundInvoicePath());
+    }
 
     @Test
     @DisplayName("a missing classpath file is not an error when the working-directory file exists")

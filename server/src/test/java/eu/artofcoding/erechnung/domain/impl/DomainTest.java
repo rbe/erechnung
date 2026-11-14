@@ -1,6 +1,7 @@
 package eu.artofcoding.erechnung.domain.impl;
 
-import eu.artofcoding.erechnung.application.PdfUtils;
+import eu.artofcoding.erechnung.domain.support.Configuration;
+import eu.artofcoding.erechnung.domain.support.PdfUtils;
 import eu.artofcoding.erechnung.domain.InvoiceException;
 import eu.artofcoding.erechnung.domain.zugferd.OutboundInvoice;
 import org.junit.jupiter.api.DisplayName;
@@ -105,5 +106,29 @@ class DomainTest {
         assertTrue(Files.isRegularFile(target));
         assertTrue(Files.size(target) > 100);
         assertFalse(Files.exists(staging));
+    }
+
+    @Test
+    @DisplayName("the outbound PDF stays inside the configured invoice directory")
+    void should_resolve_the_outbound_pdf_when_the_invoice_id_is_alphanumeric() throws Exception {
+        Method method = Domain.class.getDeclaredMethod("outboundInvoicePdfPath", String.class, String.class);
+        method.setAccessible(true);
+
+        Path resolved = (Path) method.invoke(null, "1", "567");
+
+        Path base = Configuration.outboundInvoicePath().toAbsolutePath().normalize();
+        assertEquals(base.resolve("152567.pdf").normalize(), resolved);
+    }
+
+    @Test
+    @DisplayName("PDF/A conversion writes a sibling pdfa.pdf when no target is given")
+    void should_write_a_pdfa_sibling_when_the_target_is_missing() throws Exception {
+        var source = temp.resolve("input.pdf");
+        Files.copy(Path.of("server/src/test/resources/EmptyPDF.pdf"), source);
+
+        var written = new Domain().convertPdfToPdfA(source, null);
+
+        assertEquals(temp.resolve("input.pdfa.pdf"), written);
+        assertTrue(PdfUtils.isPdfA3(written));
     }
 }
