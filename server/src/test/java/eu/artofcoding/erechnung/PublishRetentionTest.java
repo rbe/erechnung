@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -267,7 +268,7 @@ class PublishRetentionTest {
         var result = cleanup(repo, "cleanup-container-versions", log, fixture, "User", null);
 
         assertEquals(0, result.exit(), result.output());
-        assertTrue(result.output().contains("Nothing older"));
+        assertTrue(result.output().contains("Kept 1.0.0-42 and the next-lower run"));
         assertTrue(deleteLines(log).isEmpty());
     }
 
@@ -398,6 +399,232 @@ class PublishRetentionTest {
         assertTrue(deleteLines(log).isEmpty());
     }
 
+    @Test
+    @DisplayName("publish-tags includes latest when no GitHub ref is set")
+    void should_print_latest_when_github_ref_is_unset() throws Exception {
+        var repo = initRepo(temp.resolve("tags-laptop"));
+        git(repo, "tag", "v1.0.0");
+
+        var result = publishTags(repo, null, null);
+
+        assertEquals(0, result.exit(), result.output());
+        assertEquals("1.0.0-42\nlatest", result.output().trim());
+    }
+
+    @Test
+    @DisplayName("publish-tags includes latest on the default branch")
+    void should_print_latest_when_the_ref_is_the_default_branch() throws Exception {
+        var repo = initRepo(temp.resolve("tags-default"));
+        git(repo, "tag", "v1.0.0");
+
+        var result = publishTags(repo, "refs/heads/master", "master");
+
+        assertEquals(0, result.exit(), result.output());
+        assertEquals("1.0.0-42\nlatest", result.output().trim());
+    }
+
+    @Test
+    @DisplayName("publish-tags omits latest off the default branch")
+    void should_print_only_the_version_when_the_ref_is_not_the_default_branch() throws Exception {
+        var repo = initRepo(temp.resolve("tags-topic"));
+        git(repo, "tag", "v1.0.0");
+
+        var result = publishTags(repo, "refs/heads/topic", "master");
+
+        assertEquals(0, result.exit(), result.output());
+        assertEquals("1.0.0-42", result.output().trim());
+    }
+
+    @Test
+    @DisplayName("image cleanup on the default branch still deletes the older rolling run")
+    void should_delete_the_older_rolling_run_when_the_ref_is_the_default_branch() throws Exception {
+        var repo = plainRepo(temp.resolve("default-ref"));
+        var log = temp.resolve("default-ref-gh.log");
+        var fixture = temp.resolve("default-ref.json");
+        Files.writeString(fixture, """
+                [
+                  {"id": 1, "created_at": "2026-01-01T00:00:00Z", "metadata": {"container": {"tags": ["1.0.0-40"]}}},
+                  {"id": 2, "created_at": "2026-01-02T00:00:00Z", "metadata": {"container": {"tags": ["1.0.0-41"]}}},
+                  {"id": 3, "created_at": "2026-01-03T00:00:00Z", "metadata": {"container": {"tags": ["1.0.0-42"]}}}
+                ]
+                """);
+        writeVersion(repo);
+
+        var result = cleanup(repo, "cleanup-container-versions", log, fixture, "User", null, null,
+                Map.of("GITHUB_REF", "refs/heads/master", "SDLC_DEFAULT_BRANCH", "master"));
+
+        assertEquals(0, result.exit(), result.output());
+        assertTrue(deleteLines(log).stream().anyMatch(line -> line.contains("/versions/1")));
+        assertFalse(String.join("\n", deleteLines(log)).contains("/versions/2"));
+        assertFalse(String.join("\n", deleteLines(log)).contains("/versions/3"));
+    }
+
+    @Test
+    @DisplayName("image cleanup deletes nothing off the default branch")
+    void should_delete_nothing_when_container_cleanup_runs_off_the_default_branch() throws Exception {
+        var repo = plainRepo(temp.resolve("off-image"));
+        var log = temp.resolve("off-image-gh.log");
+        var fixture = temp.resolve("off-image.json");
+        Files.writeString(fixture, """
+                [
+                  {"id": 1, "created_at": "2026-01-01T00:00:00Z", "metadata": {"container": {"tags": ["1.0.0-40"]}}},
+                  {"id": 3, "created_at": "2026-01-03T00:00:00Z", "metadata": {"container": {"tags": ["1.0.0-42"]}}}
+                ]
+                """);
+
+        var result = cleanup(repo, "cleanup-container-versions", log, fixture, "User", null, null,
+                Map.of("GITHUB_REF", "refs/heads/topic", "SDLC_DEFAULT_BRANCH", "master"));
+
+        assertEquals(0, result.exit(), result.output());
+        assertTrue(result.output().contains("not the default branch"));
+        assertEquals("", Files.readString(log));
+    }
+
+    @Test
+    @DisplayName("release cleanup deletes nothing off the default branch")
+    void should_delete_nothing_when_release_cleanup_runs_off_the_default_branch() throws Exception {
+        var repo = plainRepo(temp.resolve("off-release"));
+        var log = temp.resolve("off-release-gh.log");
+        var fixture = temp.resolve("off-release.json");
+        Files.writeString(fixture, """
+                [
+                  {"id": 40, "tag_name": "1.0.0-40", "created_at": "2026-01-02T00:00:00Z"},
+                  {"id": 42, "tag_name": "1.0.0-42", "created_at": "2026-01-04T00:00:00Z"}
+                ]
+                """);
+
+        var result = cleanup(repo, "cleanup-github-releases", log, fixture, "User", null, null,
+                Map.of("GITHUB_REF", "refs/heads/topic", "SDLC_DEFAULT_BRANCH", "master"));
+
+        assertEquals(0, result.exit(), result.output());
+        assertTrue(result.output().contains("not the default branch"));
+        assertEquals("", Files.readString(log));
+    }
+
+    @Test
+    @DisplayName("a missing GHCR package is an empty list")
+    void should_delete_nothing_when_the_package_api_returns_404() throws Exception {
+        var repo = plainRepo(temp.resolve("missing-package"));
+        var log = temp.resolve("missing-package-gh.log");
+        var fixture = temp.resolve("missing-package.json");
+        Files.writeString(fixture, "[]");
+        writeVersion(repo);
+
+        var result = cleanup(repo, "cleanup-container-versions", log, fixture, "User", null, null,
+                Map.of("GH_VERSIONS_STATUS", "404"));
+
+        assertEquals(0, result.exit(), result.output());
+        assertTrue(result.output().contains("A missing GHCR package (HTTP 404) is an empty list"));
+        assertTrue(deleteLines(log).isEmpty());
+    }
+
+    @Test
+    @DisplayName("a package listing error other than 404 fails cleanup")
+    void should_fail_container_cleanup_when_listing_versions_fails_without_404() throws Exception {
+        var repo = plainRepo(temp.resolve("list-error"));
+        var log = temp.resolve("list-error-gh.log");
+        var fixture = temp.resolve("list-error.json");
+        Files.writeString(fixture, "[]");
+        writeVersion(repo);
+
+        var result = cleanup(repo, "cleanup-container-versions", log, fixture, "User", null, null,
+                Map.of("GH_VERSIONS_STATUS", "500"));
+
+        assertNotEquals(0, result.exit(), result.output());
+        assertTrue(result.output().contains("Could not list package versions."));
+        assertTrue(deleteLines(log).isEmpty());
+    }
+
+    @Test
+    @DisplayName("the former image version is the next-lower run, not the newer upload")
+    void should_keep_the_next_lower_run_when_upload_order_differs_from_run_numbers() throws Exception {
+        var repo = plainRepo(temp.resolve("run-order"));
+        var log = temp.resolve("run-order-gh.log");
+        var fixture = temp.resolve("run-order.json");
+        Files.writeString(fixture, """
+                [
+                  {"id": 10, "created_at": "2026-06-01T00:00:00Z", "metadata": {"container": {"tags": ["1.0.0-40"]}}},
+                  {"id": 11, "created_at": "2026-01-01T00:00:00Z", "metadata": {"container": {"tags": ["1.0.0-41"]}}},
+                  {"id": 12, "created_at": "2026-03-01T00:00:00Z", "metadata": {"container": {"tags": ["2.0.0-99"]}}},
+                  {"id": 13, "created_at": "2026-02-01T00:00:00Z", "metadata": {"container": {"tags": ["1.0.0-42"]}}}
+                ]
+                """);
+        writeVersion(repo);
+
+        var result = cleanup(repo, "cleanup-container-versions", log, fixture, "User", null);
+        var deletes = String.join("\n", deleteLines(log));
+
+        assertEquals(0, result.exit(), result.output());
+        assertTrue(deletes.contains("/versions/10"));
+        assertTrue(deletes.contains("/versions/12"));
+        assertFalse(deletes.contains("/versions/11"));
+        assertFalse(deletes.contains("/versions/13"));
+    }
+
+    @Test
+    @DisplayName("cleanup leaves latest and any tag that is not MAJOR.MINOR.PATCH-run")
+    void should_leave_latest_and_non_rolling_tags_when_older_rolling_tags_are_deleted() throws Exception {
+        var repo = plainRepo(temp.resolve("protected"));
+        var log = temp.resolve("protected-gh.log");
+        var fixture = temp.resolve("protected.json");
+        Files.writeString(fixture, """
+                [
+                  {"id": 1, "created_at": "2026-01-01T00:00:00Z", "metadata": {"container": {"tags": ["1.0.0-30", "latest"]}}},
+                  {"id": 2, "created_at": "2026-01-02T00:00:00Z", "metadata": {"container": {"tags": ["1.0.0-31", "stable"]}}},
+                  {"id": 3, "created_at": "2026-01-03T00:00:00Z", "metadata": {"container": {"tags": ["edge"]}}},
+                  {"id": 4, "created_at": "2026-01-04T00:00:00Z", "metadata": {"container": {"tags": ["1.0.0-40"]}}},
+                  {"id": 5, "created_at": "2026-01-05T00:00:00Z", "metadata": {"container": {"tags": ["1.0.0-41"]}}},
+                  {"id": 6, "created_at": "2026-01-06T00:00:00Z", "metadata": {"container": {"tags": ["1.0.0-42"]}}},
+                  {"id": 7, "created_at": "2026-01-07T00:00:00Z", "metadata": {"container": {"tags": ["latest"]}}}
+                ]
+                """);
+        writeVersion(repo);
+
+        var result = cleanup(repo, "cleanup-container-versions", log, fixture, "User", null);
+        var deletes = String.join("\n", deleteLines(log));
+
+        assertEquals(0, result.exit(), result.output());
+        assertTrue(deletes.contains("/versions/4"));
+        assertFalse(deletes.contains("/versions/1"));
+        assertFalse(deletes.contains("/versions/2"));
+        assertFalse(deletes.contains("/versions/3"));
+        assertFalse(deletes.contains("/versions/5"));
+        assertFalse(deletes.contains("/versions/6"));
+        assertFalse(deletes.contains("/versions/7"));
+    }
+
+    @Test
+    @DisplayName("the former release is the next-lower run, and other names stay")
+    void should_keep_the_next_lower_release_when_created_at_is_not_run_order() throws Exception {
+        var repo = plainRepo(temp.resolve("release-order"));
+        var log = temp.resolve("release-order-gh.log");
+        var fixture = temp.resolve("release-order.json");
+        Files.writeString(fixture, """
+                [
+                  {"id": 40, "tag_name": "1.0.0-40", "created_at": "2026-06-01T00:00:00Z"},
+                  {"id": 41, "tag_name": "1.0.0-41", "created_at": "2026-01-01T00:00:00Z"},
+                  {"id": 99, "tag_name": "2.0.0-99", "created_at": "2026-05-01T00:00:00Z"},
+                  {"id": 42, "tag_name": "1.0.0-42", "created_at": "2026-02-01T00:00:00Z"},
+                  {"id": 7, "tag_name": "stable", "created_at": "2026-01-01T00:00:00Z"},
+                  {"id": 10, "tag_name": "v1.0.0", "created_at": "2026-01-01T00:00:00Z"}
+                ]
+                """);
+        writeVersion(repo);
+
+        var result = cleanup(repo, "cleanup-github-releases", log, fixture, "User", null);
+        var deletes = String.join("\n", deleteLines(log));
+
+        assertEquals(0, result.exit(), result.output());
+        assertTrue(deletes.contains("/releases/40"));
+        assertTrue(deletes.contains("/releases/99"));
+        assertFalse(deletes.contains("/releases/41"));
+        assertFalse(deletes.contains("/releases/42"));
+        assertFalse(deletes.contains("/releases/7"));
+        assertFalse(deletes.contains("/releases/10"));
+        assertFalse(deletes.contains("refs/tags/v1.0.0"));
+        assertFalse(deletes.contains("refs/tags/stable"));
+    }
+
     private Run version(Path repo, String runNumber) throws Exception {
         var builder = make(repo, "version");
         if (runNumber == null) {
@@ -415,6 +642,13 @@ class PublishRetentionTest {
     private Run cleanup(
             Path repo, String target, Path log, Path fixture, String ownerType, Path bin, String dryRun)
             throws Exception {
+        return cleanup(repo, target, log, fixture, ownerType, bin, dryRun, Map.of());
+    }
+
+    private Run cleanup(
+            Path repo, String target, Path log, Path fixture, String ownerType, Path bin, String dryRun,
+            Map<String, String> extra)
+            throws Exception {
         var ghBin = bin == null ? fakeGh(temp.resolve("bin-" + repo.getFileName()), log, fixture) : bin;
         var builder = make(repo, target, "IMAGE=ghcr.io/rbe/erechnung", "PACKAGE=rbe/erechnung");
         if (dryRun != null) {
@@ -426,6 +660,25 @@ class PublishRetentionTest {
         env.put("GH_LOG", log.toString());
         env.put("GH_FIXTURE", fixture.toString());
         env.put("GH_USER_TYPE", ownerType);
+        env.remove("GITHUB_REF");
+        env.remove("SDLC_DEFAULT_BRANCH");
+        env.remove("GH_VERSIONS_STATUS");
+        extra.forEach(env::put);
+        return run(builder, null);
+    }
+
+    private Run publishTags(Path repo, String ref, String defaultBranch) throws Exception {
+        var builder = make(repo, "publish-tags");
+        var env = builder.environment();
+        env.put("GITHUB_RUN_NUMBER", "42");
+        env.remove("GITHUB_REF");
+        env.remove("SDLC_DEFAULT_BRANCH");
+        if (ref != null) {
+            env.put("GITHUB_REF", ref);
+        }
+        if (defaultBranch != null) {
+            env.put("SDLC_DEFAULT_BRANCH", defaultBranch);
+        }
         return run(builder, null);
     }
 
@@ -453,6 +706,10 @@ class PublishRetentionTest {
                 if path.startswith("users/") and "/packages/" not in path:
                     print(os.environ.get("GH_USER_TYPE", "User"))
                     raise SystemExit(0)
+                status = os.environ.get("GH_VERSIONS_STATUS", "")
+                if status and "versions" in path:
+                    sys.stderr.write("HTTP " + status + "\\n")
+                    raise SystemExit(1)
                 payload = json.loads(Path(os.environ["GH_FIXTURE"]).read_text(encoding="utf-8"))
                 if "tag_name" in jq:
                     for item in payload:

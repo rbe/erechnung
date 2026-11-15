@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PipelineWorkflowTest {
 
-    private static final String SDLC_SHA256 = "9796e280095031c655d3e7f409db2abcc547fcf9067da3dc2c0da926e1c03bc7";
+    private static final String SDLC_SHA256 = "45c6cf23664d030c61f0fedd2d0639cd9dc2dc7bb03c14167dce61fed9d495d6";
 
     private static final List<String> JOBS = List.of(
             "setup",
@@ -181,7 +181,8 @@ class PipelineWorkflowTest {
         assertFalse(header.contains("tags:"));
         assertFalse(yaml.contains("sha-"));
         assertFalse(yaml.contains("VERSION:"));
-        assertEquals(1, yaml.split("IMAGE_NAME: ghcr.io/rbe/erechnung", -1).length - 1);
+        assertEquals(1, yaml.split("IMAGE: ghcr.io/rbe/erechnung", -1).length - 1);
+        assertTrue(header.contains("SDLC_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}"));
         assertTrue(header.contains("cancel-in-progress:"));
         assertTrue(header.contains("github.event.repository.default_branch"));
 
@@ -234,7 +235,8 @@ class PipelineWorkflowTest {
         assertFalse(image.contains("gradlew"));
         assertTrue(container.contains("build/publish-version.txt"));
         assertTrue(container.contains("podman push"));
-        assertTrue(container.contains("latest"));
+        assertTrue(container.contains("publish-tags"));
+        assertFalse(container.contains("latest"));
         assertFalse(container.contains("gradlew"));
         assertFalse(container.contains("assemble"));
         assertFalse(container.contains("sha-"));
@@ -277,7 +279,8 @@ class PipelineWorkflowTest {
         assertFalse(report.contains("needs.publish-container.result == 'success'"));
         assertFalse(report.contains("needs.publish-github.result == 'success'"));
         var shared = Files.readString(root().resolve("sdlc.mk"));
-        assertTrue(shared.contains("name[i] !~ /^v/"));
+        assertTrue(shared.contains("A missing GHCR package (HTTP 404) is an empty list"));
+        assertTrue(shared.contains("next-lower run"));
         assertTrue(shared.contains("a v* tag is a version, not a build release"));
     }
 
