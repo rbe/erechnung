@@ -1,5 +1,7 @@
 package eu.artofcoding.erechnung;
 
+// id: ADR-0008
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -62,33 +64,31 @@ class ContainerImageTest {
     @DisplayName("publish-container builds with Podman from the existing JAR")
     void should_build_with_podman_from_the_existing_jar_when_the_makefile_is_read() throws IOException {
         var makefile = Files.readString(root().resolve("Makefile"));
-        var image = targetBody(makefile, "image");
-        var publish = targetBody(makefile, "_publish-container");
-        assertTrue(image.contains("podman"));
-        assertTrue(image.contains("Containerfile"));
-        assertTrue(image.contains("build/dist/$(NAME).jar"));
-        assertTrue(image.contains("scripts/container-entrypoint.sh"));
-        assertFalse(image.contains("push"));
-        assertFalse(image.contains("gradlew"));
-        assertFalse(image.contains("assemble"));
-        assertTrue(publish.contains("podman push"));
-        assertFalse(publish.contains("gradlew"));
-        assertFalse(publish.contains("assemble"));
+        var prepare = variableBody(makefile, "IMAGE_PREPARE");
+        assertTrue(makefile.contains("include .claude/skills/github-pipeline/sdlc.mk"));
+        assertTrue(makefile.contains("PUBLISH_PREPARE = $(THIS_MAKE) --no-print-directory image"));
+        assertTrue(prepare.contains("Containerfile"));
+        assertTrue(prepare.contains("build/dist/$(NAME).jar"));
+        assertTrue(prepare.contains("scripts/container-entrypoint.sh"));
+        assertFalse(prepare.contains("push"));
+        assertFalse(prepare.contains("gradlew"));
+        assertFalse(prepare.contains("assemble"));
         assertFalse(makefile.contains("npm"));
         assertFalse(makefile.contains("docker "));
     }
 
-    private static String targetBody(String makefile, String target) {
+    private static String variableBody(String makefile, String name) {
         var body = new StringBuilder();
-        var inTarget = false;
+        var inVariable = false;
         for (var line : makefile.split("\n", -1)) {
-            if (!inTarget) {
-                if (line.equals(target + ":") || line.startsWith(target + ": ")) {
-                    inTarget = true;
+            if (!inVariable) {
+                if (line.startsWith(name + " = ")) {
+                    inVariable = true;
+                    body.append(line).append('\n');
                 }
                 continue;
             }
-            if (!line.isEmpty() && !line.startsWith("\t") && !line.startsWith(" ") && !line.startsWith("#")) {
+            if (!line.startsWith("\t")) {
                 break;
             }
             body.append(line).append('\n');

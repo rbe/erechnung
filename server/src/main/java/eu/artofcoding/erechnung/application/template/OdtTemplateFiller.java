@@ -2,7 +2,6 @@ package eu.artofcoding.erechnung.application.template;
 
 import eu.artofcoding.erechnung.domain.InvoiceException;
 import eu.artofcoding.erechnung.domain.invoice.InvoiceDescription;
-import eu.artofcoding.erechnung.domain.invoice.TemplateFields;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;

@@ -1,10 +1,13 @@
 package eu.artofcoding.erechnung;
 
+// id: ADR-0008
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.charset.StandardCharsets;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
@@ -62,7 +65,7 @@ class ShadowJarPathTest {
 
     private static void install(Path temp, String mode) throws Exception {
         Files.copy(root().resolve("Makefile"), temp.resolve("Makefile"));
-        Files.copy(root().resolve("sdlc.mk"), temp.resolve("sdlc.mk"));
+        copySkills(temp);
         var gradle = temp.resolve("gradlew");
         Files.writeString(gradle, """
                 #!/bin/sh
@@ -98,6 +101,20 @@ class ShadowJarPathTest {
             throw new AssertionError("make build timed out\n" + output);
         }
         return new Result(process.exitValue(), output);
+    }
+
+    private static void copySkills(Path temp) throws IOException {
+        var source = root().resolve(".claude/skills");
+        try (var paths = Files.walk(source)) {
+            for (var path : paths.toList()) {
+                var target = temp.resolve(".claude/skills").resolve(source.relativize(path).toString());
+                if (Files.isDirectory(path)) {
+                    Files.createDirectories(target);
+                } else {
+                    Files.copy(path, target);
+                }
+            }
+        }
     }
 
     private static Path root() {

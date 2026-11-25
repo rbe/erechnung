@@ -6,9 +6,11 @@ plugins {
     id("java")
     id("application")
     jacoco
+    checkstyle
     alias(libs.plugins.versions)
     alias(libs.plugins.shadow)
     alias(libs.plugins.graalvm)
+    alias(libs.plugins.spotless)
 }
 
 group = "eu.artofcoding.erechnung"
@@ -18,6 +20,20 @@ version = System.getenv("VERSION")?.takeIf { it.isNotBlank() } ?: "1.0.0"
 
 jacoco {
     toolVersion = libs.versions.jacoco.get()
+}
+
+// Checkstyle is the one linter. google-java-format, through Spotless, is the
+// one formatter. The AOSP style keeps the four-space indent of this code.
+checkstyle {
+    toolVersion = libs.versions.checkstyle.get()
+    configFile = file("config/checkstyle/checkstyle.xml")
+}
+
+spotless {
+    java {
+        target("server/src/**/*.java")
+        googleJavaFormat().aosp()
+    }
 }
 
 repositories {
@@ -107,6 +123,8 @@ tasks {
 
     test {
         useJUnitPlatform()
+        // Each test class has its own JVM, so make test-changed can select by coverage.
+        forkEvery = 1
         // PackagingTest reads the packed shadow JAR. test runs beside build in CI,
         // so the test task builds that JAR itself. make test and a CI run that
         // skips the build job still have the JAR.
@@ -151,7 +169,7 @@ graalvmNative {
     // therefore runs the shadow JAR on a JRE. Toolchain detection stays off so
     // a JAR build does not download GraalVM.
     toolchainDetection.set(false)
-    
+
     binaries {
         named("main") {
             imageName.set("erechnung")

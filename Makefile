@@ -1,25 +1,16 @@
 # E-Rechnung. The Makefile is the interface. A laptop and CI run the same targets.
-# GNU make. Recipes use POSIX sh. sdlc.mk is the shared pipeline makefile.
-# Java 25 comes from the Gradle toolchain. The wrapper is ./gradlew.
-# Podman builds and pushes the image. LibreOffice is not required here.
+# GNU Make 3.81. Recipes use POSIX sh.
+# Make contract: project-setup. Delivery contract: github-pipeline.
+# This makefile sets the command variables of the contract and includes
+# sdlc.mk from the installed skill before any target. sdlc.mk defines help,
+# the contract targets, the image targets, version, publish tags, cleanup,
+# and report. Do not define one of those targets again below the include.
 #
-#   make                     list targets
-#   make ci                  setup, build, test, docs, and report. Does not publish
-#   make setup               resolve runtime and test classpaths into the Gradle cache
-#   make build               shadow JAR, staged at build/dist/erechnung.jar
-#   make test                unit tests, JUnit XML, and JaCoCo
-#   make report              write build/report/index.md
-#   make docs                render docs/ to HTML under build/docs
-#   make image               build the image from the staged JAR. No push
-#   make publish-container   push the version, and latest on the default branch
-#   make publish-github      GitHub release of that version with the staged JAR
+# Gradle runs on the host JDK through the wrapper. That is a divergence,
+# recorded in docs/pipeline-rules.md.
 #
 # The published version is the nearest strict vMAJOR.MINOR.PATCH tag, without
-# the v, plus GITHUB_RUN_NUMBER. The repository tag is v1.0.0. A nearer
-# pre-release tag fails the publish. There is no sha tag and no bare v* tag.
-# publish-tags adds latest only on the default branch. Cleanup then keeps that
-# run and the next-lower run on the same line, and it leaves latest and any
-# tag that is not MAJOR.MINOR.PATCH-<run>. Any other ref tags the version only.
+# the v, plus GITHUB_RUN_NUMBER. The repository tag is v1.0.0.
 
 NAME ?= erechnung
 OWNER ?= rbe
@@ -28,69 +19,79 @@ IMAGE ?= $(IMAGE_NAME)
 PACKAGE ?= $(OWNER)/$(NAME)
 KEEP_VERSIONS ?= 2
 SDLC_JOBS ?= setup build test docs publish-container publish-github
+SDLC_CI ?= setup build editorconfig format lint test integration coverage docs report
 HELP_LEAD ?= E-Rechnung. The Makefile is the interface. A laptop and CI run the same targets.
 CI_IMAGE ?= localhost/$(NAME):ci
+JAR_GLOB ?= build/libs/$(NAME)-*.jar
 # Host JDK. Recorded under Divergences in docs/pipeline-rules.md.
 GRADLE ?= ./gradlew --console=plain
 
-include sdlc.mk
+# The command variables of the contract. A # inside one is written \#.
+SETUP_CMD = set -eu; \
+	mkdir -p build/logs build/summaries; \
+	$(GRADLE) --version; \
+	$(GRADLE) resolveDependencies; \
+	printf '\# setup\n\nDependencies resolved into the Gradle cache.\n' > build/summaries/setup.md
+BUILD_CMD = set -eu; \
+	$(GRADLE) assemble; \
+	jars=$$(ls $(JAR_GLOB) 2>/dev/null | grep -v -- '-original.jar$$' || true); \
+	test "$$(printf '%s\n' "$$jars" | grep -c .)" -eq 1; \
+	mkdir -p build/dist build/summaries; \
+	cp "$$jars" build/dist/$(NAME).jar; \
+	printf '\# build\n\nJAR build/dist/%s.jar\n' "$(NAME)" > build/summaries/build.md
+# The test task builds the shadow JAR first. PackagingTest checks that JAR.
+TEST_CMD = set -eu; \
+	$(GRADLE) test jacocoTestReport; \
+	mkdir -p build/summaries; \
+	printf '\# test\n\nJUnit XML in build/test-results. Coverage in build/reports/jacoco.\n' > build/summaries/test.md
+FORMAT_CMD = $(GRADLE) spotlessCheck
+FORMAT_FIX_CMD = $(GRADLE) spotlessApply
+LINT_CMD = $(GRADLE) checkstyleMain checkstyleTest
+# No integration entry. The build has no integrationTest task.
+INTEGRATION_CMD = true
+COVERAGE_CMD = set -eu; \
+	$(GRADLE) test jacocoTestReport; \
+	$(PYTHON) .claude/skills/project-report/scripts/jacoco_cover_map.py; \
+	base=$$(git merge-base HEAD origin/$(DEFAULT_BRANCH) 2>/dev/null || git merge-base HEAD $(DEFAULT_BRANCH) 2>/dev/null || git rev-parse -q --verify HEAD 2>/dev/null || git hash-object -t tree /dev/null); \
+	git add -N .; \
+	git diff "$$base" > build/coverage/change.diff; \
+	report=$$(find build -name jacocoTestReport.xml | head -n 1); \
+	test -n "$$report"; \
+	REPORT="$$report" $(DIFF_COVER)
+# The tests that cover the diff. make coverage writes the coverage map.
+# The test task sets forkEvery = 1, so each test class has its own entry.
+TEST_CHANGED_CMD = chosen=$$($(PYTHON) .claude/skills/project-report/scripts/changed_tests.py --print) || exit 1; \
+	chosen=$$(printf '%s' "$$chosen" | tr '\n' ' '); \
+	if [ -z "$$chosen" ]; then printf '%s\n' "test-changed: no test covers the changed files. make test runs the full suite."; \
+	else printf 'test-changed: %s\n' "$$chosen"; args=""; for name in $$chosen; do args="$$args --tests $$name"; done; $(GRADLE) test $$args; fi
+RENDER_DOCS = 1
+DOCS_CMD = set -eu; \
+	mkdir -p build/docs build/summaries; \
+	$(PYTHON) scripts/render-docs.py docs build/docs; \
+	printf '\# docs\n\n%s HTML files.\n' "$$(find build/docs -type f | wc -l | tr -d ' ')" > build/summaries/docs.md
+PUBLISH_IMAGE = 1
 
-.PHONY: login
-
-setup: ## Match CI: resolve Gradle dependencies into the Gradle cache
-	@$(call SDLC_LOG,setup,_setup)
-
-build: ## Match CI: build the runnable JAR and stage it in build/dist
-	@$(call SDLC_LOG,build,_build)
-
-# The test task builds the shadow JAR first. PackagingTest checks that JAR, so this
-# target succeeds on a clean checkout and when CI runs test without the build job.
-test: ## Match CI: tests, JUnit XML, and coverage under build/
-	@$(call SDLC_LOG,test,_test)
-
-docs: ## Match CI: render docs/ to HTML under build/docs
-	@$(call SDLC_LOG,docs,_docs)
-
-login: ## Match CI: log in to ghcr.io with REGISTRY_USER and REGISTRY_TOKEN
-	@set -eu; \
-	if [ -z "$${REGISTRY_USER:-}" ] || [ -z "$${REGISTRY_TOKEN:-}" ]; then \
-	  echo "login: set REGISTRY_USER and REGISTRY_TOKEN. The token is not printed." >&2; \
-	  exit 1; \
-	fi; \
-	printf '%s\n' "$$REGISTRY_TOKEN" | podman login ghcr.io --username "$$REGISTRY_USER" --password-stdin
-
-image: ## Build the image from the tested JAR. No Gradle, no push
-	@set -eu; \
-	podman=podman; \
-	if [ "$${PODMAN_ROOTFUL:-}" = 1 ]; then podman="sudo podman"; fi; \
-	if ! command -v podman >/dev/null 2>&1; then \
-	  if command -v sudo >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; then \
-	    sudo apt-get update; \
-	    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold podman; \
-	  else \
-	    echo "image: podman is required on PATH." >&2; \
-	    exit 1; \
-	  fi; \
-	fi; \
-	test -f build/dist/$(NAME).jar; \
+# The image targets come from container.mk. make image builds the image
+# from the tested JAR in build/dist. No Gradle runs in it, and nothing is
+# pushed. publish-container builds that image first.
+CONTAINERFILE = build/image-context/Containerfile
+IMAGE_CONTEXT = build/image-context
+IMAGE_BUILD_ARGS = --pull --build-arg "VERSION=$${IMAGE_VERSION:-local}" --build-arg "REVISION=$(or $(GITHUB_SHA),local)"
+SMOKE_ARGS = --help
+IMAGE_PREPARE = test -f build/dist/$(NAME).jar; \
 	rm -rf build/image-context; \
 	mkdir -p build/image-context; \
 	cp build/dist/$(NAME).jar build/image-context/erechnung.jar; \
 	cp scripts/container-entrypoint.sh build/image-context/entrypoint.sh; \
 	cp .containerignore build/image-context/.containerignore; \
-	cp Containerfile build/image-context/Containerfile; \
-	revision="$${GITHUB_SHA:-}"; \
-	if [ -z "$$revision" ]; then revision=$$(git rev-parse HEAD 2>/dev/null || printf '%s' unknown); fi; \
-	version="$${IMAGE_VERSION:-local}"; \
-	$$podman build -f build/image-context/Containerfile --pull \
-	  --build-arg "VERSION=$$version" \
-	  --build-arg "REVISION=$$revision" \
-	  --label org.opencontainers.image.source="https://github.com/$(PACKAGE)" \
-	  -t "$(CI_IMAGE)" build/image-context; \
-	$$podman run --rm "$(CI_IMAGE)" --help
+	cp Containerfile build/image-context/Containerfile
+PUBLISH_PREPARE = $(THIS_MAKE) --no-print-directory image
 
-publish-container: ## Match CI: push the version, and latest on the default branch
-	@$(call SDLC_LOG,publish-container,_publish-container)
+include .claude/skills/github-pipeline/sdlc.mk
+
+# Project targets.
+
+.PHONY: publish-github clean jacoco-coverage
 
 publish-github: ## Match CI: release MAJOR.MINOR.PATCH-run with the tested JAR
 	@$(call SDLC_LOG,publish-github,_publish-github)
@@ -98,78 +99,25 @@ publish-github: ## Match CI: release MAJOR.MINOR.PATCH-run with the tested JAR
 clean: ## Remove build/ and .gradle/
 	rm -rf build .gradle
 
-_setup:
-	@set -eu; \
-	$(GRADLE) --version; \
-	$(GRADLE) resolveDependencies; \
-	printf '# setup\n\nDependencies resolved into the Gradle cache.\n' > build/summaries/setup.md
-
-_build:
-	@set -eu; \
-	$(GRADLE) assemble; \
-	jars=$$(ls build/libs/$(NAME)-*.jar 2>/dev/null | grep -v -- '-original.jar$$' || true); \
-	test "$$(printf '%s\n' "$$jars" | grep -c .)" -eq 1; \
-	mkdir -p build/dist; \
-	cp "$$jars" build/dist/$(NAME).jar; \
-	printf '# build\n\nJAR build/dist/%s.jar\n' "$(NAME)" > build/summaries/build.md
-
-_test:
-	@set -eu; \
-	$(GRADLE) test jacocoTestReport; \
-	printf '# test\n\nJUnit XML in build/test-results. Coverage in build/reports/jacoco.\n' > build/summaries/test.md
-
-_docs:
-	@set -eu; \
-	mkdir -p build/docs; \
-	python3 scripts/render-docs.py docs build/docs; \
-	printf '# docs\n\n%s HTML files.\n' "$$(find build/docs -type f | wc -l | tr -d ' ')" > build/summaries/docs.md
-
-_publish-container:
-	@set -eu; \
-	podman=podman; \
-	if [ "$${PODMAN_ROOTFUL:-}" = 1 ]; then podman="sudo podman"; fi; \
-	version=$$($(THIS_MAKE) -s --no-print-directory version); \
-	case "$$version" in \
-	  v*) echo "publish-container: refusing to push a v* tag." >&2; exit 1 ;; \
-	esac; \
-	mkdir -p build; \
-	printf '%s\n' "$$version" > build/publish-version.txt; \
-	IMAGE_VERSION="$$version" $(THIS_MAKE) --no-print-directory image; \
-	tags=$$($(THIS_MAKE) -s --no-print-directory publish-tags); \
-	for tag in $$tags; do \
-	  $$podman tag "$(CI_IMAGE)" "$(IMAGE):$$tag"; \
-	  $$podman push "$(IMAGE):$$tag"; \
-	done; \
-	shown=$$(printf '%s\n' "$$tags" | sed 's/^/- /'); \
-	printf '# publish-container\n\nStatus: pushed\nImage: %s\nTags:\n%s\n' "$(IMAGE)" "$$shown" > build/summaries/publish-container.md
-
 _publish-github:
 	@set -eu; \
-	version=$$($(THIS_MAKE) -s --no-print-directory version); \
-	case "$$version" in \
-	  v*) echo "publish-github: refusing a v* release name." >&2; exit 1 ;; \
-	esac; \
-	if [ -z "$${GH_TOKEN:-}" ] && [ -z "$${GITHUB_TOKEN:-}" ]; then \
-	  echo "publish-github: set GH_TOKEN or GITHUB_TOKEN with contents:write. The token is not printed." >&2; \
-	  exit 1; \
-	fi; \
-	if [ -z "$${GH_TOKEN:-}" ]; then GH_TOKEN="$$GITHUB_TOKEN"; export GH_TOKEN; fi; \
-	command -v gh >/dev/null 2>&1 || { echo "publish-github: gh is required on PATH." >&2; exit 1; }; \
 	test -f build/dist/$(NAME).jar; \
+	version=$$($(THIS_MAKE) -s --no-print-directory version); \
 	asset=build/dist/$(NAME)-$$version.jar; \
 	cp build/dist/$(NAME).jar "$$asset"; \
-	if gh release view "$$version" >/dev/null 2>&1; then \
-	  gh release upload "$$version" "$$asset" --clobber; \
+	$(THIS_MAKE) --no-print-directory gh-image; \
+	if $(GH) release view "$$version" -R "$(PACKAGE)" >/dev/null 2>&1; then \
+	  $(GH) release upload "$$version" "$$asset" -R "$(PACKAGE)" --clobber; \
 	else \
-	  gh release create "$$version" "$$asset" --title "$$version" \
+	  $(GH) release create "$$version" "$$asset" -R "$(PACKAGE)" --title "$$version" \
 	    --notes "E-Rechnung $$version." --target "$$(git rev-parse HEAD)"; \
 	fi; \
+	mkdir -p build/summaries; \
 	printf '# publish-github\n\nStatus: released\nRelease: %s\n' "$$version" > build/summaries/publish-github.md
 
 # Gradle writes jacocoTestReport.xml. A file named jacoco.xml is not the report.
-# This runs before the shared report recipe, which copies build/summaries into index.md.
+# This runs before the report recipe of sdlc.mk, which copies build/summaries into index.md.
 report: jacoco-coverage
 
-.PHONY: jacoco-coverage
 jacoco-coverage:
-	@python3 scripts/jacoco-coverage.py
+	@$(PYTHON) scripts/jacoco-coverage.py

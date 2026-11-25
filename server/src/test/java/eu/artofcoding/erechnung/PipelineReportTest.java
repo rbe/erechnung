@@ -1,10 +1,13 @@
 package eu.artofcoding.erechnung;
 
+// id: ADR-0008
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.charset.StandardCharsets;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -99,7 +102,7 @@ class PipelineReportTest {
 
     private static void install(Path temp) throws Exception {
         Files.copy(root().resolve("Makefile"), temp.resolve("Makefile"));
-        Files.copy(root().resolve("sdlc.mk"), temp.resolve("sdlc.mk"));
+        copySkills(temp);
         Files.createDirectories(temp.resolve("scripts"));
         Files.copy(root().resolve("scripts/jacoco-coverage.py"), temp.resolve("scripts/jacoco-coverage.py"));
     }
@@ -115,6 +118,20 @@ class PipelineReportTest {
             throw new AssertionError("make report timed out\n" + output);
         }
         return new Run(process.exitValue(), output);
+    }
+
+    private static void copySkills(Path temp) throws IOException {
+        var source = root().resolve(".claude/skills");
+        try (var paths = Files.walk(source)) {
+            for (var path : paths.toList()) {
+                var target = temp.resolve(".claude/skills").resolve(source.relativize(path).toString());
+                if (Files.isDirectory(path)) {
+                    Files.createDirectories(target);
+                } else {
+                    Files.copy(path, target);
+                }
+            }
+        }
     }
 
     private static Path root() {
