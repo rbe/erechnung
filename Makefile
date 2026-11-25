@@ -49,12 +49,15 @@ FORMAT_FIX_CMD = $(GRADLE) spotlessApply
 LINT_CMD = $(GRADLE) checkstyleMain checkstyleTest
 # No integration entry. The build has no integrationTest task.
 INTEGRATION_CMD = true
+# diff-cover finds Java sources under src/main/java and src/test/java. The
+# Java code of this repository is under server/src, so the diff drops the
+# server/ prefix before diff-cover reads it.
 COVERAGE_CMD = set -eu; \
 	$(GRADLE) test jacocoTestReport; \
 	$(PYTHON) .claude/skills/project-report/scripts/jacoco_cover_map.py; \
 	base=$$(git merge-base HEAD origin/$(DEFAULT_BRANCH) 2>/dev/null || git merge-base HEAD $(DEFAULT_BRANCH) 2>/dev/null || git rev-parse -q --verify HEAD 2>/dev/null || git hash-object -t tree /dev/null); \
 	git add -N .; \
-	git diff "$$base" > build/coverage/change.diff; \
+	git diff "$$base" | sed 's|server/src/|src/|g' > build/coverage/change.diff; \
 	report=$$(find build -name jacocoTestReport.xml | head -n 1); \
 	test -n "$$report"; \
 	REPORT="$$report" $(DIFF_COVER)
