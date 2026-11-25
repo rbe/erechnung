@@ -2,26 +2,24 @@ package eu.artofcoding.erechnung.application;
 
 // id: ADR-0001
 
-import eu.artofcoding.erechnung.domain.invoice.InvoiceJsonTest;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import picocli.CommandLine;
-
-import java.io.PrintWriter;
-import java.io.StringWriter;
-import java.nio.file.Files;
-import java.nio.file.Path;
-
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import eu.artofcoding.erechnung.domain.invoice.InvoiceJsonTest;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import picocli.CommandLine;
+
 class MainCommandTest {
 
-    @TempDir
-    Path tempDir;
+    @TempDir Path tempDir;
 
     @Test
     @DisplayName("help lists the Writer template command and the Excel command")
@@ -56,7 +54,8 @@ class MainCommandTest {
     @Test
     @DisplayName("still accepts the Excel create options on their own")
     void should_keep_excel_options_when_writer_flags_are_absent() {
-        assertDoesNotThrow(() -> new CommandLine(new Main()).parseArgs("-p", "-t", "1", "-c", "1", "-i", "567"));
+        assertDoesNotThrow(() ->
+                new CommandLine(new Main()).parseArgs("-p", "-t", "1", "-c", "1", "-i", "567"));
     }
 
     @Test
@@ -67,12 +66,21 @@ class MainCommandTest {
         command.setErr(new PrintWriter(err, true));
         var output = tempDir.resolve("invoice.pdf");
 
-        var code = command.execute("-w", "-j", InvoiceJsonTest.sample().toString(),
-                "-d", tempDir.resolve("missing.odt").toString(), "-u", output.toString());
+        var code =
+                command.execute(
+                        "-w",
+                        "-j",
+                        InvoiceJsonTest.sample().toString(),
+                        "-d",
+                        tempDir.resolve("missing.odt").toString(),
+                        "-u",
+                        output.toString());
 
         assertEquals(1, code);
         assertFalse(Files.exists(output));
-        assertTrue(err.toString().contains("Writer template not found") || err.toString().contains("InvoiceException"));
+        assertTrue(
+                err.toString().contains("Writer template not found")
+                        || err.toString().contains("InvoiceException"));
     }
 
     @Test
@@ -82,8 +90,17 @@ class MainCommandTest {
         var command = new CommandLine(new Main());
         command.setErr(new PrintWriter(err, true));
 
-        var code = command.execute(
-                "-w", "-j", "invoice.json", "-d", "template.odt", "-u", "out.pdf", "-k", "other.pdf");
+        var code =
+                command.execute(
+                        "-w",
+                        "-j",
+                        "invoice.json",
+                        "-d",
+                        "template.odt",
+                        "-u",
+                        "out.pdf",
+                        "-k",
+                        "other.pdf");
 
         assertEquals(2, code);
         assertTrue(err.toString().contains("Choose one operation"));
@@ -139,12 +156,18 @@ class MainCommandTest {
         var command = new CommandLine(new Main());
         command.setErr(new PrintWriter(err, true));
 
-        var code = command.execute("-w", "-j", InvoiceJsonTest.sample().toString(),
-                "-d", tempDir.resolve("missing.odt").toString(), "-u", tempDir.resolve("invoice.pdf").toString());
+        var code =
+                command.execute(
+                        "-w",
+                        "-j",
+                        InvoiceJsonTest.sample().toString(),
+                        "-d",
+                        tempDir.resolve("missing.odt").toString(),
+                        "-u",
+                        tempDir.resolve("invoice.pdf").toString());
 
         assertEquals(1, code);
         assertTrue(err.toString().contains("Writer template not found"));
         assertFalse(err.toString().contains("\tat "));
     }
-
 }

@@ -2,15 +2,14 @@ package eu.artofcoding.erechnung;
 
 // id: ADR-0008
 
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 
 class ContainerImageTest {
 
@@ -39,8 +38,11 @@ class ContainerImageTest {
     void should_prefer_a_native_binary_when_entrypoint_is_read() throws IOException {
         var text = Files.readString(root().resolve("scripts/container-entrypoint.sh"));
         assertTrue(text.contains("/opt/erechnung/erechnung"));
-        assertTrue(text.contains("java -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -jar /opt/erechnung/erechnung.jar"));
-        assertTrue(text.indexOf("/opt/erechnung/erechnung") < text.indexOf("java -XX:+UseSerialGC"));
+        assertTrue(
+                text.contains(
+                        "java -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -jar /opt/erechnung/erechnung.jar"));
+        assertTrue(
+                text.indexOf("/opt/erechnung/erechnung") < text.indexOf("java -XX:+UseSerialGC"));
     }
 
     @Test
@@ -62,7 +64,8 @@ class ContainerImageTest {
 
     @Test
     @DisplayName("publish-container builds with Podman from the existing JAR")
-    void should_build_with_podman_from_the_existing_jar_when_the_makefile_is_read() throws IOException {
+    void should_build_with_podman_from_the_existing_jar_when_the_makefile_is_read()
+            throws IOException {
         var makefile = Files.readString(root().resolve("Makefile"));
         var prepare = variableBody(makefile, "IMAGE_PREPARE");
         assertTrue(makefile.contains("include .claude/skills/github-pipeline/sdlc.mk"));
@@ -102,7 +105,8 @@ class ContainerImageTest {
             dir = dir.getParent();
         }
         if (dir == null) {
-            throw new IllegalStateException("repository root not found from " + Path.of("").toAbsolutePath());
+            throw new IllegalStateException(
+                    "repository root not found from " + Path.of("").toAbsolutePath());
         }
         return dir;
     }

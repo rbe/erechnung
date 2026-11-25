@@ -1,7 +1,6 @@
 package eu.artofcoding.erechnung.domain.invoice;
 
 import eu.artofcoding.erechnung.domain.InvoiceException;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
@@ -10,20 +9,29 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Invoice data that replaces one Excel invoice (header, buyer, seller, and lines)
- * for the Writer-template command.
+ * Invoice data that replaces one Excel invoice (header, buyer, seller, and lines) for the
+ * Writer-template command.
  *
- * @param totals header totals. When the caller passes totals they must match the
- *               lines; otherwise the totals are calculated from the lines.
+ * @param totals header totals. When the caller passes totals they must match the lines; otherwise
+ *     the totals are calculated from the lines.
  */
-public record InvoiceDescription(String invoiceNumber, LocalDate issueDate, LocalDate deliveryPeriodStart,
-                                 LocalDate deliveryPeriodEnd, LocalDate dueDate, String currency, Seller seller,
-                                 Buyer buyer, List<InvoiceLine> lines, InvoiceTotals totals) {
+public record InvoiceDescription(
+        String invoiceNumber,
+        LocalDate issueDate,
+        LocalDate deliveryPeriodStart,
+        LocalDate deliveryPeriodEnd,
+        LocalDate dueDate,
+        String currency,
+        Seller seller,
+        Buyer buyer,
+        List<InvoiceLine> lines,
+        InvoiceTotals totals) {
 
     public InvoiceDescription {
         invoiceNumber = requireText(invoiceNumber, TemplateFields.INVOICE_NUMBER);
         if (issueDate == null) {
-            throw new InvoiceException("Invoice field '" + TemplateFields.ISSUE_DATE + "' is required");
+            throw new InvoiceException(
+                    "Invoice field '" + TemplateFields.ISSUE_DATE + "' is required");
         }
         if (deliveryPeriodStart == null || deliveryPeriodEnd == null) {
             throw new InvoiceException("Invoice delivery period is required");
@@ -32,14 +40,16 @@ public record InvoiceDescription(String invoiceNumber, LocalDate issueDate, Loca
             throw new InvoiceException("deliveryPeriodStart must not be after deliveryPeriodEnd");
         }
         if (dueDate == null) {
-            throw new InvoiceException("Invoice field '" + TemplateFields.DUE_DATE + "' is required");
+            throw new InvoiceException(
+                    "Invoice field '" + TemplateFields.DUE_DATE + "' is required");
         }
         if (currency == null || currency.isBlank()) {
             currency = TemplateFields.DEFAULT_CURRENCY;
         }
         currency = currency.trim().toUpperCase(Locale.ROOT);
         if (currency.length() != 3) {
-            throw new InvoiceException("Invoice field '" + TemplateFields.CURRENCY + "' must be a 3-letter ISO code");
+            throw new InvoiceException(
+                    "Invoice field '" + TemplateFields.CURRENCY + "' must be a 3-letter ISO code");
         }
         if (seller == null || buyer == null) {
             throw new InvoiceException("Invoice seller and buyer are required");
@@ -53,17 +63,21 @@ public record InvoiceDescription(String invoiceNumber, LocalDate issueDate, Loca
         lines = List.copyOf(lines);
         var calculated = InvoiceTotals.calculate(seller, lines);
         if (totals != null && !totals.matches(calculated)) {
-            throw new InvoiceException(("Invoice totals do not match the line items. "
-                    + "JSON says net %s tax %s gross %s; lines sum to net %s tax %s gross %s")
-                    .formatted(totals.net(), totals.tax(), totals.gross(),
-                            calculated.net(), calculated.tax(), calculated.gross()));
+            throw new InvoiceException(
+                    ("Invoice totals do not match the line items. "
+                                    + "JSON says net %s tax %s gross %s; lines sum to net %s tax %s gross %s")
+                            .formatted(
+                                    totals.net(),
+                                    totals.tax(),
+                                    totals.gross(),
+                                    calculated.net(),
+                                    calculated.tax(),
+                                    calculated.gross()));
         }
         totals = calculated;
     }
 
-    /**
-     * Scalar placeholders for the Writer template, including calculated totals.
-     */
+    /** Scalar placeholders for the Writer template, including calculated totals. */
     public Map<String, String> fields() {
         var fields = new LinkedHashMap<String, String>();
         fields.put(TemplateFields.INVOICE_NUMBER, invoiceNumber);
@@ -97,9 +111,7 @@ public record InvoiceDescription(String invoiceNumber, LocalDate issueDate, Loca
         return fields;
     }
 
-    /**
-     * One map per line, using the {@code line.*} placeholder names.
-     */
+    /** One map per line, using the {@code line.*} placeholder names. */
     public List<Map<String, String>> lineFields() {
         var smallBusiness = seller.smallBusiness();
         return lines.stream().map(line -> lineFields(line, smallBusiness)).toList();
@@ -132,5 +144,4 @@ public record InvoiceDescription(String invoiceNumber, LocalDate issueDate, Loca
         }
         return value.trim();
     }
-
 }

@@ -2,7 +2,6 @@ package eu.artofcoding.erechnung.application.http;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -13,28 +12,29 @@ import java.util.Set;
 
 /**
  * Checks JSON bodies against {@code shared/openapi.json}.
- * <p>
- * The supported schema subset is objects, strings, booleans, and integers, plus
- * {@code required}, {@code properties}, {@code additionalProperties}, {@code minLength},
- * and internal {@code $ref}. {@code shared/src/validate.mjs} implements the same subset.
- * A keyword outside that subset is a broken contract, not a failed request.
+ *
+ * <p>The supported schema subset is objects, strings, booleans, and integers, plus {@code
+ * required}, {@code properties}, {@code additionalProperties}, {@code minLength}, and internal
+ * {@code $ref}. {@code shared/src/validate.mjs} implements the same subset. A keyword outside that
+ * subset is a broken contract, not a failed request.
  */
 public final class OpenApiValidator {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    private static final Set<String> SCHEMA_KEYWORDS = Set.of(
-            "$ref",
-            "type",
-            "properties",
-            "required",
-            "additionalProperties",
-            "minLength",
-            "description",
-            "title",
-            "example",
-            "examples",
-            "default");
+    private static final Set<String> SCHEMA_KEYWORDS =
+            Set.of(
+                    "$ref",
+                    "type",
+                    "properties",
+                    "required",
+                    "additionalProperties",
+                    "minLength",
+                    "description",
+                    "title",
+                    "example",
+                    "examples",
+                    "default");
 
     private final JsonNode spec;
 
@@ -43,8 +43,8 @@ public final class OpenApiValidator {
     }
 
     /**
-     * Loads the shared OpenAPI document from the repository when this process is
-     * running in a checkout, and from the classpath copy packed into the JAR otherwise.
+     * Loads the shared OpenAPI document from the repository when this process is running in a
+     * checkout, and from the classpath copy packed into the JAR otherwise.
      */
     public static OpenApiValidator load() {
         var file = repositorySpec();
@@ -54,7 +54,8 @@ public final class OpenApiValidator {
             }
             try (var stream = classpathSpec()) {
                 if (stream == null) {
-                    throw new IllegalStateException("OpenAPI spec not found on the classpath or in shared/openapi.json");
+                    throw new IllegalStateException(
+                            "OpenAPI spec not found on the classpath or in shared/openapi.json");
                 }
                 return new OpenApiValidator(MAPPER.readTree(stream));
             }
@@ -68,9 +69,15 @@ public final class OpenApiValidator {
      */
     public List<String> requestFailures(String path, String method, JsonNode body) {
         var operation = operation(path, method);
-        var schema = operation.path("requestBody").path("content").path("application/json").path("schema");
+        var schema =
+                operation
+                        .path("requestBody")
+                        .path("content")
+                        .path("application/json")
+                        .path("schema");
         if (schema.isMissingNode()) {
-            throw new IllegalStateException("operation " + method + " " + path + " has no JSON request schema");
+            throw new IllegalStateException(
+                    "operation " + method + " " + path + " has no JSON request schema");
         }
         return schemaFailures(schema, body, "$");
     }
@@ -86,7 +93,8 @@ public final class OpenApiValidator {
         response = resolve(response);
         var schema = response.path("content").path("application/json").path("schema");
         if (schema.isMissingNode()) {
-            throw new IllegalStateException("response " + status + " for " + path + " has no JSON schema");
+            throw new IllegalStateException(
+                    "response " + status + " for " + path + " has no JSON schema");
         }
         return schemaFailures(schema, body, "$");
     }
@@ -126,7 +134,8 @@ public final class OpenApiValidator {
         return failures;
     }
 
-    private void validateObject(JsonNode schema, JsonNode value, String pointer, List<String> failures) {
+    private void validateObject(
+            JsonNode schema, JsonNode value, String pointer, List<String> failures) {
         if (value == null || !value.isObject()) {
             failures.add(pointer + " must be an object");
             return;
@@ -150,20 +159,26 @@ public final class OpenApiValidator {
                 if (field.getValue().isNull()) {
                     continue;
                 }
-                failures.addAll(schemaFailures(property, field.getValue(), pointer + "." + field.getKey()));
+                failures.addAll(
+                        schemaFailures(property, field.getValue(), pointer + "." + field.getKey()));
             } else if (!allowAdditional) {
                 failures.add(pointer + "." + field.getKey() + " is not allowed");
             }
         }
     }
 
-    private static void validateString(JsonNode schema, JsonNode value, String pointer, List<String> failures) {
+    private static void validateString(
+            JsonNode schema, JsonNode value, String pointer, List<String> failures) {
         if (value == null || !value.isTextual()) {
             failures.add(pointer + " must be a string");
             return;
         }
         if (schema.has("minLength") && value.asText().length() < schema.get("minLength").asInt()) {
-            failures.add(pointer + " must be at least " + schema.get("minLength").asInt() + " characters");
+            failures.add(
+                    pointer
+                            + " must be at least "
+                            + schema.get("minLength").asInt()
+                            + " characters");
         }
     }
 

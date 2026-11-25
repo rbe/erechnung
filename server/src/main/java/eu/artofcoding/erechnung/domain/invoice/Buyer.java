@@ -1,14 +1,18 @@
 package eu.artofcoding.erechnung.domain.invoice;
 
 import eu.artofcoding.erechnung.domain.InvoiceException;
-
 import java.util.Locale;
 
-/**
- * Buyer (Excel: Kunde) of an outbound invoice.
- */
-public record Buyer(String id, String name, String address, String zip, String city, String country,
-                    String contactName, String email) {
+/** Buyer (Excel: Kunde) of an outbound invoice. */
+public record Buyer(
+        String id,
+        String name,
+        String address,
+        String zip,
+        String city,
+        String country,
+        String contactName,
+        String email) {
 
     public Buyer {
         id = requireText(id, TemplateFields.BUYER_ID);
@@ -31,9 +35,9 @@ public record Buyer(String id, String name, String address, String zip, String c
     private static String requireCountry(String value, String field) {
         var country = requireText(value, field).toUpperCase(Locale.ROOT);
         if (country.length() != 2) {
-            throw new InvoiceException("Invoice field '" + field + "' must be a 2-letter country code");
+            throw new InvoiceException(
+                    "Invoice field '" + field + "' must be a 2-letter country code");
         }
         return country;
     }
-
 }

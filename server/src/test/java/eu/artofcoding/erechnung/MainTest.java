@@ -2,13 +2,6 @@ package eu.artofcoding.erechnung;
 
 // id: ADR-0003
 
-import eu.artofcoding.erechnung.application.Main;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import picocli.CommandLine;
-
-import java.math.BigDecimal;
-
 import static eu.artofcoding.erechnung.domain.data.ExcelColumns.BUNDESLAND;
 import static eu.artofcoding.erechnung.domain.data.ExcelColumns.EINZELPREIS;
 import static eu.artofcoding.erechnung.domain.data.ExcelColumns.KUNDENR;
@@ -16,15 +9,21 @@ import static eu.artofcoding.erechnung.domain.data.ExcelColumns.MWST;
 import static eu.artofcoding.erechnung.domain.data.ExcelColumns.PLZ;
 import static eu.artofcoding.erechnung.domain.data.ExcelColumns.RECHNUNGSDATUM;
 import static eu.artofcoding.erechnung.domain.data.ExcelColumns.USTID;
+import static eu.artofcoding.erechnung.domain.data.ExcelLookup.Types.CUSTOMERS;
+import static eu.artofcoding.erechnung.domain.data.ExcelLookup.Types.INVOICES;
 import static eu.artofcoding.erechnung.domain.data.ExcelLookup.customerData;
 import static eu.artofcoding.erechnung.domain.data.ExcelLookup.invoiceData;
 import static eu.artofcoding.erechnung.domain.data.ExcelLookup.lineItemsData;
 import static eu.artofcoding.erechnung.domain.data.ExcelLookup.numberRange;
 import static eu.artofcoding.erechnung.domain.data.ExcelLookup.tenantData;
-import static eu.artofcoding.erechnung.domain.data.ExcelLookup.Types.CUSTOMERS;
-import static eu.artofcoding.erechnung.domain.data.ExcelLookup.Types.INVOICES;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import eu.artofcoding.erechnung.application.Main;
+import java.math.BigDecimal;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import picocli.CommandLine;
 
 class MainTest {
 
@@ -63,7 +62,9 @@ class MainTest {
     @DisplayName("The CLI fails when no operation is selected or when a check is invalid")
     void should_return_nonzero_when_the_command_cannot_succeed() {
         assertEquals(2, new CommandLine(new Main()).execute());
-        assertEquals(1, new CommandLine(new Main()).execute("-k", "server/src/test/resources/EmptyPDF.pdf"));
+        assertEquals(
+                1,
+                new CommandLine(new Main())
+                        .execute("-k", "server/src/test/resources/EmptyPDF.pdf"));
     }
-
 }

@@ -1,14 +1,13 @@
 package eu.artofcoding.erechnung.domain.zugferd;
 
 import eu.artofcoding.erechnung.domain.support.IOUtils;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.mustangproject.ZUGFeRD.ZUGFeRDImporter;
 import org.mustangproject.validator.ZUGFeRDValidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 public final class InboundInvoice {
 
@@ -38,7 +37,11 @@ public final class InboundInvoice {
             LOGGER.error("No ZUGFeRD XML found in {}", invoicePdf);
             return false;
         }
-        LOGGER.debug("IBAN: {}, Amount: {} {}", importer.getIBAN(), importer.getAmount(), importer.getInvoiceCurrencyCode());
+        LOGGER.debug(
+                "IBAN: {}, Amount: {} {}",
+                importer.getIBAN(),
+                importer.getAmount(),
+                importer.getInvoiceCurrencyCode());
         var xmlPath = IOUtils.changeExtension(invoicePdf, "zugferd.xml");
         try {
             Files.write(xmlPath, xml);
@@ -50,7 +53,8 @@ public final class InboundInvoice {
     }
 
     /**
-     * Validates PDF/A-3 and the EN 16931 schematron. A failed check is a normal result, not an exception.
+     * Validates PDF/A-3 and the EN 16931 schematron. A failed check is a normal result, not an
+     * exception.
      */
     public ValidationOutcome checkZugferdInvoice() {
         requireReadablePdf();
@@ -79,5 +83,4 @@ public final class InboundInvoice {
             throw new IllegalStateException("Could not read " + invoicePdf, e);
         }
     }
-
 }

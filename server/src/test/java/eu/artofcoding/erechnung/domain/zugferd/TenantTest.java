@@ -2,14 +2,6 @@ package eu.artofcoding.erechnung.domain.zugferd;
 
 // id: ADR-0003
 
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
-
-import java.util.HashMap;
-import java.util.Map;
-
 import static eu.artofcoding.erechnung.domain.data.ExcelColumns.ANSCHRIFT;
 import static eu.artofcoding.erechnung.domain.data.ExcelColumns.ANSPRECHPARTNER;
 import static eu.artofcoding.erechnung.domain.data.ExcelColumns.BIC;
@@ -26,6 +18,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.HashMap;
+import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class TenantTest {
 
@@ -62,7 +61,9 @@ class TenantTest {
     @Test
     @DisplayName("rejects a LAND value that is not an ISO country code")
     void should_reject_when_land_is_not_a_country_code() {
-        var error = assertThrows(IllegalArgumentException.class, () -> Tenant.fromRow("9", row("Germany")));
+        var error =
+                assertThrows(
+                        IllegalArgumentException.class, () -> Tenant.fromRow("9", row("Germany")));
 
         assertTrue(error.getMessage().contains("LAND"));
     }
@@ -100,5 +101,4 @@ class TenantTest {
         row.put(KLEINUNTERNEHMER, "J");
         return row;
     }
-
 }

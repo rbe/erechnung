@@ -2,32 +2,32 @@ package eu.artofcoding.erechnung.domain.impl;
 
 // id: ADR-0003
 
-import eu.artofcoding.erechnung.domain.support.Configuration;
-import eu.artofcoding.erechnung.domain.support.PdfUtils;
-import eu.artofcoding.erechnung.domain.InvoiceException;
-import eu.artofcoding.erechnung.domain.zugferd.OutboundInvoice;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
-import java.nio.file.Files;
-import java.nio.file.Path;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import eu.artofcoding.erechnung.domain.InvoiceException;
+import eu.artofcoding.erechnung.domain.support.Configuration;
+import eu.artofcoding.erechnung.domain.support.PdfUtils;
+import eu.artofcoding.erechnung.domain.zugferd.OutboundInvoice;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
 class DomainTest {
 
-    @TempDir
-    Path temp;
+    @TempDir Path temp;
 
     @Test
     void testOutboundInvoicePdfPath_PathTraversal_ThrowsException() throws Exception {
-        Method method = Domain.class.getDeclaredMethod("outboundInvoicePdfPath", String.class, String.class);
+        Method method =
+                Domain.class.getDeclaredMethod(
+                        "outboundInvoicePdfPath", String.class, String.class);
         method.setAccessible(true);
 
         String[] maliciousInputs = {
@@ -52,22 +52,31 @@ class DomainTest {
         };
 
         for (String input : maliciousInputs) {
-            InvocationTargetException exception = assertThrows(InvocationTargetException.class, () -> {
-                method.invoke(null, "1", input);
-            });
+            InvocationTargetException exception =
+                    assertThrows(
+                            InvocationTargetException.class,
+                            () -> {
+                                method.invoke(null, "1", input);
+                            });
             assertEquals(IllegalArgumentException.class, exception.getCause().getClass());
-            assertEquals("Invalid invoiceId: Potential path traversal attempt", exception.getCause().getMessage());
+            assertEquals(
+                    "Invalid invoiceId: Potential path traversal attempt",
+                    exception.getCause().getMessage());
         }
     }
 
     @Test
-    @DisplayName("a customer that does not own the invoice is rejected before the target file is replaced")
+    @DisplayName(
+            "a customer that does not own the invoice is rejected before the target file is replaced")
     void should_reject_when_invoice_customer_does_not_match() throws Exception {
         var target = Path.of("server/src/test/resources/invoice-pdfs/152567.zugferd.pdf");
         var size = Files.size(target);
         var modified = Files.getLastModifiedTime(target);
 
-        var error = assertThrows(IllegalArgumentException.class, () -> new Domain().createZugferdPdf("1", "2", "567"));
+        var error =
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> new Domain().createZugferdPdf("1", "2", "567"));
 
         assertTrue(error.getMessage().contains("belongs to customer 1, not 2"), error.getMessage());
         assertEquals(size, Files.size(target));
@@ -113,7 +122,9 @@ class DomainTest {
     @Test
     @DisplayName("the outbound PDF stays inside the configured invoice directory")
     void should_resolve_the_outbound_pdf_when_the_invoice_id_is_alphanumeric() throws Exception {
-        Method method = Domain.class.getDeclaredMethod("outboundInvoicePdfPath", String.class, String.class);
+        Method method =
+                Domain.class.getDeclaredMethod(
+                        "outboundInvoicePdfPath", String.class, String.class);
         method.setAccessible(true);
 
         Path resolved = (Path) method.invoke(null, "1", "567");

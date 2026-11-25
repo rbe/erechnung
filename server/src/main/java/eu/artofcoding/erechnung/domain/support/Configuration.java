@@ -1,8 +1,5 @@
 package eu.artofcoding.erechnung.domain.support;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -10,11 +7,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
- * Reads {@code erechnung.properties} from the classpath, then overlays a file
- * of the same name in the working directory. Callers use it for the tenant
- * workbook and the directory of visual invoice PDFs.
+ * Reads {@code erechnung.properties} from the classpath, then overlays a file of the same name in
+ * the working directory. Callers use it for the tenant workbook and the directory of visual invoice
+ * PDFs.
  */
 public final class Configuration {
 
@@ -36,11 +35,12 @@ public final class Configuration {
     }
 
     /**
-     * Loads the classpath file, then overlays {@code userFile} when that file exists.
-     * A missing classpath resource is not an error: the working-directory file is the
-     * documented override, and a run that has it must not log an error for the default.
+     * Loads the classpath file, then overlays {@code userFile} when that file exists. A missing
+     * classpath resource is not an error: the working-directory file is the documented override,
+     * and a run that has it must not log an error for the default.
      */
-    static void loadInto(Properties target, InputStream classpath, Path userFile) throws IOException {
+    static void loadInto(Properties target, InputStream classpath, Path userFile)
+            throws IOException {
         var userPresent = userFile != null && Files.isRegularFile(userFile);
         if (classpath != null) {
             try (var reader = new InputStreamReader(classpath, StandardCharsets.UTF_8)) {
@@ -56,7 +56,7 @@ public final class Configuration {
         }
         var userProperties = new Properties();
         try (var inputStream = Files.newInputStream(userFile);
-             var reader = new InputStreamReader(inputStream, StandardCharsets.UTF_8)) {
+                var reader = new InputStreamReader(inputStream, StandardCharsets.UTF_8)) {
             userProperties.load(reader);
         } catch (IOException e) {
             throw new IllegalStateException("Could not read " + userFile.toAbsolutePath(), e);
@@ -64,16 +64,12 @@ public final class Configuration {
         target.putAll(userProperties);
     }
 
-    /**
-     * Tenant workbook from {@code erechnung.book.path}.
-     */
+    /** Tenant workbook from {@code erechnung.book.path}. */
     public static Path bookPath() {
         return requiredPath("erechnung.book.path");
     }
 
-    /**
-     * Directory of visual invoice PDFs from {@code erechnung.outboundInvoice.path}.
-     */
+    /** Directory of visual invoice PDFs from {@code erechnung.outboundInvoice.path}. */
     public static Path outboundInvoicePath() {
         return requiredPath("erechnung.outboundInvoice.path");
     }
@@ -93,5 +89,4 @@ public final class Configuration {
     private static String getOrDefault(Object key, Object defaultValue) {
         return (String) PROPERTIES.getOrDefault(key, defaultValue);
     }
-
 }

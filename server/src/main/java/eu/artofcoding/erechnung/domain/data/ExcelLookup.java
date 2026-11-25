@@ -1,17 +1,18 @@
 package eu.artofcoding.erechnung.domain.data;
 
+import static eu.artofcoding.erechnung.domain.data.ExcelColumns.BEZEICHNUNG;
+import static eu.artofcoding.erechnung.domain.data.ExcelColumns.KUNDENR;
+import static eu.artofcoding.erechnung.domain.data.ExcelColumns.MANDANT;
+import static eu.artofcoding.erechnung.domain.data.ExcelColumns.PREFIX;
+import static eu.artofcoding.erechnung.domain.data.ExcelColumns.RECHNUNGNR;
+import static eu.artofcoding.erechnung.domain.data.ExcelColumns.SHEET_CUSTOMERS;
+import static eu.artofcoding.erechnung.domain.data.ExcelColumns.SHEET_INVOICES;
+import static eu.artofcoding.erechnung.domain.data.ExcelColumns.SHEET_LINE_ITEMS;
+import static eu.artofcoding.erechnung.domain.data.ExcelColumns.SHEET_NUMBER_RANGES;
+import static eu.artofcoding.erechnung.domain.data.ExcelColumns.SHEET_TENANTS;
+
 import eu.artofcoding.erechnung.domain.InvoiceException;
 import eu.artofcoding.erechnung.domain.support.Configuration;
-import org.apache.poi.ss.usermodel.Cell;
-import org.apache.poi.ss.usermodel.CellType;
-import org.apache.poi.ss.usermodel.DataFormatter;
-import org.apache.poi.ss.usermodel.Date1904Support;
-import org.apache.poi.ss.usermodel.DateUtil;
-import org.apache.poi.ss.usermodel.FormulaError;
-import org.apache.poi.ss.usermodel.FormulaEvaluator;
-import org.apache.poi.ss.usermodel.Row;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -24,17 +25,15 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
-
-import static eu.artofcoding.erechnung.domain.data.ExcelColumns.BEZEICHNUNG;
-import static eu.artofcoding.erechnung.domain.data.ExcelColumns.KUNDENR;
-import static eu.artofcoding.erechnung.domain.data.ExcelColumns.MANDANT;
-import static eu.artofcoding.erechnung.domain.data.ExcelColumns.PREFIX;
-import static eu.artofcoding.erechnung.domain.data.ExcelColumns.RECHNUNGNR;
-import static eu.artofcoding.erechnung.domain.data.ExcelColumns.SHEET_CUSTOMERS;
-import static eu.artofcoding.erechnung.domain.data.ExcelColumns.SHEET_INVOICES;
-import static eu.artofcoding.erechnung.domain.data.ExcelColumns.SHEET_LINE_ITEMS;
-import static eu.artofcoding.erechnung.domain.data.ExcelColumns.SHEET_NUMBER_RANGES;
-import static eu.artofcoding.erechnung.domain.data.ExcelColumns.SHEET_TENANTS;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.ss.usermodel.Date1904Support;
+import org.apache.poi.ss.usermodel.DateUtil;
+import org.apache.poi.ss.usermodel.FormulaError;
+import org.apache.poi.ss.usermodel.FormulaEvaluator;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 public final class ExcelLookup {
 
@@ -43,26 +42,37 @@ public final class ExcelLookup {
     }
 
     /**
-     * Returns the number-range prefix for {@code tenantId} and {@code type}.
-     * Nummernkreise keeps one row per tenant. A missing Prefix is left out.
+     * Returns the number-range prefix for {@code tenantId} and {@code type}. Nummernkreise keeps
+     * one row per tenant. A missing Prefix is left out.
      */
     public static String numberRange(Types type, String tenantId) {
         if (tenantId == null || tenantId.isBlank()) {
             throw new IllegalArgumentException(MANDANT + " is empty");
         }
-        var rows = ExcelReader.readSheet(SHEET_NUMBER_RANGES).stream()
-                .filter(record -> type.deutsch().equals(record.get(BEZEICHNUNG)))
-                .filter(record -> tenantId.equals(record.get(MANDANT)))
-                .toList();
+        var rows =
+                ExcelReader.readSheet(SHEET_NUMBER_RANGES).stream()
+                        .filter(record -> type.deutsch().equals(record.get(BEZEICHNUNG)))
+                        .filter(record -> tenantId.equals(record.get(MANDANT)))
+                        .toList();
         if (rows.isEmpty()) {
             throw new IllegalArgumentException(
                     "No row in sheet %s with %s=%s and %s=%s"
-                            .formatted(SHEET_NUMBER_RANGES, BEZEICHNUNG, type.deutsch(), MANDANT, tenantId));
+                            .formatted(
+                                    SHEET_NUMBER_RANGES,
+                                    BEZEICHNUNG,
+                                    type.deutsch(),
+                                    MANDANT,
+                                    tenantId));
         }
         if (rows.size() > 1) {
             throw new IllegalArgumentException(
                     "Multiple rows in sheet %s with %s=%s and %s=%s"
-                            .formatted(SHEET_NUMBER_RANGES, BEZEICHNUNG, type.deutsch(), MANDANT, tenantId));
+                            .formatted(
+                                    SHEET_NUMBER_RANGES,
+                                    BEZEICHNUNG,
+                                    type.deutsch(),
+                                    MANDANT,
+                                    tenantId));
         }
         var row = rows.getFirst();
         return text(row, MANDANT) + text(row, PREFIX);
@@ -100,7 +110,7 @@ public final class ExcelLookup {
         }
         if (rows.size() > 1) {
             throw new IllegalArgumentException(
-                "Multiple rows in sheet %s with %s=%s".formatted(sheetName, column, id));
+                    "Multiple rows in sheet %s with %s=%s".formatted(sheetName, column, id));
         }
         return rows.getFirst();
     }
@@ -119,7 +129,6 @@ public final class ExcelLookup {
     }
 
     public enum Types {
-
         TENANTS("Mandanten"),
         CUSTOMERS("Kunden"),
         INVOICES("Rechnungen");
@@ -133,7 +142,6 @@ public final class ExcelLookup {
         public String deutsch() {
             return deutsch;
         }
-
     }
 
     static final class ExcelReader {
@@ -157,7 +165,8 @@ public final class ExcelLookup {
             return current.sheets.computeIfAbsent(sheetName, name -> loadSheet(bookPath, name));
         }
 
-        private static WorkbookSnapshot currentSnapshot(Path bookPath, long modifiedNanos, long size) {
+        private static WorkbookSnapshot currentSnapshot(
+                Path bookPath, long modifiedNanos, long size) {
             var current = snapshot;
             if (current != null && current.matches(bookPath, modifiedNanos, size)) {
                 return current;
@@ -176,7 +185,7 @@ public final class ExcelLookup {
             var records = new ArrayList<Map<String, String>>();
             var formatter = new DataFormatter(Locale.ROOT);
             try (var fis = Files.newInputStream(bookPath);
-                 var workbook = new XSSFWorkbook(fis)) {
+                    var workbook = new XSSFWorkbook(fis)) {
                 var evaluator = workbook.getCreationHelper().createFormulaEvaluator();
                 var sheet = workbook.getSheet(sheetName);
                 if (sheet == null) {
@@ -184,7 +193,8 @@ public final class ExcelLookup {
                 }
                 var rowIterator = sheet.iterator();
                 if (!rowIterator.hasNext()) {
-                    throw new IllegalArgumentException("No rows found in sheet %s".formatted(sheetName));
+                    throw new IllegalArgumentException(
+                            "No rows found in sheet %s".formatted(sheetName));
                 }
                 var headers = readHeader(rowIterator.next(), evaluator, formatter);
                 while (rowIterator.hasNext()) {
@@ -207,8 +217,11 @@ public final class ExcelLookup {
             return new IllegalStateException("Could not read " + bookPath, failure);
         }
 
-        private static Map<String, String> readRow(List<String> headers, Row row, FormulaEvaluator evaluator,
-                                                   DataFormatter formatter) {
+        private static Map<String, String> readRow(
+                List<String> headers,
+                Row row,
+                FormulaEvaluator evaluator,
+                DataFormatter formatter) {
             var rowData = new LinkedHashMap<String, String>();
             for (var i = 0; i < headers.size(); i++) {
                 var header = headers.get(i);
@@ -221,7 +234,8 @@ public final class ExcelLookup {
             return rowData;
         }
 
-        private static List<String> readHeader(Row headerRow, FormulaEvaluator evaluator, DataFormatter formatter) {
+        private static List<String> readHeader(
+                Row headerRow, FormulaEvaluator evaluator, DataFormatter formatter) {
             var headers = new ArrayList<String>();
             var lastColumn = headerRow.getLastCellNum();
             for (var column = 0; column < lastColumn; column++) {
@@ -231,7 +245,8 @@ public final class ExcelLookup {
             return headers;
         }
 
-        private static String cellToString(Cell cell, FormulaEvaluator evaluator, DataFormatter formatter) {
+        private static String cellToString(
+                Cell cell, FormulaEvaluator evaluator, DataFormatter formatter) {
             if (cell == null || cell.getCellType() == CellType.BLANK) {
                 return "";
             }
@@ -246,8 +261,10 @@ public final class ExcelLookup {
                 if (evaluated.getCellType() == CellType.ERROR) {
                     throw formulaError(cell, evaluated.getErrorValue());
                 }
-                if (evaluated.getCellType() == CellType.NUMERIC && DateUtil.isCellDateFormatted(cell)) {
-                    return DateUtil.getLocalDateTime(evaluated.getNumberValue(), uses1904Window(cell))
+                if (evaluated.getCellType() == CellType.NUMERIC
+                        && DateUtil.isCellDateFormatted(cell)) {
+                    return DateUtil.getLocalDateTime(
+                                    evaluated.getNumberValue(), uses1904Window(cell))
                             .toLocalDate()
                             .toString();
                 }
@@ -267,7 +284,8 @@ public final class ExcelLookup {
         private static InvoiceException formulaError(Cell cell, byte errorCode) {
             var token = FormulaError.forInt(errorCode).getString();
             return new InvoiceException(
-                    "Formula error %s in cell %s".formatted(token, cell.getAddress().formatAsString()));
+                    "Formula error %s in cell %s"
+                            .formatted(token, cell.getAddress().formatAsString()));
         }
 
         private static final class WorkbookSnapshot {
@@ -287,11 +305,10 @@ public final class ExcelLookup {
             }
 
             private boolean matches(Path path, long modifiedNanos, long size) {
-                return this.path.equals(path) && this.modifiedNanos == modifiedNanos && this.size == size;
+                return this.path.equals(path)
+                        && this.modifiedNanos == modifiedNanos
+                        && this.size == size;
             }
-
         }
-
     }
-
 }

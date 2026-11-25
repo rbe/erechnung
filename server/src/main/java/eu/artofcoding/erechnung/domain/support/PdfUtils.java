@@ -1,5 +1,15 @@
 package eu.artofcoding.erechnung.domain.support;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import javax.xml.transform.TransformerException;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSArray;
 import org.apache.pdfbox.cos.COSName;
@@ -29,21 +39,10 @@ import org.verapdf.processor.ProcessorFactory;
 import org.verapdf.processor.TaskType;
 import org.verapdf.processor.plugins.PluginsCollectionConfig;
 
-import javax.xml.transform.TransformerException;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.util.ArrayList;
-import java.util.EnumSet;
-
 /**
- * Converts an ordinary PDF into PDF/A-3B and checks the result with veraPDF.
- * PDF/A-3B is the profile ZUGFeRD 2 / EN 16931 embeds into. Fonts that are not
- * already embedded cannot be repaired here.
+ * Converts an ordinary PDF into PDF/A-3B and checks the result with veraPDF. PDF/A-3B is the
+ * profile ZUGFeRD 2 / EN 16931 embeds into. Fonts that are not already embedded cannot be repaired
+ * here.
  */
 public final class PdfUtils {
 
@@ -61,24 +60,24 @@ public final class PdfUtils {
         throw new AssertionError();
     }
 
-    /**
-     * Reports whether veraPDF accepts {@code pdf} as PDF/A-3.
-     */
+    /** Reports whether veraPDF accepts {@code pdf} as PDF/A-3. */
     public static boolean isPdfA3(Path pdf) {
         var result = validate(pdf);
         return result != null && result.isCompliant() && isPdfA3Flavour(result.getPDFAFlavour());
     }
 
     /**
-     * Returns the PDF unchanged when it is already PDF/A-1 or PDF/A-3.
-     * Otherwise writes a temporary PDF/A-3B file. The caller deletes that file.
+     * Returns the PDF unchanged when it is already PDF/A-1 or PDF/A-3. Otherwise writes a temporary
+     * PDF/A-3B file. The caller deletes that file.
      */
     public static Path ensurePdfA(Path pdf) {
         if (!Files.isRegularFile(pdf)) {
             throw new IllegalArgumentException("PDF not found: " + pdf);
         }
         var existing = validate(pdf);
-        if (existing != null && existing.isCompliant() && isEmbeddableFlavour(existing.getPDFAFlavour())) {
+        if (existing != null
+                && existing.isCompliant()
+                && isEmbeddableFlavour(existing.getPDFAFlavour())) {
             LOGGER.info("PDF {} is already {}", pdf, existing.getPDFAFlavour());
             return pdf;
         }
@@ -98,11 +97,10 @@ public final class PdfUtils {
     }
 
     /**
-     * Replaces {@code target} with a PDF/A-3B conversion of {@code source}.
-     * The converted bytes are written beside {@code target} and moved into place
-     * only after veraPDF accepts them, so a failed check leaves an existing
-     * target unchanged. {@code source} and {@code target} may be the same path;
-     * the open source file is not overwritten.
+     * Replaces {@code target} with a PDF/A-3B conversion of {@code source}. The converted bytes are
+     * written beside {@code target} and moved into place only after veraPDF accepts them, so a
+     * failed check leaves an existing target unchanged. {@code source} and {@code target} may be
+     * the same path; the open source file is not overwritten.
      */
     public static void convertToPdfA(Path source, Path target) {
         if (!Files.isRegularFile(source)) {
@@ -113,7 +111,9 @@ public final class PdfUtils {
             staged = stageBeside(target);
             writePdfA3b(source, staged);
             var result = validate(staged);
-            if (result == null || !result.isCompliant() || result.getPDFAFlavour() != PDFAFlavour.PDFA_3_B) {
+            if (result == null
+                    || !result.isCompliant()
+                    || result.getPDFAFlavour() != PDFAFlavour.PDFA_3_B) {
                 throw new IllegalStateException(failureMessage(target, result));
             }
             moveIntoPlace(staged, target);
@@ -155,7 +155,8 @@ public final class PdfUtils {
             for (var fontName : resources.getFontNames()) {
                 PDFont font = resources.getFont(fontName);
                 if (font instanceof PDType0Font type0
-                        && type0.getDescendantFont() instanceof org.apache.pdfbox.pdmodel.font.PDCIDFontType2
+                        && type0.getDescendantFont()
+                                instanceof org.apache.pdfbox.pdmodel.font.PDCIDFontType2
                         && font.getFontDescriptor() != null) {
                     font.getFontDescriptor().getCOSObject().removeItem(cidSet);
                 }
@@ -163,7 +164,8 @@ public final class PdfUtils {
         }
     }
 
-    private static void replaceOutputIntent(org.apache.pdfbox.pdmodel.PDDocument doc) throws IOException {
+    private static void replaceOutputIntent(org.apache.pdfbox.pdmodel.PDDocument doc)
+            throws IOException {
         var catalog = doc.getDocumentCatalog();
         var existing = catalog.getCOSObject().getDictionaryObject(COSName.OUTPUT_INTENTS);
         if (existing instanceof COSArray array) {
@@ -253,11 +255,16 @@ public final class PdfUtils {
         PluginsCollectionConfig pluginsConfig = PluginsCollectionConfig.defaultConfig();
         MetadataFixerConfig fixerConfig = FixerFactory.defaultConfig();
         var tasks = EnumSet.of(TaskType.VALIDATE);
-        ProcessorConfig processorConfig = ProcessorFactory.fromValues(
-                validatorConfig, featureConfig, pluginsConfig, fixerConfig, tasks);
+        ProcessorConfig processorConfig =
+                ProcessorFactory.fromValues(
+                        validatorConfig, featureConfig, pluginsConfig, fixerConfig, tasks);
         try (var inputStream = Files.newInputStream(pdf);
-             ItemProcessor processor = ProcessorFactory.createProcessor(processorConfig)) {
-            var result = processor.process(org.verapdf.processor.reports.ItemDetails.fromValues(pdf.getFileName().toString()), inputStream);
+                ItemProcessor processor = ProcessorFactory.createProcessor(processorConfig)) {
+            var result =
+                    processor.process(
+                            org.verapdf.processor.reports.ItemDetails.fromValues(
+                                    pdf.getFileName().toString()),
+                            inputStream);
             return result.getValidationResult();
         } catch (RuntimeException | IOException e) {
             LOGGER.warn("PDF/A validation could not read {}", pdf, e);
@@ -299,9 +306,9 @@ public final class PdfUtils {
     }
 
     /**
-     * Returns a fresh path in the same directory as {@code target}. The conversion
-     * is written here while {@code source} is still open, then moved into place
-     * after validation, including when both paths are the same file.
+     * Returns a fresh path in the same directory as {@code target}. The conversion is written here
+     * while {@code source} is still open, then moved into place after validation, including when
+     * both paths are the same file.
      */
     private static Path stageBeside(Path target) throws IOException {
         var directory = target.toAbsolutePath().getParent();
@@ -317,7 +324,11 @@ public final class PdfUtils {
 
     private static void moveIntoPlace(Path staged, Path target) throws IOException {
         try {
-            Files.move(staged, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            Files.move(
+                    staged,
+                    target,
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING);
         } catch (AtomicMoveNotSupportedException e) {
             Files.move(staged, target, StandardCopyOption.REPLACE_EXISTING);
         }
@@ -330,5 +341,4 @@ public final class PdfUtils {
             LOGGER.warn("Could not delete {}", path, e);
         }
     }
-
 }

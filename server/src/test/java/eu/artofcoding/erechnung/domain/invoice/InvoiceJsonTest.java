@@ -2,21 +2,20 @@ package eu.artofcoding.erechnung.domain.invoice;
 
 // id: ADR-0009
 
-import eu.artofcoding.erechnung.domain.InvoiceException;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import eu.artofcoding.erechnung.domain.InvoiceException;
 import java.math.BigDecimal;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 
 public class InvoiceJsonTest {
 
@@ -97,9 +96,21 @@ public class InvoiceJsonTest {
     @Test
     @DisplayName("sums tax per VAT rate")
     void should_calculate_tax_per_rate_when_lines_use_several_rates() {
-        var invoice = invoiceWith(List.of(
-                new InvoiceLine(BigDecimal.ONE, "A", "", new BigDecimal("100.00"), new BigDecimal("19")),
-                new InvoiceLine(BigDecimal.ONE, "B", "", new BigDecimal("100.00"), new BigDecimal("7"))));
+        var invoice =
+                invoiceWith(
+                        List.of(
+                                new InvoiceLine(
+                                        BigDecimal.ONE,
+                                        "A",
+                                        "",
+                                        new BigDecimal("100.00"),
+                                        new BigDecimal("19")),
+                                new InvoiceLine(
+                                        BigDecimal.ONE,
+                                        "B",
+                                        "",
+                                        new BigDecimal("100.00"),
+                                        new BigDecimal("7"))));
 
         assertEquals(new BigDecimal("200.00"), invoice.totals().net());
         assertEquals(new BigDecimal("26.00"), invoice.totals().tax());
@@ -109,7 +120,9 @@ public class InvoiceJsonTest {
     @Test
     @DisplayName("rounds header tax on the rate total rather than on each line")
     void should_calculate_group_tax_when_per_line_rounding_differs() {
-        var line = new InvoiceLine(BigDecimal.ONE, "A", "", new BigDecimal("0.01"), new BigDecimal("19"));
+        var line =
+                new InvoiceLine(
+                        BigDecimal.ONE, "A", "", new BigDecimal("0.01"), new BigDecimal("19"));
         var invoice = invoiceWith(List.of(line, line, line));
 
         assertEquals(new BigDecimal("0.00"), line.taxAmount(false));
@@ -121,7 +134,13 @@ public class InvoiceJsonTest {
     @Test
     @DisplayName("keeps a sub-cent unit price and rounds the line net to cents")
     void should_keep_subcent_unit_price_when_line_net_is_rounded_to_cents() {
-        var line = new InvoiceLine(new BigDecimal("1000"), "Pieces", "", new BigDecimal("0.125"), new BigDecimal("19"));
+        var line =
+                new InvoiceLine(
+                        new BigDecimal("1000"),
+                        "Pieces",
+                        "",
+                        new BigDecimal("0.125"),
+                        new BigDecimal("19"));
         var invoice = invoiceWith(List.of(line));
 
         assertEquals("0.125", line.unitPrice().toPlainString());
@@ -133,9 +152,10 @@ public class InvoiceJsonTest {
     @Test
     @DisplayName("accepts a small business that has a tax id and no VAT id")
     void should_accept_small_business_when_vat_id_is_absent() throws Exception {
-        var json = withoutTotals(Files.readString(sample()))
-                .replace("\"smallBusiness\": false", "\"smallBusiness\": true")
-                .replace("\"vatId\": \"DE136695976\",", "");
+        var json =
+                withoutTotals(Files.readString(sample()))
+                        .replace("\"smallBusiness\": false", "\"smallBusiness\": true")
+                        .replace("\"vatId\": \"DE136695976\",", "");
 
         var invoice = InvoiceJson.read(json);
 
@@ -159,13 +179,37 @@ public class InvoiceJsonTest {
     @Test
     @DisplayName("exports zero VAT for a small-business seller")
     void should_export_zero_tax_when_seller_is_small_business() {
-        var seller = new Seller("Muster GmbH", "Hauptstrasse 1", "10115", "Berlin", "DE",
-                "Max Mustermann", "12/345/67890", "DE136695976", "DE89370400440532013000", "COBADEFFXXX", true);
-        var invoice = new InvoiceDescription("RE-19", LocalDate.parse("2026-03-01"),
-                LocalDate.parse("2026-03-01"), LocalDate.parse("2026-03-01"), LocalDate.parse("2026-03-15"),
-                "EUR", seller, buyer(),
-                List.of(new InvoiceLine(BigDecimal.ONE, "A", "", new BigDecimal("100.00"), new BigDecimal("19"))),
-                null);
+        var seller =
+                new Seller(
+                        "Muster GmbH",
+                        "Hauptstrasse 1",
+                        "10115",
+                        "Berlin",
+                        "DE",
+                        "Max Mustermann",
+                        "12/345/67890",
+                        "DE136695976",
+                        "DE89370400440532013000",
+                        "COBADEFFXXX",
+                        true);
+        var invoice =
+                new InvoiceDescription(
+                        "RE-19",
+                        LocalDate.parse("2026-03-01"),
+                        LocalDate.parse("2026-03-01"),
+                        LocalDate.parse("2026-03-01"),
+                        LocalDate.parse("2026-03-15"),
+                        "EUR",
+                        seller,
+                        buyer(),
+                        List.of(
+                                new InvoiceLine(
+                                        BigDecimal.ONE,
+                                        "A",
+                                        "",
+                                        new BigDecimal("100.00"),
+                                        new BigDecimal("19"))),
+                        null);
 
         assertEquals(new BigDecimal("0.00"), invoice.totals().tax());
         assertEquals(new BigDecimal("100.00"), invoice.totals().gross());
@@ -173,33 +217,60 @@ public class InvoiceJsonTest {
     }
 
     private static InvoiceDescription invoiceWith(List<InvoiceLine> lines) {
-        return new InvoiceDescription("RE-1", LocalDate.parse("2026-03-01"),
-                LocalDate.parse("2026-02-01"), LocalDate.parse("2026-02-28"), LocalDate.parse("2026-03-15"),
-                "EUR", seller(), buyer(), lines, null);
+        return new InvoiceDescription(
+                "RE-1",
+                LocalDate.parse("2026-03-01"),
+                LocalDate.parse("2026-02-01"),
+                LocalDate.parse("2026-02-28"),
+                LocalDate.parse("2026-03-15"),
+                "EUR",
+                seller(),
+                buyer(),
+                lines,
+                null);
     }
 
     private static Seller seller() {
-        return new Seller("Muster GmbH", "Hauptstrasse 1", "10115", "Berlin", "DE",
-                "Max Mustermann", "12/345/67890", "DE136695976", "DE89370400440532013000", "COBADEFFXXX", false);
+        return new Seller(
+                "Muster GmbH",
+                "Hauptstrasse 1",
+                "10115",
+                "Berlin",
+                "DE",
+                "Max Mustermann",
+                "12/345/67890",
+                "DE136695976",
+                "DE89370400440532013000",
+                "COBADEFFXXX",
+                false);
     }
 
     private static Buyer buyer() {
-        return new Buyer("K-100", "Kunde GmbH", "Nebenweg 2", "20095", "Hamburg", "DE",
-                "Erika Beispiel", "erika@example.com");
+        return new Buyer(
+                "K-100",
+                "Kunde GmbH",
+                "Nebenweg 2",
+                "20095",
+                "Hamburg",
+                "DE",
+                "Erika Beispiel",
+                "erika@example.com");
     }
 
     private static String withoutTotals(String json) {
-        return json.replace("""
+        return json.replace(
+                """
                 ,
                   "totals": {
                     "net": 200.00,
                     "tax": 38.00,
                     "gross": 238.00
-                  }""", "");
+                  }\
+                """,
+                "");
     }
 
     public static Path sample() throws URISyntaxException {
         return Path.of(InvoiceJsonTest.class.getResource("/invoice/sample-invoice.json").toURI());
     }
-
 }

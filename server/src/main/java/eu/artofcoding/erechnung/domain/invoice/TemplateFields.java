@@ -2,14 +2,14 @@ package eu.artofcoding.erechnung.domain.invoice;
 
 /**
  * Placeholder and JSON names for an invoice produced from a Writer template.
- * <p>
- * In the {@code .odt} template each value is written as {@code ${name}}. Line
- * placeholders ({@code line.*}) must sit together in one {@code table:table-row};
- * that row is repeated once per invoice line.
- * <p>
- * {@code line.tax} is the line amount rounded to cents. {@code taxTotal} is the
- * tax summed per VAT rate, which is the amount written into the ZUGFeRD XML.
- * Those two figures can differ by a cent when several lines share a rate.
+ *
+ * <p>In the {@code .odt} template each value is written as {@code ${name}}. Line placeholders
+ * ({@code line.*}) must sit together in one {@code table:table-row}; that row is repeated once per
+ * invoice line.
+ *
+ * <p>{@code line.tax} is the line amount rounded to cents. {@code taxTotal} is the tax summed per
+ * VAT rate, which is the amount written into the ZUGFeRD XML. Those two figures can differ by a
+ * cent when several lines share a rate.
  */
 public final class TemplateFields {
 
@@ -96,5 +96,4 @@ public final class TemplateFields {
     public static String placeholder(String field) {
         return "${" + field + "}";
     }
-
 }

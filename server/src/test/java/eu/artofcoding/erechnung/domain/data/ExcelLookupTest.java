@@ -2,35 +2,6 @@ package eu.artofcoding.erechnung.domain.data;
 
 // id: ADR-0003
 
-import eu.artofcoding.erechnung.domain.support.Configuration;
-import eu.artofcoding.erechnung.domain.InvoiceException;
-import org.apache.poi.ss.usermodel.Cell;
-import org.apache.poi.ss.usermodel.Row;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.NoSuchFileException;
-import java.nio.file.Path;
-import java.nio.file.attribute.FileTime;
-import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.Properties;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
-import java.util.function.Consumer;
-
 import static eu.artofcoding.erechnung.domain.data.ExcelColumns.BEZEICHNUNG;
 import static eu.artofcoding.erechnung.domain.data.ExcelColumns.FIRMA;
 import static eu.artofcoding.erechnung.domain.data.ExcelColumns.FIRMA1;
@@ -56,12 +27,39 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import eu.artofcoding.erechnung.domain.InvoiceException;
+import eu.artofcoding.erechnung.domain.support.Configuration;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Properties;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
 class ExcelLookupTest {
 
     private static final String BOOK_PATH = "erechnung.book.path";
 
-    @TempDir
-    Path tempDir;
+    @TempDir Path tempDir;
 
     private String originalBookPath;
 
@@ -108,7 +106,8 @@ class ExcelLookupTest {
 
     @Test
     @DisplayName("Each tenant keeps its own invoice prefix when the range name is shared")
-    void should_return_the_matching_prefix_when_another_tenant_has_the_same_range() throws Exception {
+    void should_return_the_matching_prefix_when_another_tenant_has_the_same_range()
+            throws Exception {
         useWorkbook(workbook -> {
             var sheet = workbook.createSheet(SHEET_NUMBER_RANGES);
             writeHeaders(sheet.createRow(0), MANDANT, PREFIX, BEZEICHNUNG);
@@ -157,8 +156,10 @@ class ExcelLookupTest {
     void should_reject_the_number_range_when_the_tenant_id_is_blank() {
         var error = assertThrows(IllegalArgumentException.class, () -> numberRange(INVOICES, null));
         assertEquals("MANDANT is empty", error.getMessage());
-        assertEquals("MANDANT is empty",
-                assertThrows(IllegalArgumentException.class, () -> numberRange(INVOICES, " ")).getMessage());
+        assertEquals(
+                "MANDANT is empty",
+                assertThrows(IllegalArgumentException.class, () -> numberRange(INVOICES, " "))
+                        .getMessage());
     }
 
     @Test
@@ -288,22 +289,43 @@ class ExcelLookupTest {
         var started = Files.getLastModifiedTime(path).toMillis();
         try (var pool = Executors.newFixedThreadPool(4)) {
             for (var round = 0; round < 8; round++) {
-                Files.setLastModifiedTime(path, FileTime.fromMillis(started + (round + 1) * 1_000L));
+                Files.setLastModifiedTime(
+                        path, FileTime.fromMillis(started + (round + 1) * 1_000L));
                 var gate = new CountDownLatch(1);
                 var futures = new ArrayList<Future<Void>>();
                 try {
-                    futures.add(pool.submit(() -> readAfter(gate, () -> {
-                        var tenant = tenantData("1");
-                        assertEquals("Acme", tenant.get(FIRMA));
-                        assertEquals("12345", tenant.get(PLZ));
-                    })));
-                    futures.add(pool.submit(() -> readAfter(gate, () -> {
-                        var customer = customerData("1");
-                        assertEquals("Kunde GmbH", customer.get(FIRMA1));
-                        assertEquals("23456.00", customer.get(PLZ));
-                    })));
-                    futures.add(pool.submit(() -> readAfter(gate, () -> assertEquals("152", numberRange(INVOICES, "1")))));
-                    futures.add(pool.submit(() -> readAfter(gate, () -> assertEquals("152", numberRange(INVOICES, "1")))));
+                    futures.add(
+                            pool.submit(() ->
+                                    readAfter(
+                                            gate,
+                                            () -> {
+                                                var tenant = tenantData("1");
+                                                assertEquals("Acme", tenant.get(FIRMA));
+                                                assertEquals("12345", tenant.get(PLZ));
+                                            })));
+                    futures.add(
+                            pool.submit(() ->
+                                    readAfter(
+                                            gate,
+                                            () -> {
+                                                var customer = customerData("1");
+                                                assertEquals("Kunde GmbH", customer.get(FIRMA1));
+                                                assertEquals("23456.00", customer.get(PLZ));
+                                            })));
+                    futures.add(
+                            pool.submit(() ->
+                                    readAfter(
+                                            gate,
+                                            () ->
+                                                    assertEquals(
+                                                            "152", numberRange(INVOICES, "1")))));
+                    futures.add(
+                            pool.submit(() ->
+                                    readAfter(
+                                            gate,
+                                            () ->
+                                                    assertEquals(
+                                                            "152", numberRange(INVOICES, "1")))));
                     gate.countDown();
                     for (var future : futures) {
                         future.get(15, TimeUnit.SECONDS);
@@ -368,26 +390,30 @@ class ExcelLookupTest {
 
     private static void applyDateFormat(XSSFWorkbook workbook, Cell cell) {
         var style = workbook.createCellStyle();
-        style.setDataFormat(workbook.getCreationHelper().createDataFormat().getFormat("yyyy-mm-dd"));
+        style.setDataFormat(
+                workbook.getCreationHelper().createDataFormat().getFormat("yyyy-mm-dd"));
         cell.setCellStyle(style);
     }
 
     private static void use1904Window(XSSFWorkbook workbook) {
-        var properties = workbook.getCTWorkbook().isSetWorkbookPr()
-                ? workbook.getCTWorkbook().getWorkbookPr()
-                : workbook.getCTWorkbook().addNewWorkbookPr();
+        var properties =
+                workbook.getCTWorkbook().isSetWorkbookPr()
+                        ? workbook.getCTWorkbook().getWorkbookPr()
+                        : workbook.getCTWorkbook().addNewWorkbookPr();
         properties.setDate1904(true);
     }
 
     private static byte[] tenantBook(String firma) throws IOException {
-        try (var workbook = new XSSFWorkbook(); var out = new ByteArrayOutputStream()) {
+        try (var workbook = new XSSFWorkbook();
+                var out = new ByteArrayOutputStream()) {
             tenantSheet(workbook, firma, 12345, "0");
             workbook.write(out);
             return out.toByteArray();
         }
     }
 
-    private static void tenantSheet(XSSFWorkbook workbook, String firma, double postcode, String format) {
+    private static void tenantSheet(
+            XSSFWorkbook workbook, String firma, double postcode, String format) {
         var sheet = workbook.createSheet(SHEET_TENANTS);
         writeHeaders(sheet.createRow(0), MANDANT, FIRMA, PLZ);
         var row = sheet.createRow(1);
@@ -396,7 +422,8 @@ class ExcelLookupTest {
         setNumber(workbook, row.createCell(2), postcode, format);
     }
 
-    private static void customerSheet(XSSFWorkbook workbook, String firma, double postcode, String format) {
+    private static void customerSheet(
+            XSSFWorkbook workbook, String firma, double postcode, String format) {
         var sheet = workbook.createSheet(SHEET_CUSTOMERS);
         writeHeaders(sheet.createRow(0), KUNDENR, FIRMA1, PLZ);
         var row = sheet.createRow(1);
@@ -431,10 +458,8 @@ class ExcelLookupTest {
         return (Properties) field.get(null);
     }
 
-    private record BookBytes(String name, byte[] bytes) {
-    }
+    private record BookBytes(String name, byte[] bytes) {}
 
-    private record BookPair(String firstName, byte[] firstBytes, String secondName, byte[] secondBytes) {
-    }
-
+    private record BookPair(
+            String firstName, byte[] firstBytes, String secondName, byte[] secondBytes) {}
 }

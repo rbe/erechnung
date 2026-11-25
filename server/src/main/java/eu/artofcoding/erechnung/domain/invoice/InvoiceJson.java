@@ -5,9 +5,6 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.artofcoding.erechnung.domain.InvoiceException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
@@ -15,20 +12,21 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
- * Reads the JSON description that replaces the Excel invoice sheets for the
- * Writer-template command. Field names are {@link TemplateFields}. A missing
- * {@code currency} becomes {@code EUR}, matching the Excel export. A missing
- * {@code totals} object is calculated from the lines. When {@code totals} is
- * present it must match that calculation. Unknown JSON fields are ignored.
+ * Reads the JSON description that replaces the Excel invoice sheets for the Writer-template
+ * command. Field names are {@link TemplateFields}. A missing {@code currency} becomes {@code EUR},
+ * matching the Excel export. A missing {@code totals} object is calculated from the lines. When
+ * {@code totals} is present it must match that calculation. Unknown JSON fields are ignored.
  */
 public final class InvoiceJson {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(InvoiceJson.class);
 
-    private static final ObjectMapper MAPPER = new ObjectMapper()
-            .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
+    private static final ObjectMapper MAPPER =
+            new ObjectMapper().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
 
     private InvoiceJson() {
         throw new AssertionError();
@@ -69,27 +67,33 @@ public final class InvoiceJson {
         InvoiceTotals declared = null;
         if (root.has(TemplateFields.TOTALS) && !root.get(TemplateFields.TOTALS).isNull()) {
             var totals = requiredObject(root, TemplateFields.TOTALS);
-            declared = new InvoiceTotals(
-                    requiredDecimal(totals, TemplateFields.NET, true),
-                    requiredDecimal(totals, TemplateFields.TAX, true),
-                    requiredDecimal(totals, TemplateFields.GROSS, true));
+            declared =
+                    new InvoiceTotals(
+                            requiredDecimal(totals, TemplateFields.NET, true),
+                            requiredDecimal(totals, TemplateFields.TAX, true),
+                            requiredDecimal(totals, TemplateFields.GROSS, true));
         }
         var currencyNode = root.get(TemplateFields.CURRENCY);
-        var currency = currencyNode == null || currencyNode.isNull()
-                ? TemplateFields.DEFAULT_CURRENCY
-                : requiredScalar(root, TemplateFields.CURRENCY);
-        var description = new InvoiceDescription(
-                requiredScalar(root, TemplateFields.INVOICE_NUMBER),
-                requiredDate(root, TemplateFields.ISSUE_DATE),
-                requiredDate(root, TemplateFields.DELIVERY_PERIOD_START),
-                requiredDate(root, TemplateFields.DELIVERY_PERIOD_END),
-                requiredDate(root, TemplateFields.DUE_DATE),
-                currency,
-                seller,
-                buyer(buyerNode),
-                lines,
-                declared);
-        LOGGER.info("Read invoice {} with {} line(s)", description.invoiceNumber(), description.lines().size());
+        var currency =
+                currencyNode == null || currencyNode.isNull()
+                        ? TemplateFields.DEFAULT_CURRENCY
+                        : requiredScalar(root, TemplateFields.CURRENCY);
+        var description =
+                new InvoiceDescription(
+                        requiredScalar(root, TemplateFields.INVOICE_NUMBER),
+                        requiredDate(root, TemplateFields.ISSUE_DATE),
+                        requiredDate(root, TemplateFields.DELIVERY_PERIOD_START),
+                        requiredDate(root, TemplateFields.DELIVERY_PERIOD_END),
+                        requiredDate(root, TemplateFields.DUE_DATE),
+                        currency,
+                        seller,
+                        buyer(buyerNode),
+                        lines,
+                        declared);
+        LOGGER.info(
+                "Read invoice {} with {} line(s)",
+                description.invoiceNumber(),
+                description.lines().size());
         return description;
     }
 
@@ -106,7 +110,9 @@ public final class InvoiceJson {
                 requiredScalar(node, TemplateFields.SELLER_COUNTRY),
                 optionalText(node, TemplateFields.CONTACT),
                 requiredScalar(node, TemplateFields.SELLER_TAX_ID),
-                smallBusiness ? optionalText(node, TemplateFields.SELLER_VAT_ID) : requiredScalar(node, TemplateFields.SELLER_VAT_ID),
+                smallBusiness
+                        ? optionalText(node, TemplateFields.SELLER_VAT_ID)
+                        : requiredScalar(node, TemplateFields.SELLER_VAT_ID),
                 requiredScalar(node, TemplateFields.SELLER_IBAN),
                 requiredScalar(node, TemplateFields.SELLER_BIC),
                 smallBusiness);
@@ -132,14 +138,17 @@ public final class InvoiceJson {
             }
             var vat = requiredDecimal(line, TemplateFields.VAT_PERCENT, true);
             if (smallBusiness && vat.signum() > 0) {
-                LOGGER.warn("Ignoring VAT {} on a line because the seller is a small business", vat.toPlainString());
+                LOGGER.warn(
+                        "Ignoring VAT {} on a line because the seller is a small business",
+                        vat.toPlainString());
             }
-            lines.add(new InvoiceLine(
-                    requiredDecimal(line, TemplateFields.QUANTITY, false),
-                    requiredScalar(line, TemplateFields.NAME),
-                    optionalText(line, TemplateFields.DESCRIPTION),
-                    requiredDecimal(line, TemplateFields.UNIT_PRICE, true),
-                    vat));
+            lines.add(
+                    new InvoiceLine(
+                            requiredDecimal(line, TemplateFields.QUANTITY, false),
+                            requiredScalar(line, TemplateFields.NAME),
+                            optionalText(line, TemplateFields.DESCRIPTION),
+                            requiredDecimal(line, TemplateFields.UNIT_PRICE, true),
+                            vat));
         }
         return lines;
     }
@@ -163,7 +172,8 @@ public final class InvoiceJson {
     private static String requiredScalar(JsonNode parent, String qualified) {
         var child = parent.get(childName(qualified));
         if (child == null || child.isNull()) {
-            throw new InvoiceException("Invoice JSON is missing required field '" + qualified + "'");
+            throw new InvoiceException(
+                    "Invoice JSON is missing required field '" + qualified + "'");
         }
         String value;
         if (child.isTextual()) {
@@ -171,10 +181,12 @@ public final class InvoiceJson {
         } else if (child.isNumber()) {
             value = child.asText();
         } else {
-            throw new InvoiceException("Invoice JSON field '" + qualified + "' must be text or a number");
+            throw new InvoiceException(
+                    "Invoice JSON field '" + qualified + "' must be text or a number");
         }
         if (value.isBlank()) {
-            throw new InvoiceException("Invoice JSON is missing required field '" + qualified + "'");
+            throw new InvoiceException(
+                    "Invoice JSON is missing required field '" + qualified + "'");
         }
         return value;
     }
@@ -215,7 +227,8 @@ public final class InvoiceJson {
         try {
             return LocalDate.parse(text);
         } catch (DateTimeParseException e) {
-            throw new InvoiceException("Invoice JSON field '" + field + "' must be an ISO date (yyyy-MM-dd)", e);
+            throw new InvoiceException(
+                    "Invoice JSON field '" + field + "' must be an ISO date (yyyy-MM-dd)", e);
         }
     }
 
@@ -237,9 +250,10 @@ public final class InvoiceJson {
             throw new InvoiceException("Invoice JSON field '" + field + "' must be a number", e);
         }
         if (value.signum() < 0 || (!allowZero && value.signum() == 0)) {
-            throw new InvoiceException(allowZero
-                    ? "Invoice JSON field '" + field + "' must not be negative"
-                    : "Invoice JSON field '" + field + "' must be greater than zero");
+            throw new InvoiceException(
+                    allowZero
+                            ? "Invoice JSON field '" + field + "' must not be negative"
+                            : "Invoice JSON field '" + field + "' must be greater than zero");
         }
         return value;
     }
@@ -248,5 +262,4 @@ public final class InvoiceJson {
         var dot = qualified.lastIndexOf('.');
         return dot == -1 ? qualified : qualified.substring(dot + 1);
     }
-
 }

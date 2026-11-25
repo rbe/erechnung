@@ -2,14 +2,13 @@ package eu.artofcoding.erechnung.domain.support;
 
 // id: ADR-0005
 
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
-import java.nio.file.Path;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Path;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 
 class IOUtilsTest {
 
@@ -51,30 +50,39 @@ class IOUtilsTest {
     @Test
     @DisplayName("a dotfile keeps its name when the extension is added")
     void should_keep_dotfile_name_when_extension_is_added() {
-        assertEquals(Path.of(".gitignore.xml"), IOUtils.changeExtension(Path.of(".gitignore"), "xml"));
+        assertEquals(
+                Path.of(".gitignore.xml"), IOUtils.changeExtension(Path.of(".gitignore"), "xml"));
     }
 
     @Test
     @DisplayName("a path with no file name is rejected")
     void should_reject_when_path_has_no_file_name() {
-        var error = assertThrows(IllegalArgumentException.class, () -> IOUtils.changeExtension(Path.of("/"), "xml"));
+        var error =
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> IOUtils.changeExtension(Path.of("/"), "xml"));
 
         assertTrue(error.getMessage().contains("no file name"));
-        assertThrows(IllegalArgumentException.class, () -> IOUtils.changeExtension(Path.of("."), "xml"));
+        assertThrows(
+                IllegalArgumentException.class, () -> IOUtils.changeExtension(Path.of("."), "xml"));
     }
 
     @Test
     @DisplayName("builds the ZUGFeRD PDF name from the visual invoice PDF")
     void should_build_a_zugferd_pdf_name_when_the_visual_pdf_extension_changes() {
         var input = Path.of("invoices/152567.pdf");
-        assertEquals(Path.of("invoices/152567.zugferd.pdf"), IOUtils.changeExtension(input, "zugferd.pdf"));
+        assertEquals(
+                Path.of("invoices/152567.zugferd.pdf"),
+                IOUtils.changeExtension(input, "zugferd.pdf"));
     }
 
     @Test
     @DisplayName("builds the extract XML name from a ZUGFeRD PDF")
     void should_build_a_zugferd_xml_name_when_extracting_from_a_zugferd_pdf() {
         var input = Path.of("invoices/152567.zugferd.pdf");
-        assertEquals(Path.of("invoices/152567.zugferd.zugferd.xml"), IOUtils.changeExtension(input, "zugferd.xml"));
+        assertEquals(
+                Path.of("invoices/152567.zugferd.zugferd.xml"),
+                IOUtils.changeExtension(input, "zugferd.xml"));
     }
 
     @Test
@@ -88,7 +96,7 @@ class IOUtilsTest {
     @DisplayName("builds the PDF/A sibling name when no target path is given")
     void should_build_a_pdfa_name_when_no_target_path_is_given() {
         var input = Path.of("invoices/input.pdf");
-        assertEquals(Path.of("invoices/input.pdfa.pdf"), IOUtils.changeExtension(input, "pdfa.pdf"));
+        assertEquals(
+                Path.of("invoices/input.pdfa.pdf"), IOUtils.changeExtension(input, "pdfa.pdf"));
     }
-
 }

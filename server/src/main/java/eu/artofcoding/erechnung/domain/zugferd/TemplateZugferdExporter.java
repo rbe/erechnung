@@ -2,6 +2,9 @@ package eu.artofcoding.erechnung.domain.zugferd;
 
 import eu.artofcoding.erechnung.domain.InvoiceException;
 import eu.artofcoding.erechnung.domain.invoice.InvoiceDescription;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.mustangproject.ZUGFeRD.IZUGFeRDExporter;
 import org.mustangproject.ZUGFeRD.Profiles;
 import org.mustangproject.ZUGFeRD.ZUGFeRD2PullProvider;
@@ -9,13 +12,9 @@ import org.mustangproject.ZUGFeRD.ZUGFeRDExporterFromPDFA;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-
 /**
- * Writes Factur-X / ZUGFeRD 2 XML (EN 16931) for a JSON invoice and embeds that
- * XML in a PDF/A-3 file.
+ * Writes Factur-X / ZUGFeRD 2 XML (EN 16931) for a JSON invoice and embeds that XML in a PDF/A-3
+ * file.
  */
 public final class TemplateZugferdExporter {
 
@@ -29,9 +28,7 @@ public final class TemplateZugferdExporter {
         throw new AssertionError();
     }
 
-    /**
-     * XML that {@link #export} embeds. Used to check the invoice without a PDF.
-     */
+    /** XML that {@link #export} embeds. Used to check the invoice without a PDF. */
     public static byte[] xml(InvoiceDescription description) {
         var provider = new ZUGFeRD2PullProvider();
         provider.setProfile(Profiles.getByName(PROFILE, 2));
@@ -56,8 +53,7 @@ public final class TemplateZugferdExporter {
             if (creator == null || creator.isBlank()) {
                 creator = DEFAULT_CREATOR;
             }
-            exporter = new ZUGFeRDExporterFromPDFA()
-                    .load(Files.readAllBytes(sourcePdf));
+            exporter = new ZUGFeRDExporterFromPDFA().load(Files.readAllBytes(sourcePdf));
             exporter.setProducer(description.seller().name())
                     .setCreator(creator)
                     .setZUGFeRDVersion(2)
@@ -79,5 +75,4 @@ public final class TemplateZugferdExporter {
             }
         }
     }
-
 }
