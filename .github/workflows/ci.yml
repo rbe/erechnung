@@ -86,7 +86,14 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: make editorconfig
+      - run: make format
+      - run: make lint
       - run: make test
+      - run: make integration
+      - run: make coverage
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -96,6 +103,7 @@ jobs:
             build/summaries
             build/test-results
             build/reports
+            build/coverage
           if-no-files-found: ignore
           retention-days: 1
 

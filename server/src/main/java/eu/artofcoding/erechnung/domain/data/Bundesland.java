@@ -3,12 +3,26 @@ package eu.artofcoding.erechnung.domain.data;
 import java.util.Locale;
 
 /**
- * German state, as stored in the workbook column {@code BUNDESLAND}.
- * Accepts the official two-letter code or the state name.
+ * German state, as stored in the workbook column {@code BUNDESLAND}. Accepts the official
+ * two-letter code or the state name.
  */
 public enum Bundesland {
-
-    BW, BY, BE, BB, HB, HH, HE, MV, NI, NW, RP, SL, SN, ST, SH, TH;
+    BW,
+    BY,
+    BE,
+    BB,
+    HB,
+    HH,
+    HE,
+    MV,
+    NI,
+    NW,
+    RP,
+    SL,
+    SN,
+    ST,
+    SH,
+    TH;
 
     public static Bundesland parse(String raw) {
         if (raw == null || raw.isBlank()) {
@@ -32,9 +46,10 @@ public enum Bundesland {
             case "ST", "SACHSEN-ANHALT" -> ST;
             case "SH", "SCHLESWIG-HOLSTEIN" -> SH;
             case "TH", "THÜRINGEN", "THUERINGEN" -> TH;
-            default -> throw new IllegalArgumentException(
-                    "BUNDESLAND must be a German state code (BW, BY, BE, BB, HB, HH, HE, MV, NI, NW, RP, SL, SN, ST, SH, TH): " + raw);
+            default ->
+                    throw new IllegalArgumentException(
+                            "BUNDESLAND must be a German state code (BW, BY, BE, BB, HB, HH, HE, MV, NI, NW, RP, SL, SN, ST, SH, TH): "
+                                    + raw);
         };
     }
-
 }

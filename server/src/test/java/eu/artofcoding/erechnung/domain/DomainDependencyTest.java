@@ -1,14 +1,15 @@
 package eu.artofcoding.erechnung.domain;
 
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
+// id: ADR-0001
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 
 class DomainDependencyTest {
 
@@ -21,11 +22,11 @@ class DomainDependencyTest {
             for (var file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
                 var text = Files.readString(file);
                 if (text.contains("eu.artofcoding.erechnung.application")) {
-                    offenders.add(domain.getParent().relativize(file).toString().replace('\\', '/'));
+                    offenders.add(
+                            domain.getParent().relativize(file).toString().replace('\\', '/'));
                 }
             }
         }
         assertEquals(List.of(), offenders);
     }
-
 }

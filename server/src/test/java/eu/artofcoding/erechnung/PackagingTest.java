@@ -1,8 +1,10 @@
 package eu.artofcoding.erechnung;
 
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
+// id: ADR-0008
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -10,39 +12,41 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.jar.JarFile;
 import java.util.stream.Stream;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class PackagingTest {
 
-    private static final List<String> INSTRUCTION_PATHS = List.of(
-            "/.claude/",
-            "/AGENTS.md",
-            "/CLAUDE.md",
-            "/ANALYSIS.md",
-            "/.cursor/",
-            "/.cursorrules",
-            "/docs/");
+    private static final List<String> INSTRUCTION_PATHS =
+            List.of(
+                    "/.claude/",
+                    "/AGENTS.md",
+                    "/CLAUDE.md",
+                    "/ANALYSIS.md",
+                    "/.cursor/",
+                    "/.cursorrules",
+                    "/docs/");
 
-    private static final List<String> JAR_EXCLUDES = List.of(
-            "docs/**",
-            ".claude/**",
-            "AGENTS.md",
-            "CLAUDE.md",
-            "ANALYSIS.md",
-            ".cursor/**",
-            ".cursorrules");
+    private static final List<String> JAR_EXCLUDES =
+            List.of(
+                    "docs/**",
+                    ".claude/**",
+                    "AGENTS.md",
+                    "CLAUDE.md",
+                    "ANALYSIS.md",
+                    ".cursor/**",
+                    ".cursorrules");
 
-    private static final List<String> IMAGE_EXCLUDES = List.of(
-            ".claude",
-            "AGENTS.md",
-            "CLAUDE.md",
-            "ANALYSIS.md",
-            ".cursor",
-            ".cursorrules",
-            "docs");
+    private static final List<String> IMAGE_EXCLUDES =
+            List.of(
+                    ".claude",
+                    "AGENTS.md",
+                    "CLAUDE.md",
+                    "ANALYSIS.md",
+                    ".cursor",
+                    ".cursorrules",
+                    "docs");
 
     @Test
     @DisplayName("gitignore ignores private files and tracks instruction files")
@@ -60,7 +64,8 @@ class PackagingTest {
 
     @Test
     @DisplayName("the JAR task excludes docs and instruction files")
-    void should_exclude_docs_and_instruction_files_when_jar_task_is_configured() throws IOException {
+    void should_exclude_docs_and_instruction_files_when_jar_task_is_configured()
+            throws IOException {
         var gradle = Files.readString(root().resolve("build.gradle.kts"));
         for (var pattern : JAR_EXCLUDES) {
             assertTrue(gradle.contains("\"" + pattern + "\""), pattern);
@@ -88,10 +93,11 @@ class PackagingTest {
         var jar = shadowJar();
         assertTrue(Files.isRegularFile(jar), "shadow JAR is missing");
         try (var archive = new JarFile(jar.toFile())) {
-            var forbidden = archive.stream()
-                    .map(entry -> entry.getName())
-                    .filter(PackagingTest::isInstructionOrDocs)
-                    .toList();
+            var forbidden =
+                    archive.stream()
+                            .map(entry -> entry.getName())
+                            .filter(PackagingTest::isInstructionOrDocs)
+                            .toList();
             assertEquals(List.of(), forbidden);
         }
     }
@@ -105,13 +111,14 @@ class PackagingTest {
         Files.writeString(source.resolve("index.md"), "# Invoice guide\n\n- Check a PDF\n");
         Files.writeString(source.resolve("notes.md"), "A separate page.\n");
 
-        var process = new ProcessBuilder(
-                "python3",
-                root().resolve("scripts/render-docs.py").toString(),
-                source.toString(),
-                output.toString())
-                .redirectErrorStream(true)
-                .start();
+        var process =
+                new ProcessBuilder(
+                                "python3",
+                                root().resolve("scripts/render-docs.py").toString(),
+                                source.toString(),
+                                output.toString())
+                        .redirectErrorStream(true)
+                        .start();
         var log = new String(process.getInputStream().readAllBytes());
         assertEquals(0, process.waitFor(), log);
 
@@ -142,11 +149,13 @@ class PackagingTest {
             return libs.resolve("erechnung-missing.jar");
         }
         try (Stream<Path> files = Files.list(libs)) {
-            return files
-                    .filter(path -> {
-                        var name = path.getFileName().toString();
-                        return name.startsWith("erechnung-") && name.endsWith(".jar") && !name.contains("-original");
-                    })
+            return files.filter(
+                            path -> {
+                                var name = path.getFileName().toString();
+                                return name.startsWith("erechnung-")
+                                        && name.endsWith(".jar")
+                                        && !name.contains("-original");
+                            })
                     .findFirst()
                     .orElse(libs.resolve("erechnung-missing.jar"));
         }
@@ -158,7 +167,8 @@ class PackagingTest {
             dir = dir.getParent();
         }
         if (dir == null) {
-            throw new IllegalStateException("repository root not found from " + Path.of("").toAbsolutePath());
+            throw new IllegalStateException(
+                    "repository root not found from " + Path.of("").toAbsolutePath());
         }
         return dir;
     }

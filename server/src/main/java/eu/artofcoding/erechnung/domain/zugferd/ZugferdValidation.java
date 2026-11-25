@@ -1,16 +1,15 @@
 package eu.artofcoding.erechnung.domain.zugferd;
 
 import eu.artofcoding.erechnung.domain.InvoiceException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.mustangproject.validator.ZUGFeRDValidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-
 /**
- * Runs the Mustang ZUGFeRD / Factur-X validator on a PDF or an XML file.
- * Notices are kept in the report and do not fail the check. Errors do.
+ * Runs the Mustang ZUGFeRD / Factur-X validator on a PDF or an XML file. Notices are kept in the
+ * report and do not fail the check. Errors do.
  */
 public final class ZugferdValidation {
 
@@ -35,7 +34,8 @@ public final class ZugferdValidation {
         }
         if (!validator.wasCompletelyValid()) {
             LOGGER.error("ZUGFeRD validation failed for {}: {}", document, report);
-            throw new InvoiceException("ZUGFeRD validation failed for " + document + ": " + summarize(report));
+            throw new InvoiceException(
+                    "ZUGFeRD validation failed for " + document + ": " + summarize(report));
         }
         LOGGER.info("ZUGFeRD validation succeeded for {}", document);
     }
@@ -50,5 +50,4 @@ public final class ZugferdValidation {
         }
         return compact.substring(0, MESSAGE_LIMIT) + "...";
     }
-
 }

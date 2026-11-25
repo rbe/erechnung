@@ -2,8 +2,6 @@ package eu.artofcoding.erechnung.application.template;
 
 import eu.artofcoding.erechnung.domain.InvoiceException;
 import eu.artofcoding.erechnung.domain.invoice.InvoiceDescription;
-import eu.artofcoding.erechnung.domain.invoice.TemplateFields;
-
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -22,10 +20,9 @@ import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
 /**
- * Fills {@code ${placeholder}} tokens in a LibreOffice Writer template.
- * The template is a zip archive; only {@code content.xml}, {@code styles.xml},
- * and {@code meta.xml} are changed. The {@code mimetype} entry stays stored
- * and uncompressed, which is what Writer expects.
+ * Fills {@code ${placeholder}} tokens in a LibreOffice Writer template. The template is a zip
+ * archive; only {@code content.xml}, {@code styles.xml}, and {@code meta.xml} are changed. The
+ * {@code mimetype} entry stays stored and uncompressed, which is what Writer expects.
  */
 public final class OdtTemplateFiller {
 
@@ -41,14 +38,14 @@ public final class OdtTemplateFiller {
     }
 
     /**
-     * Writes a copy of {@code template} with this invoice's {@code ${...}} tokens filled in.
-     * Each token is replaced from the original template text, so a value that contains
-     * {@code ${...}} stays as text. Every {@code line.*} token must sit in one
-     * {@code table:table-row}; that row is repeated for each invoice line.
+     * Writes a copy of {@code template} with this invoice's {@code ${...}} tokens filled in. Each
+     * token is replaced from the original template text, so a value that contains {@code ${...}}
+     * stays as text. Every {@code line.*} token must sit in one {@code table:table-row}; that row
+     * is repeated for each invoice line.
      *
      * @param template ODT Writer template to read
-     * @param invoice  values that replace the tokens
-     * @param target   filled template; may be the same file as {@code template}
+     * @param invoice values that replace the tokens
+     * @param target filled template; may be the same file as {@code template}
      */
     public static void fill(Path template, InvoiceDescription invoice, Path target) {
         if (template == null || !Files.isRegularFile(template)) {
@@ -68,11 +65,13 @@ public final class OdtTemplateFiller {
             var source = Files.readAllBytes(template);
             var buffer = new ByteArrayOutputStream();
             try (var zis = new ZipInputStream(new ByteArrayInputStream(source));
-                 var zos = new ZipOutputStream(buffer)) {
+                    var zos = new ZipOutputStream(buffer)) {
                 ZipEntry entry;
                 while ((entry = zis.getNextEntry()) != null) {
                     var data = zis.readAllBytes();
-                    var stored = "mimetype".equals(entry.getName()) || entry.getMethod() == ZipEntry.STORED;
+                    var stored =
+                            "mimetype".equals(entry.getName())
+                                    || entry.getMethod() == ZipEntry.STORED;
                     if (isTemplateXml(entry.getName())) {
                         if ("content.xml".equals(entry.getName())) {
                             sawContent = true;
@@ -128,9 +127,9 @@ public final class OdtTemplateFiller {
     }
 
     /**
-     * The one row whose own text contains every {@code ${line.*}} token.
-     * Tokens in two rows, or outside a row, are rejected. Nested rows stay
-     * distinct so an inner row does not count as the outer row.
+     * The one row whose own text contains every {@code ${line.*}} token. Tokens in two rows, or
+     * outside a row, are rejected. Nested rows stay distinct so an inner row does not count as the
+     * outer row.
      */
     private static RowSpan singleLineRow(String xml) {
         var rows = tableRows(xml);
@@ -152,8 +151,8 @@ public final class OdtTemplateFiller {
     }
 
     /**
-     * Match {@code table:table-row} elements by nesting depth. A non-greedy
-     * match would end the outer row at the first nested closing tag.
+     * Match {@code table:table-row} elements by nesting depth. A non-greedy match would end the
+     * outer row at the first nested closing tag.
      */
     private static List<RowSpan> tableRows(String xml) {
         var rows = new ArrayList<RowSpan>();
@@ -254,7 +253,9 @@ public final class OdtTemplateFiller {
     private static RowSpan innermostRow(List<RowSpan> rows, int index) {
         RowSpan best = null;
         for (var row : rows) {
-            if (row.start() <= index && index < row.end() && (best == null || row.start() > best.start())) {
+            if (row.start() <= index
+                    && index < row.end()
+                    && (best == null || row.start() > best.start())) {
                 best = row;
             }
         }
@@ -262,8 +263,8 @@ public final class OdtTemplateFiller {
     }
 
     /**
-     * Replaces each known token in {@code xml} once. Text taken from a value
-     * is not scanned again, so a value cannot expand another placeholder.
+     * Replaces each known token in {@code xml} once. Text taken from a value is not scanned again,
+     * so a value cannot expand another placeholder.
      */
     private static String apply(String xml, Map<String, String> values) {
         rejectUnknownLinePlaceholders(xml, values);
@@ -318,7 +319,8 @@ public final class OdtTemplateFiller {
             var codePoint = value.codePointAt(index);
             if (!isXmlChar(codePoint)) {
                 throw new InvoiceException(
-                        "Invoice text contains a character that is not allowed in XML: U+%04X".formatted(codePoint));
+                        "Invoice text contains a character that is not allowed in XML: U+%04X"
+                                .formatted(codePoint));
             }
             switch (codePoint) {
                 case '&' -> escaped.append("&amp;");
@@ -334,17 +336,20 @@ public final class OdtTemplateFiller {
     }
 
     /**
-     * XML 1.0 Char production. Tab, newline, and carriage return are allowed;
-     * the other C0 controls are not.
+     * XML 1.0 Char production. Tab, newline, and carriage return are allowed; the other C0 controls
+     * are not.
      */
     private static boolean isXmlChar(int codePoint) {
-        return codePoint == 0x9 || codePoint == 0xA || codePoint == 0xD
+        return codePoint == 0x9
+                || codePoint == 0xA
+                || codePoint == 0xD
                 || (codePoint >= 0x20 && codePoint <= 0xD7FF)
                 || (codePoint >= 0xE000 && codePoint <= 0xFFFD)
                 || (codePoint >= 0x10000 && codePoint <= 0x10FFFF);
     }
 
-    private static void writeEntry(ZipOutputStream zos, String name, byte[] data, boolean stored) throws IOException {
+    private static void writeEntry(ZipOutputStream zos, String name, byte[] data, boolean stored)
+            throws IOException {
         var out = new ZipEntry(name);
         if (stored) {
             out.setMethod(ZipEntry.STORED);
@@ -362,7 +367,5 @@ public final class OdtTemplateFiller {
         return crc.getValue();
     }
 
-    private record RowSpan(int start, int end) {
-    }
-
+    private record RowSpan(int start, int end) {}
 }

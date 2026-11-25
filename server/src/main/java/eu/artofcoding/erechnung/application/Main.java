@@ -1,20 +1,19 @@
 package eu.artofcoding.erechnung.application;
 
 import eu.artofcoding.erechnung.application.http.InvoiceHttpServer;
+import eu.artofcoding.erechnung.domain.InvoiceException;
 import eu.artofcoding.erechnung.domain.impl.Domain;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.concurrent.Callable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import eu.artofcoding.erechnung.domain.InvoiceException;
 import picocli.CommandLine;
 import picocli.CommandLine.ArgGroup;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Spec;
-
-import java.io.IOException;
-import java.nio.file.Path;
-import java.util.concurrent.Callable;
 
 @Command(name = "ERechnung", mixinStandardHelpOptions = true, version = "1.0.0")
 public class Main implements Callable<Integer> {
@@ -39,8 +38,7 @@ public class Main implements Callable<Integer> {
     @ArgGroup(exclusive = false)
     private ServeParameters serveParameters;
 
-    @Spec
-    private CommandSpec spec;
+    @Spec private CommandSpec spec;
 
     private InvoiceHttpServer server;
 
@@ -80,7 +78,8 @@ public class Main implements Callable<Integer> {
             return 2;
         }
         if (selected > 1) {
-            report("Choose one operation: create (-p), extract (-x), check (-k), PDF/A (-a), Writer template (-w), or HTTP (--serve).");
+            report(
+                    "Choose one operation: create (-p), extract (-x), check (-k), PDF/A (-a), Writer template (-w), or HTTP (--serve).");
             return 2;
         }
         if (serveParameters != null) {
@@ -89,8 +88,10 @@ public class Main implements Callable<Integer> {
         try {
             var domain = new Domain();
             if (createZugferdPdfParameters != null) {
-                domain.createZugferdPdf(createZugferdPdfParameters.tenantId,
-                        createZugferdPdfParameters.customerId, createZugferdPdfParameters.invoiceId);
+                domain.createZugferdPdf(
+                        createZugferdPdfParameters.tenantId,
+                        createZugferdPdfParameters.customerId,
+                        createZugferdPdfParameters.invoiceId);
             } else if (extractZugferdPdfParameters != null) {
                 if (!domain.extractZugferdXml(extractZugferdPdfParameters.invoicePdf)) {
                     return 1;
@@ -101,10 +102,14 @@ public class Main implements Callable<Integer> {
                     return 1;
                 }
             } else if (fromTemplateParameters != null) {
-                new TemplateInvoiceService().createValidatedZugferdPdf(
-                        fromTemplateParameters.json, fromTemplateParameters.template, fromTemplateParameters.output);
+                new TemplateInvoiceService()
+                        .createValidatedZugferdPdf(
+                                fromTemplateParameters.json,
+                                fromTemplateParameters.template,
+                                fromTemplateParameters.output);
             } else {
-                domain.convertPdfToPdfA(convertPdfAParameters.sourcePdf, convertPdfAParameters.targetPdf);
+                domain.convertPdfToPdfA(
+                        convertPdfAParameters.sourcePdf, convertPdfAParameters.targetPdf);
             }
         } catch (InvoiceException | IllegalStateException | IllegalArgumentException e) {
             LOGGER.debug("Command failed", e);
@@ -115,9 +120,7 @@ public class Main implements Callable<Integer> {
         return 0;
     }
 
-    /**
-     * Serves the invoice operations until the process is stopped. The API has no credentials.
-     */
+    /** Serves the invoice operations until the process is stopped. The API has no credentials. */
     private int serve() {
         var host = serveParameters.host;
         var port = serveParameters.port;
@@ -138,10 +141,14 @@ public class Main implements Callable<Integer> {
         }
         LOGGER.info("Serving the invoice API at http://{}:{}/", host, server.port());
         var running = server;
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            LOGGER.info("Stopping the invoice API");
-            running.close();
-        }, "erechnung-http-stop"));
+        Runtime.getRuntime()
+                .addShutdownHook(
+                        new Thread(
+                                () -> {
+                                    LOGGER.info("Stopping the invoice API");
+                                    running.close();
+                                },
+                                "erechnung-http-stop"));
         try {
             running.await();
         } catch (InterruptedException e) {
@@ -157,66 +164,104 @@ public class Main implements Callable<Integer> {
 
     static class CreateZugferdPdfParameters {
 
-        @Option(names = {"-p", "--pdf"}, description = "Create ZUGFeRD-PDF", required = true)
+        @Option(
+                names = {"-p", "--pdf"},
+                description = "Create ZUGFeRD-PDF",
+                required = true)
         private boolean createZugferdPdf;
 
-        @Option(names = {"-t", "--tenant"}, description = "Tenant ID", required = true)
+        @Option(
+                names = {"-t", "--tenant"},
+                description = "Tenant ID",
+                required = true)
         private String tenantId;
 
-        @Option(names = {"-c", "--customer"}, description = "Customer ID", required = true)
+        @Option(
+                names = {"-c", "--customer"},
+                description = "Customer ID",
+                required = true)
         private String customerId;
 
-        @Option(names = {"-i", "--invoice"}, description = "Invoice ID", required = true)
+        @Option(
+                names = {"-i", "--invoice"},
+                description = "Invoice ID",
+                required = true)
         private String invoiceId;
-
     }
 
     static class ExtractZugferdPdfParameters {
 
-        @Option(names = {"-x", "--xml"}, description = "Extract ZUGFeRD-XML from PDF", required = true)
+        @Option(
+                names = {"-x", "--xml"},
+                description = "Extract ZUGFeRD-XML from PDF",
+                required = true)
         private boolean extractZugferdXml;
 
-        @Option(names = {"-f", "--file"}, description = "ZUGFeRD-PDF to extract XML", required = true)
+        @Option(
+                names = {"-f", "--file"},
+                description = "ZUGFeRD-PDF to extract XML",
+                required = true)
         private Path invoicePdf;
-
     }
 
     static class CheckZugferdPdfParameters {
 
-        @Option(names = {"-k", "--check"}, description = "Check ZUGFeRD-PDF (PDF/A-3 and EN 16931). Exits with code 1 when invalid.", required = true)
+        @Option(
+                names = {"-k", "--check"},
+                description =
+                        "Check ZUGFeRD-PDF (PDF/A-3 and EN 16931). Exits with code 1 when invalid.",
+                required = true)
         private Path invoicePdf;
-
     }
 
     static class FromTemplateParameters {
 
-        @Option(names = {"-w", "--writer"}, description = "Create a validated ZUGFeRD PDF from a Writer template and JSON", required = true)
+        @Option(
+                names = {"-w", "--writer"},
+                description = "Create a validated ZUGFeRD PDF from a Writer template and JSON",
+                required = true)
         private boolean writer;
 
-        @Option(names = {"-j", "--json"}, description = "Invoice JSON (buyer, seller, lines, totals, tax, dates)", required = true)
+        @Option(
+                names = {"-j", "--json"},
+                description = "Invoice JSON (buyer, seller, lines, totals, tax, dates)",
+                required = true)
         private Path json;
 
-        @Option(names = {"-d", "--odt"}, description = "LibreOffice Writer template (.odt)", required = true)
+        @Option(
+                names = {"-d", "--odt"},
+                description = "LibreOffice Writer template (.odt)",
+                required = true)
         private Path template;
 
-        @Option(names = {"-u", "--output"}, description = "Validated ZUGFeRD PDF to write", required = true)
+        @Option(
+                names = {"-u", "--output"},
+                description = "Validated ZUGFeRD PDF to write",
+                required = true)
         private Path output;
-
     }
 
     static class ConvertPdfAParameters {
 
-        @Option(names = {"-a", "--pdfa"}, description = "Convert PDF to PDF/A-3B", required = true)
+        @Option(
+                names = {"-a", "--pdfa"},
+                description = "Convert PDF to PDF/A-3B",
+                required = true)
         private Path sourcePdf;
 
-        @Option(names = {"-o", "--out"}, description = "Output PDF/A file", required = false)
+        @Option(
+                names = {"-o", "--out"},
+                description = "Output PDF/A file",
+                required = false)
         private Path targetPdf;
-
     }
 
     static class ServeParameters {
 
-        @Option(names = {"-s", "--serve"}, description = "Serve the invoice operations over HTTP", required = true)
+        @Option(
+                names = {"-s", "--serve"},
+                description = "Serve the invoice operations over HTTP",
+                required = true)
         private boolean serve;
 
         @Option(names = "--port", description = "HTTP port (default ${DEFAULT-VALUE})")
@@ -224,7 +269,5 @@ public class Main implements Callable<Integer> {
 
         @Option(names = "--host", description = "Bind address (default ${DEFAULT-VALUE})")
         private String host = "127.0.0.1";
-
     }
-
 }

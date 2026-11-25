@@ -12,6 +12,8 @@ jacoco = "0.8.16"
 versions-plugin = "0.52.0"
 shadow = "8.3.11"
 graalvm = "1.1.14"
+spotless = "8.11.0"
+checkstyle = "14.4.0"
 
 [libraries]
 mustang-library = { module = "org.mustangproject:library", version.ref = "mustang" }
@@ -34,3 +36,4 @@ log4j-to-slf4j = { module = "org.apache.logging.log4j:log4j-to-slf4j", version.r
 versions = { id = "com.github.ben-manes.versions", version.ref = "versions-plugin" }
 shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }
 graalvm = { id = "org.graalvm.buildtools.native", version.ref = "graalvm" }
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }

@@ -1,8 +1,6 @@
 package eu.artofcoding.erechnung.domain.data;
 
-/**
- * Column titles of the tenant workbook. One workbook belongs to one tenant.
- */
+/** Column titles of the tenant workbook. One workbook belongs to one tenant. */
 public final class ExcelColumns {
 
     public static final String MANDANT = "MANDANT";
@@ -50,5 +48,4 @@ public final class ExcelColumns {
     private ExcelColumns() {
         throw new AssertionError();
     }
-
 }

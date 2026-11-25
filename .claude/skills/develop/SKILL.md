@@ -1,64 +1,42 @@
 ---
 name: develop
-description: Use when writing or changing Java, the CLI, Excel mapping, logging, Javadoc, or Gradle build files.
+description: Implements a closed slice plan with its tests, using the installed language skill for the files in hand. Use after plan, or when a request names a source file, a failing test, or a defect row of the roadmap. A fix starts here.
 ---
 
-# Develop
+The general rules in `CLAUDE.md` apply.
 
-Log only through `org.slf4j` and `log4j`, never `System.out` or `System.err`. DEBUG is trace data, INFO lifecycle events, WARN recoverable issues, ERROR failures. Log important operations at those levels.
+<purpose>
+`develop` changes the code and the tests of one slice, and it proves the change with the gates.
+</purpose>
 
-Map Excel cells into the domain model, including differing types and formats. The implemented ZUGFeRD/Factur-X profile is EN 16931. Follow that profile, the XML schema, and its required fields.
+<steps>
+1. Read the history file of the task.
+   If there is none, create the branch of the slice with `git checkout -b <slug>` and ask `record` for a history file.
+   The Plan section is then one sentence that says why `plan` was not invoked.
+   If the slice starts from a proposal, the Plan section cites the proposal id.
+2. Read `docs/skill-index.toon`. Invoke each `language` row whose `files` or `names` match the files in hand.
+   Stop when a file set has no matching row.
+   A document, such as `README.md` or a file under `docs/`, needs no language row.
+3. Read `docs/adr/index.toon`. Open each ADR whose status is `Accepted` and whose `skills` names a skill that this slice uses.
+   In a repository with no `docs/adr/`, read `docs/requirements-index.toon` and run `make req ID=<ids>` for each row that names a part that this slice touches.
+   Stop when the change would break one of them.
+4. If the files in hand have two languages, split them into two disjoint file sets. Finish one set before you edit the other.
+5. Write the change, and write a unit test for each behaviour change.
+   Stop when one target runs both unit tests and integration tests.
+6. Give each test its `id:` line. The test rules of `record` state which id the line names and the form of the line in each language.
+   If a test has no ADR and no requirement row to name, ask `record` where the choice goes, and name the new id.
+7. Compare the change with the general rules on tests, fixtures, methods, and names. Stop when the change breaks one.
+8. Run `make coverage`, then `make test-changed`.
+   `make coverage` writes the coverage map, and `test-changed` selects the tests from that map. A green `test-changed` does not replace `make test`.
+   Stop when the coverage map is missing.
+9. Run `make lint` and `make test`. Stop when either target fails.
+10. If a source or test file changed after the last run of `make coverage`, run `make coverage` again.
+    Stop when `build/coverage/diff.md` is missing.
+    If the change has only test files or documents, the report has no line. Write that in the Develop section.
+11. Ask `record` to write the Develop section.
+</steps>
 
-Define every dependency version in `gradle/libs.versions.toml` (version catalog). Dependency management also includes BOMs and Gradle's resolution strategy. Keep custom tasks in `build.gradle.kts` unless they are large enough for a `buildSrc` plugin.
-
-## CLI
-
-One operation per invocation. Keep commands, options, and help intuitive. Configuration comes from command-line arguments, configuration files, or environment variables.
-
-One Excel workbook belongs to one tenant. Columns `BUNDESLAND`, `USTID`, `LAND`, `ZBED_TAGE`, `ZBED_TEXT`, `KLEINUNTERNEHMER`, and `Nummernkreise` are the invoice contract. `BUNDESLAND` is the tenant's state (`BE`, `NW`, …) and selects which public holidays move the due date. The tool embeds an EN 16931 ZUGFeRD invoice into an existing visual PDF named `{Mandant}{Prefix}{Rechnungsnr}.pdf`.
-
-`erechnung.properties` in the working directory overrides the classpath file:
-
-- `erechnung.book.path` — tenant workbook
-- `erechnung.outboundInvoice.path` — directory of visual PDFs
-
-Create a ZUGFeRD PDF:
-
-```bash
-java -jar build/libs/erechnung-1.0.0.jar -p -t 1 -c 1 -i 567
-```
-
-Check PDF/A-3 and the EN 16931 schematron. Exit code 1 means the file is invalid.
-
-```bash
-java -jar build/libs/erechnung-1.0.0.jar -k invoice.zugferd.pdf
-```
-
-Extract the embedded XML:
-
-```bash
-java -jar build/libs/erechnung-1.0.0.jar -x -f invoice.zugferd.pdf
-```
-
-Convert a PDF to PDF/A-3B:
-
-```bash
-java -jar build/libs/erechnung-1.0.0.jar -a input.pdf -o output.pdf
-```
-
-Writer template: fill a LibreOffice Writer template from invoice JSON, convert it to PDF/A-3 with LibreOffice (`soffice` on `PATH`, or `SOFFICE`), embed Factur-X / ZUGFeRD XML from the same JSON, and validate the PDF. Placeholder names are the constants in `eu.artofcoding.erechnung.domain.invoice.TemplateFields`. Put every `${line.*}` placeholder in one table row. Samples are in `examples/`. LibreOffice is required for this command. Unit tests cover template filling, XML, and validation without installing it.
-
-```bash
-java -jar build/libs/erechnung-1.0.0.jar -w -j examples/invoice.json -d examples/invoice-template.odt -u invoice.pdf
-```
-
-## Code
-
-- Recoverable domain failures throw the unchecked `InvoiceException`. Programming errors stay unchecked. Propagate meaningful exceptions. Do not catch `Exception` or `Throwable` without a good reason.
-- No magic strings or hardcoded file paths in source; use constants or enums.
-- Keep methods short and focused. Prefer a named method to an inline comment.
-- Javadoc public API methods in `domain` and `application`: why and what, not how. Document non-obvious parameters, especially ZUGFeRD profile constraints.
-- Comment only logic that is not self-evident (ZUGFeRD spec workarounds, XML parsing edge cases). Do not comment out code; delete it. Git keeps the history.
-- Handle nulls, empty collections, missing files, and permission errors.
-
-The developer owns application logic (including ZUGFeRD/Factur-X and Excel parsing), the CLI, `build.gradle.kts`, errors, logging, and configuration.
+<rules>
+- The Develop section does not copy the proposal.
+- A method that first rejects bad input and then does one computation does one thing.
+</rules>

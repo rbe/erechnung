@@ -1,14 +1,15 @@
 package eu.artofcoding.erechnung;
 
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
+// id: ADR-0008
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 
 class ContainerImageTest {
 
@@ -37,8 +38,11 @@ class ContainerImageTest {
     void should_prefer_a_native_binary_when_entrypoint_is_read() throws IOException {
         var text = Files.readString(root().resolve("scripts/container-entrypoint.sh"));
         assertTrue(text.contains("/opt/erechnung/erechnung"));
-        assertTrue(text.contains("java -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -jar /opt/erechnung/erechnung.jar"));
-        assertTrue(text.indexOf("/opt/erechnung/erechnung") < text.indexOf("java -XX:+UseSerialGC"));
+        assertTrue(
+                text.contains(
+                        "java -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -jar /opt/erechnung/erechnung.jar"));
+        assertTrue(
+                text.indexOf("/opt/erechnung/erechnung") < text.indexOf("java -XX:+UseSerialGC"));
     }
 
     @Test
@@ -60,35 +64,34 @@ class ContainerImageTest {
 
     @Test
     @DisplayName("publish-container builds with Podman from the existing JAR")
-    void should_build_with_podman_from_the_existing_jar_when_the_makefile_is_read() throws IOException {
+    void should_build_with_podman_from_the_existing_jar_when_the_makefile_is_read()
+            throws IOException {
         var makefile = Files.readString(root().resolve("Makefile"));
-        var image = targetBody(makefile, "image");
-        var publish = targetBody(makefile, "_publish-container");
-        assertTrue(image.contains("podman"));
-        assertTrue(image.contains("Containerfile"));
-        assertTrue(image.contains("build/dist/$(NAME).jar"));
-        assertTrue(image.contains("scripts/container-entrypoint.sh"));
-        assertFalse(image.contains("push"));
-        assertFalse(image.contains("gradlew"));
-        assertFalse(image.contains("assemble"));
-        assertTrue(publish.contains("podman push"));
-        assertFalse(publish.contains("gradlew"));
-        assertFalse(publish.contains("assemble"));
+        var prepare = variableBody(makefile, "IMAGE_PREPARE");
+        assertTrue(makefile.contains("include .claude/skills/github-pipeline/sdlc.mk"));
+        assertTrue(makefile.contains("PUBLISH_PREPARE = $(THIS_MAKE) --no-print-directory image"));
+        assertTrue(prepare.contains("Containerfile"));
+        assertTrue(prepare.contains("build/dist/$(NAME).jar"));
+        assertTrue(prepare.contains("scripts/container-entrypoint.sh"));
+        assertFalse(prepare.contains("push"));
+        assertFalse(prepare.contains("gradlew"));
+        assertFalse(prepare.contains("assemble"));
         assertFalse(makefile.contains("npm"));
         assertFalse(makefile.contains("docker "));
     }
 
-    private static String targetBody(String makefile, String target) {
+    private static String variableBody(String makefile, String name) {
         var body = new StringBuilder();
-        var inTarget = false;
+        var inVariable = false;
         for (var line : makefile.split("\n", -1)) {
-            if (!inTarget) {
-                if (line.equals(target + ":") || line.startsWith(target + ": ")) {
-                    inTarget = true;
+            if (!inVariable) {
+                if (line.startsWith(name + " = ")) {
+                    inVariable = true;
+                    body.append(line).append('\n');
                 }
                 continue;
             }
-            if (!line.isEmpty() && !line.startsWith("\t") && !line.startsWith(" ") && !line.startsWith("#")) {
+            if (!line.startsWith("\t")) {
                 break;
             }
             body.append(line).append('\n');
@@ -102,7 +105,8 @@ class ContainerImageTest {
             dir = dir.getParent();
         }
         if (dir == null) {
-            throw new IllegalStateException("repository root not found from " + Path.of("").toAbsolutePath());
+            throw new IllegalStateException(
+                    "repository root not found from " + Path.of("").toAbsolutePath());
         }
         return dir;
     }

@@ -1,17 +1,6 @@
 package eu.artofcoding.erechnung.application.template;
 
-import eu.artofcoding.erechnung.domain.InvoiceException;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIf;
-import org.junit.jupiter.api.io.TempDir;
-
-import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.time.Duration;
-import java.util.List;
+// id: ADR-0009
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -19,10 +8,21 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import eu.artofcoding.erechnung.domain.InvoiceException;
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIf;
+import org.junit.jupiter.api.io.TempDir;
+
 class LibreOfficeConverterTest {
 
-    @TempDir
-    Path tempDir;
+    @TempDir Path tempDir;
 
     @Test
     @DisplayName("reads the PDF a stand-in converter writes for --outdir")
@@ -33,7 +33,9 @@ class LibreOfficeConverterTest {
         var script = tempDir.resolve("soffice-stub.sh");
         var fixture = Path.of(getClass().getResource("/EmptyPDF.pdf").toURI());
         SampleOdt.write(odt);
-        Files.writeString(script, """
+        Files.writeString(
+                script,
+                """
                 #!/bin/sh
                 printf '%%s\\n' "$@" > "%s"
                 outdir=
@@ -49,12 +51,16 @@ class LibreOfficeConverterTest {
                 base=$(basename "$last" .odt)
                 cp "%s" "$outdir/$base.pdf"
                 exit 0
-                """.formatted(args, fixture));
+                """
+                        .formatted(args, fixture));
         script.toFile().setExecutable(true);
 
         new LibreOfficeConverter(script.toString()).convert(odt, target);
 
-        assertEquals("%PDF", new String(Files.readAllBytes(target), StandardCharsets.ISO_8859_1).substring(0, 4));
+        assertEquals(
+                "%PDF",
+                new String(Files.readAllBytes(target), StandardCharsets.ISO_8859_1)
+                        .substring(0, 4));
         var recorded = Files.readString(args);
         assertTrue(recorded.contains("--headless"));
         assertTrue(recorded.contains(LibreOfficeConverter.PDF_A3_FILTER));
@@ -70,8 +76,12 @@ class LibreOfficeConverterTest {
         Files.writeString(script, "#!/bin/sh\nexit 1\n");
         script.toFile().setExecutable(true);
 
-        var error = assertThrows(InvoiceException.class,
-                () -> new LibreOfficeConverter(script.toString()).convert(odt, tempDir.resolve("out.pdf")));
+        var error =
+                assertThrows(
+                        InvoiceException.class,
+                        () ->
+                                new LibreOfficeConverter(script.toString())
+                                        .convert(odt, tempDir.resolve("out.pdf")));
 
         assertTrue(error.getMessage().contains("exit 1"), error.getMessage());
     }
@@ -84,8 +94,12 @@ class LibreOfficeConverterTest {
         SampleOdt.write(odt);
         Files.writeString(command, "#!/bin/sh\nexit 0\n");
 
-        var error = assertThrows(InvoiceException.class,
-                () -> new LibreOfficeConverter(command.toString()).convert(odt, tempDir.resolve("out.pdf")));
+        var error =
+                assertThrows(
+                        InvoiceException.class,
+                        () ->
+                                new LibreOfficeConverter(command.toString())
+                                        .convert(odt, tempDir.resolve("out.pdf")));
 
         assertTrue(error.getMessage().contains("LibreOffice executable cannot be run: " + command));
     }
@@ -99,8 +113,12 @@ class LibreOfficeConverterTest {
         Files.writeString(script, "#!/bin/sh\nexit 0\n");
         script.toFile().setExecutable(true);
 
-        var error = assertThrows(InvoiceException.class,
-                () -> new LibreOfficeConverter(script.toString()).convert(odt, tempDir.resolve("out.pdf")));
+        var error =
+                assertThrows(
+                        InvoiceException.class,
+                        () ->
+                                new LibreOfficeConverter(script.toString())
+                                        .convert(odt, tempDir.resolve("out.pdf")));
 
         assertTrue(error.getMessage().contains("did not produce a PDF"));
     }
@@ -127,8 +145,12 @@ class LibreOfficeConverterTest {
         SampleOdt.write(odt);
         assertTrue(Files.isExecutable(dir));
 
-        var error = assertThrows(InvoiceException.class,
-                () -> new LibreOfficeConverter(dir.toString()).convert(odt, tempDir.resolve("out.pdf")));
+        var error =
+                assertThrows(
+                        InvoiceException.class,
+                        () ->
+                                new LibreOfficeConverter(dir.toString())
+                                        .convert(odt, tempDir.resolve("out.pdf")));
 
         assertTrue(error.getMessage().contains("cannot be run"), error.getMessage());
     }
@@ -136,7 +158,10 @@ class LibreOfficeConverterTest {
     @Test
     @DisplayName("SOFFICE must be a regular executable file")
     void should_reject_when_soffice_env_is_a_directory() {
-        var error = assertThrows(InvoiceException.class, () -> LibreOfficeConverter.resolveDefault("/usr/bin", "/usr/bin"));
+        var error =
+                assertThrows(
+                        InvoiceException.class,
+                        () -> LibreOfficeConverter.resolveDefault("/usr/bin", "/usr/bin"));
 
         assertTrue(error.getMessage().contains("SOFFICE is not an executable"), error.getMessage());
     }
@@ -155,7 +180,9 @@ class LibreOfficeConverterTest {
             Files.writeString(real, "#!/bin/sh\nexit 0\n");
             real.toFile().setExecutable(true);
 
-            assertEquals(real.toString(), LibreOfficeConverter.firstOnPath(File.pathSeparator + bin, List.of(probeName)));
+            assertEquals(
+                    real.toString(),
+                    LibreOfficeConverter.firstOnPath(File.pathSeparator + bin, List.of(probeName)));
             assertNull(LibreOfficeConverter.firstOnPath(File.pathSeparator, List.of(probeName)));
         } finally {
             Files.deleteIfExists(cwdProbe);
@@ -168,17 +195,23 @@ class LibreOfficeConverterTest {
         var pidFile = tempDir.resolve("pid");
         var script = tempDir.resolve("sleep.sh");
         var odt = tempDir.resolve("invoice.odt");
-        Files.writeString(script, """
+        Files.writeString(
+                script,
+                """
                 #!/bin/sh
                 echo $$ > "%s"
                 exec sleep 30
-                """.formatted(pidFile));
+                """
+                        .formatted(pidFile));
         script.toFile().setExecutable(true);
         SampleOdt.write(odt);
 
-        var error = assertThrows(InvoiceException.class,
-                () -> new LibreOfficeConverter(script.toString(), Duration.ofSeconds(1))
-                        .convert(odt, tempDir.resolve("out.pdf")));
+        var error =
+                assertThrows(
+                        InvoiceException.class,
+                        () ->
+                                new LibreOfficeConverter(script.toString(), Duration.ofSeconds(1))
+                                        .convert(odt, tempDir.resolve("out.pdf")));
 
         assertTrue(error.getMessage().contains("timed out"), error.getMessage());
         assertTrue(Files.isRegularFile(pidFile));
@@ -194,5 +227,4 @@ class LibreOfficeConverterTest {
             return false;
         }
     }
-
 }

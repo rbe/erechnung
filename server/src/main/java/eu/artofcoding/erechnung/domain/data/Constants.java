@@ -10,9 +10,7 @@ public final class Constants {
 
     public static final String TAX_ZERO = "Z";
 
-    /**
-     * Sentence required on a German small-business invoice (§ 19 UStG).
-     */
+    /** Sentence required on a German small-business invoice (§ 19 UStG). */
     public static final String SMALL_BUSINESS_EXEMPTION =
             "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.";
 
@@ -21,5 +19,4 @@ public final class Constants {
     private Constants() {
         throw new AssertionError();
     }
-
 }

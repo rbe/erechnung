@@ -1,3 +1,4 @@
+// id: ADR-0007
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ErechnungClient, ErechnungClientError } from "../dist/client/src/index.js";

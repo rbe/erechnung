@@ -1,19 +1,19 @@
 package eu.artofcoding.erechnung;
 
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
-import java.nio.file.Files;
-import java.nio.file.Path;
+// id: ADR-0008
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
 class DocsRenderTest {
 
-    @TempDir
-    Path tempDir;
+    @TempDir Path tempDir;
 
     @Test
     @DisplayName("Markdown links, code, and lists stay in the rendered HTML")
@@ -21,7 +21,9 @@ class DocsRenderTest {
         var source = tempDir.resolve("docs");
         var output = tempDir.resolve("html");
         Files.createDirectories(source);
-        Files.writeString(source.resolve("index.md"), """
+        Files.writeString(
+                source.resolve("index.md"),
+                """
                 # Guide
 
                 See [pipeline-rules.md](pipeline-rules.md) and `make test`.
@@ -37,13 +39,14 @@ class DocsRenderTest {
                 A **bold** word, an *italic* word, and __also bold__.
                 """);
 
-        var process = new ProcessBuilder(
-                "python3",
-                root().resolve("scripts/render-docs.py").toString(),
-                source.toString(),
-                output.toString())
-                .redirectErrorStream(true)
-                .start();
+        var process =
+                new ProcessBuilder(
+                                "python3",
+                                root().resolve("scripts/render-docs.py").toString(),
+                                source.toString(),
+                                output.toString())
+                        .redirectErrorStream(true)
+                        .start();
         var log = new String(process.getInputStream().readAllBytes());
         assertEquals(0, process.waitFor(), log);
 
@@ -68,15 +71,18 @@ class DocsRenderTest {
         var source = tempDir.resolve("emphasis");
         var output = tempDir.resolve("emphasis-html");
         Files.createDirectories(source);
-        Files.writeString(source.resolve("note.md"), "Keep `*literal*` and write *slanted* **thick** text.\n");
+        Files.writeString(
+                source.resolve("note.md"),
+                "Keep `*literal*` and write *slanted* **thick** text.\n");
 
-        var process = new ProcessBuilder(
-                "python3",
-                root().resolve("scripts/render-docs.py").toString(),
-                source.toString(),
-                output.toString())
-                .redirectErrorStream(true)
-                .start();
+        var process =
+                new ProcessBuilder(
+                                "python3",
+                                root().resolve("scripts/render-docs.py").toString(),
+                                source.toString(),
+                                output.toString())
+                        .redirectErrorStream(true)
+                        .start();
         var log = new String(process.getInputStream().readAllBytes());
         assertEquals(0, process.waitFor(), log);
 
@@ -92,9 +98,9 @@ class DocsRenderTest {
             dir = dir.getParent();
         }
         if (dir == null) {
-            throw new IllegalStateException("repository root not found from " + Path.of("").toAbsolutePath());
+            throw new IllegalStateException(
+                    "repository root not found from " + Path.of("").toAbsolutePath());
         }
         return dir;
     }
-
 }

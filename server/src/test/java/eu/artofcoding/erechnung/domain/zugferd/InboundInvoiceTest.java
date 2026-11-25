@@ -1,25 +1,29 @@
 package eu.artofcoding.erechnung.domain.zugferd;
 
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
-import java.nio.file.Files;
-import java.nio.file.Path;
+// id: ADR-0002
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
 class InboundInvoiceTest {
 
-    @TempDir
-    Path tempDir;
+    @TempDir Path tempDir;
 
     @Test
     @DisplayName("the checked-in sample invoice passes EN 16931")
     void should_pass_check_when_sample_zugferd_pdf_is_read() {
-        var outcome = new InboundInvoice(Path.of("server/src/test/resources/invoice-pdfs/152567.zugferd.pdf")).checkZugferdInvoice();
+        var outcome =
+                new InboundInvoice(
+                                Path.of(
+                                        "server/src/test/resources/invoice-pdfs/152567.zugferd.pdf"))
+                        .checkZugferdInvoice();
 
         assertTrue(outcome.valid(), outcome.report());
     }
@@ -27,7 +31,9 @@ class InboundInvoiceTest {
     @Test
     @DisplayName("A PDF without ZUGFeRD data fails the check")
     void should_fail_check_when_pdf_has_no_invoice() {
-        var outcome = new InboundInvoice(Path.of("server/src/test/resources/EmptyPDF.pdf")).checkZugferdInvoice();
+        var outcome =
+                new InboundInvoice(Path.of("server/src/test/resources/EmptyPDF.pdf"))
+                        .checkZugferdInvoice();
         assertFalse(outcome.valid());
     }
 
@@ -36,8 +42,14 @@ class InboundInvoiceTest {
     void should_reject_when_invoice_pdf_is_missing() {
         var missing = Path.of("server/src/test/resources/invoice-pdfs/does-not-exist.pdf");
 
-        var check = assertThrows(IllegalArgumentException.class, () -> new InboundInvoice(missing).checkZugferdInvoice());
-        var extract = assertThrows(IllegalArgumentException.class, () -> new InboundInvoice(missing).extractZugferdXml());
+        var check =
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> new InboundInvoice(missing).checkZugferdInvoice());
+        var extract =
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> new InboundInvoice(missing).extractZugferdXml());
 
         assertTrue(check.getMessage().contains("not found"));
         assertTrue(extract.getMessage().contains("not found"));
@@ -62,5 +74,4 @@ class InboundInvoiceTest {
         var xml = Files.readString(tempDir.resolve("152567.zugferd.zugferd.xml"));
         assertTrue(xml.contains("CrossIndustryInvoice"));
     }
-
 }

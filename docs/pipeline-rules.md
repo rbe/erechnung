@@ -1,14 +1,14 @@
 # Pipeline rules
 
-The shared part is the same in every repository. Change it everywhere or nowhere. This repository's facts go under "This repository" and "Divergences".
+The shared part is the same in every repository. Change it everywhere or nowhere. This repository's facts go under "This repository" and "Divergences". The Node 24 line is the Node template only. A Gradle project uses the JDK in its template. A project diverges by toolchain and writes that down.
 
 ## Shared rules
 
-The Makefile is the interface. A laptop and CI run the same targets, and a target does the same thing in both places. The workflow calls `make` and moves artifacts. It holds no other logic. Podman is the only container engine. The toolchain runs in a pinned image, so the host needs make, Podman, git, and gh.
+The Make contract is the project-setup skill. Make is the only interface. A person or an agent does the work through Make. `help` is the default goal. A target does the same thing on a laptop and in CI. The required targets are `setup`, `build`, `test`, `editorconfig`, `format`, `lint`, `integration`, and `coverage`. `test-changed` comes with the include. It is not a CI target. Set `TEST_CHANGED_CMD` before the include. Add `docs` only when this repository renders docs, and `login` when it publishes an image. `format` and `lint` run the one existing formatter and the one existing linter the language skill names. `coverage` writes `build/coverage/diff.md` for the lines this change touched. It does not apply a repository-wide percentage. Gradle, npm, Podman, python, and tar run inside those targets. CI runs those same targets.
 
-`sdlc.mk` at the repository root is the shared makefile. It is byte-identical to the canonical copy. The project Makefile sets `IMAGE`, `PACKAGE`, and `KEEP_VERSIONS`, includes `sdlc.mk`, and defines the project targets.
+The GitHub contract is the github-pipeline skill. Podman is the only container engine. The toolchain runs in a pinned image, so the host needs make, Podman, and git. The GitHub CLI runs in Podman, in the image of `make gh-image`. The Node template pins Node 24. A Gradle project uses the JDK in its template. A project diverges by toolchain and writes that down. The project Makefile sets `IMAGE`, `PACKAGE`, and `KEEP_VERSIONS`, includes `.claude/skills/github-pipeline/sdlc.mk` before any target, and defines the project targets. That include already provides `help`, so this repository leaves `project.mk` out. There is no root copy of `sdlc.mk`.
 
-There is one workflow, `.github/workflows/ci.yml`. Jobs, in order: `setup`, then `build`, `test`, and `docs` beside each other, then `publish-container` (needs `build` and `test`), then `report`. A repository that ships a release asset adds `publish-github`, which also needs `build` and `test`. Each job runs the make target with its name. `.github/workflows/publish-client.yml` publishes `@rbe/erechnung-client` and is not a job in that workflow.
+There is one workflow, `.github/workflows/ci.yml`. A step is a checkout, an artifact upload or download, or `run: make <target>`. Jobs, in order: `setup`, then `build` and `test` beside each other (and `docs`, only when the repository renders docs), then `publish-container` (needs `build` and `test`), then `report`. A repository that releases a JAR adds `publish-github`, which also needs `build` and `test`. Each job runs the make target with its name.
 
 `publish-*` runs on a push to the default branch and when `workflow_dispatch` selects it. A tag push does not start a run. Any other branch runs through `report` and does not publish. A manual publish runs `build` and `test` first. In-progress runs are cancelled only off the default branch.
 
@@ -18,7 +18,7 @@ Every upload sets `retention-days`: 1 for intermediates, 14 for `report` and ren
 
 `report` is last. It still runs when an earlier job fails or is skipped. It writes `build/report/index.md`.
 
-Packages and images contain the tested build only. `.containerignore` keeps out `.claude/`, `.cursor/`, `AGENTS.md`, `CLAUDE.md`, and `docs/`.
+Packages and images contain the tested build only: a binary or a container image. `.containerignore` keeps out `.claude/`, `CLAUDE.md`, `docs/`, and `data/`. Example data ships only from `examples/` when the path and the name say it is an example.
 
 ## This repository
 
@@ -43,5 +43,6 @@ Each entry names the shared rule, what differs, and why.
 - Rule: the toolchain runs in a pinned image, and Gradle may add `setup-gradle` to the workflow. Here: `GRADLE=./gradlew` inside `make setup`, `make build`, and `make test`. The workflow has no Gradle step. The runner is `ubuntu-26.04`, whose default JDK is 25, and the Gradle toolchain selects Java 25. Why: a developer runs the same targets. The wrapper already produces the tested JAR. The runtime image stays Eclipse Temurin 25 JRE.
 - Rule: the workflow may log in to the registry in its own run step. Here: `make login` reads `REGISTRY_USER` and `REGISTRY_TOKEN` and runs `podman login ghcr.io`. Why: the workflow only checks out, moves artifacts, and calls `make`.
 - Rule: a repository that ships a release adds `publish-github`. Here: `publish-github` creates the `MAJOR.MINOR.PATCH-run` release and uploads the staged shadow JAR. Why: the product is delivered as that JAR and as the container image.
+- Rule: the Java formatter is google-java-format. Here: Spotless runs google-java-format in its AOSP style, with a four-space indent. Why: the code already used a four-space indent, and the AOSP style keeps most lines unchanged.
 - Rule: pass the tested image between jobs when the image is the build output. Here: `publish-container` builds the image from the tested JAR in `build/dist`. Why: the `Containerfile` installs fonts and the entrypoint, and Gradle does not run in the image. The entrypoint runs `/opt/erechnung/erechnung` when that file is executable, and otherwise `java -jar /opt/erechnung/erechnung.jar`.
 - Rule: the first runtime is the image the `Containerfile` builds. Here: that image is `docker.io/library/eclipse-temurin:25-jre`, not a GraalVM native binary. Why: `nativeCompile` needs a GraalVM JDK, a C toolchain, and reachability metadata for Mustang, Apache POI, and the PDF libraries. Toolchain detection stays off so a JAR build does not download GraalVM.

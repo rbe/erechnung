@@ -1,9 +1,5 @@
 package eu.artofcoding.erechnung.domain.zugferd;
 
-import eu.artofcoding.erechnung.domain.data.Bundesland;
-
-import java.util.Map;
-
 import static eu.artofcoding.erechnung.domain.data.ExcelColumns.ANSCHRIFT;
 import static eu.artofcoding.erechnung.domain.data.ExcelColumns.ANSPRECHPARTNER;
 import static eu.artofcoding.erechnung.domain.data.ExcelColumns.BIC;
@@ -18,9 +14,23 @@ import static eu.artofcoding.erechnung.domain.data.ExcelColumns.STEUERNR;
 import static eu.artofcoding.erechnung.domain.data.ExcelColumns.USTID;
 import static eu.artofcoding.erechnung.domain.data.ExcelLookup.tenantData;
 
-record Tenant(String id, String name, String address, String zip, String city, String country,
-              Bundesland bundesland, String contact, String taxId, String vatId, String iban, String bic,
-              boolean smallBusiness) {
+import eu.artofcoding.erechnung.domain.data.Bundesland;
+import java.util.Map;
+
+record Tenant(
+        String id,
+        String name,
+        String address,
+        String zip,
+        String city,
+        String country,
+        Bundesland bundesland,
+        String contact,
+        String taxId,
+        String vatId,
+        String iban,
+        String bic,
+        boolean smallBusiness) {
 
     static Tenant of(String tenantId) {
         return fromRow(tenantId, tenantData(tenantId));
@@ -41,8 +51,7 @@ record Tenant(String id, String name, String address, String zip, String city, S
                 blankToNull(tenant.get(USTID)),
                 requireText(tenant.get(IBAN), IBAN),
                 requireText(tenant.get(BIC), BIC),
-                smallBusinessFlag != null && smallBusinessFlag.equalsIgnoreCase("J")
-        );
+                smallBusinessFlag != null && smallBusinessFlag.equalsIgnoreCase("J"));
     }
 
     private static String requireText(String value, String field) {
@@ -58,5 +67,4 @@ record Tenant(String id, String name, String address, String zip, String city, S
         }
         return value;
     }
-
 }

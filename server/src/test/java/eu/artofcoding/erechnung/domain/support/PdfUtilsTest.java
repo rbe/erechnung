@@ -1,5 +1,19 @@
 package eu.artofcoding.erechnung.domain.support;
 
+// id: ADR-0002
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -11,27 +25,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.Set;
-import java.util.stream.Collectors;
-
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 class PdfUtilsTest {
 
     private static final String KEYWORDS = "Rechnung, ZUGFeRD";
 
     private static final byte[] PREVIOUS_TARGET = "previous-output".getBytes();
 
-    @TempDir
-    Path tempDir;
+    @TempDir Path tempDir;
 
     @Test
     @DisplayName("A plain PDF is converted to PDF/A-3B")
@@ -56,7 +56,9 @@ class PdfUtilsTest {
         var target = tempDir.resolve("existing.pdf");
         Files.write(target, PREVIOUS_TARGET);
 
-        var error = assertThrows(IllegalStateException.class, () -> PdfUtils.convertToPdfA(source, target));
+        var error =
+                assertThrows(
+                        IllegalStateException.class, () -> PdfUtils.convertToPdfA(source, target));
 
         assertTrue(error.getMessage().startsWith("PDF is not PDF/A-3B"));
         assertArrayEquals(PREVIOUS_TARGET, Files.readAllBytes(target));
@@ -69,7 +71,9 @@ class PdfUtilsTest {
         var source = pdfWithUnembeddedFont("unembedded.pdf");
         var target = tempDir.resolve("missing.pdf");
 
-        var error = assertThrows(IllegalStateException.class, () -> PdfUtils.convertToPdfA(source, target));
+        var error =
+                assertThrows(
+                        IllegalStateException.class, () -> PdfUtils.convertToPdfA(source, target));
 
         assertTrue(error.getMessage().startsWith("PDF is not PDF/A-3B"));
         assertFalse(Files.exists(target));
@@ -82,7 +86,9 @@ class PdfUtilsTest {
         var source = pdfWithUnembeddedFont("invoice.pdf");
         var original = Files.readAllBytes(source);
 
-        var error = assertThrows(IllegalStateException.class, () -> PdfUtils.convertToPdfA(source, source));
+        var error =
+                assertThrows(
+                        IllegalStateException.class, () -> PdfUtils.convertToPdfA(source, source));
 
         assertTrue(error.getMessage().startsWith("PDF is not PDF/A-3B"));
         assertArrayEquals(original, Files.readAllBytes(source));
@@ -162,5 +168,4 @@ class PdfUtilsTest {
             return paths.map(path -> path.getFileName().toString()).collect(Collectors.toSet());
         }
     }
-
 }

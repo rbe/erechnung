@@ -1,58 +1,65 @@
 package eu.artofcoding.erechnung;
 
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.util.ArrayList;
-import java.util.HexFormat;
-import java.util.List;
-import java.util.Set;
-import java.util.regex.Pattern;
+// id: ADR-0008
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
 class PipelineWorkflowTest {
 
-    private static final String SDLC_SHA256 = "45c6cf23664d030c61f0fedd2d0639cd9dc2dc7bb03c14167dce61fed9d495d6";
+    private static final String SDLC_MK = ".claude/skills/github-pipeline/sdlc.mk";
 
-    private static final List<String> JOBS = List.of(
-            "setup",
-            "build",
-            "test",
-            "docs",
-            "publish-container",
-            "publish-github",
-            "report");
+    private static final List<String> JOBS =
+            List.of(
+                    "setup",
+                    "build",
+                    "test",
+                    "docs",
+                    "publish-container",
+                    "publish-github",
+                    "report");
 
-    private static final Set<String> MAKE_RUNS = Set.of(
-            "make cleanup-actions-artifacts",
-            "make setup",
-            "make build",
-            "make test",
-            "make docs",
-            "make publish-container",
-            "make cleanup-container-versions",
-            "make publish-github",
-            "make cleanup-github-releases",
-            "make login",
-            "make report");
+    private static final Set<String> MAKE_RUNS =
+            Set.of(
+                    "make cleanup-actions-artifacts",
+                    "make setup",
+                    "make build",
+                    "make editorconfig",
+                    "make format",
+                    "make lint",
+                    "make test",
+                    "make integration",
+                    "make coverage",
+                    "make docs",
+                    "make publish-container",
+                    "make cleanup-container-versions",
+                    "make publish-github",
+                    "make cleanup-github-releases",
+                    "make login",
+                    "make report");
 
-    private static final List<String> ALLOWED_ACTIONS = List.of(
-            "actions/checkout@",
-            "actions/upload-artifact@",
-            "actions/download-artifact@");
+    private static final List<String> ALLOWED_ACTIONS =
+            List.of("actions/checkout@", "actions/upload-artifact@", "actions/download-artifact@");
 
     private static final Pattern JOB_KEY = Pattern.compile("^  [a-z0-9-]+:$");
 
     @Test
-    @DisplayName("The application pipeline stays in ci.yml and the client publishes from its own workflow")
-    void should_keep_the_application_pipeline_separate_from_the_client_workflow_when_workflows_are_listed() throws IOException {
+    @DisplayName(
+            "The application pipeline stays in ci.yml and the client publishes from its own workflow")
+    void
+            should_keep_the_application_pipeline_separate_from_the_client_workflow_when_workflows_are_listed()
+                    throws IOException {
         try (var files = Files.list(root().resolve(".github/workflows"))) {
             var names = files.map(path -> path.getFileName().toString()).sorted().toList();
             assertEquals(List.of("ci.yml", "publish-client.yml"), names);
@@ -71,7 +78,8 @@ class PipelineWorkflowTest {
     void should_list_pipeline_jobs_in_order_when_workflow_is_read() throws IOException {
         var yaml = workflow();
         assertEquals(JOBS, jobNames(yaml));
-        assertFalse(jobBody(yaml, "setup").lines().anyMatch(line -> line.trim().startsWith("needs:")));
+        assertFalse(
+                jobBody(yaml, "setup").lines().anyMatch(line -> line.trim().startsWith("needs:")));
         assertTrue(jobBody(yaml, "build").contains("needs: setup"));
         assertTrue(jobBody(yaml, "test").contains("needs: setup"));
         assertFalse(jobBody(yaml, "test").contains("needs: build"));
@@ -79,25 +87,39 @@ class PipelineWorkflowTest {
         assertTrue(jobBody(yaml, "docs").contains("needs: setup"));
         assertTrue(jobBody(yaml, "publish-container").contains("needs: [build, test]"));
         assertTrue(jobBody(yaml, "publish-github").contains("needs: [build, test]"));
-        assertTrue(jobBody(yaml, "report").contains(
-                "needs: [setup, build, test, docs, publish-container, publish-github]"));
+        assertTrue(
+                jobBody(yaml, "report")
+                        .contains(
+                                "needs: [setup, build, test, docs, publish-container, publish-github]"));
     }
 
     @Test
-    @DisplayName("sdlc.mk is the shared makefile, byte for byte")
-    void should_match_the_shared_sdlc_makefile_when_the_file_is_hashed() throws Exception {
-        var digest = MessageDigest.getInstance("SHA-256");
-        digest.update(Files.readAllBytes(root().resolve("sdlc.mk")));
-        assertEquals(SDLC_SHA256, HexFormat.of().formatHex(digest.digest()));
+    @DisplayName("The Makefile includes the installed sdlc.mk and keeps no root copy")
+    void should_include_the_installed_sdlc_makefile_when_the_makefile_is_read() throws Exception {
+        assertFalse(Files.exists(root().resolve("sdlc.mk")));
+        assertTrue(Files.exists(root().resolve(SDLC_MK)));
 
         var makefile = Files.readString(root().resolve("Makefile"));
-        assertTrue(makefile.indexOf("include sdlc.mk") < makefile.indexOf("setup:"));
+        assertTrue(makefile.contains("include " + SDLC_MK));
+        assertFalse(makefile.contains("include sdlc.mk"));
+        assertFalse(makefile.contains("project.mk"));
+        assertTrue(makefile.indexOf("include " + SDLC_MK) < makefile.indexOf("publish-github:"));
         assertTrue(makefile.contains("IMAGE_NAME ?= ghcr.io/$(OWNER)/$(NAME)"));
         assertTrue(makefile.contains("PACKAGE ?= $(OWNER)/$(NAME)"));
         assertTrue(makefile.contains("OWNER ?= rbe"));
         assertTrue(makefile.contains("NAME ?= erechnung"));
-        assertFalse(makefile.contains("publish-version.sh"));
-        assertFalse(makefile.contains("cleanup-published.py"));
+        for (var target :
+                List.of(
+                        "setup",
+                        "build",
+                        "test",
+                        "lint",
+                        "format",
+                        "login",
+                        "image",
+                        "publish-container")) {
+            assertFalse(makefile.lines().anyMatch(line -> line.startsWith(target + ":")), target);
+        }
         assertFalse(makefile.lines().anyMatch(line -> line.startsWith("package:")));
         assertFalse(makefile.lines().anyMatch(line -> line.startsWith("all:")));
         assertFalse(makefile.lines().anyMatch(line -> line.equals("publish:")));
@@ -107,7 +129,11 @@ class PipelineWorkflowTest {
     @DisplayName("A run step is make")
     void should_limit_run_steps_to_make_when_workflow_is_read() throws IOException {
         var yaml = workflow();
-        var runs = yaml.lines().map(PipelineWorkflowTest::normalize).filter(line -> line.startsWith("run:")).toList();
+        var runs =
+                yaml.lines()
+                        .map(PipelineWorkflowTest::normalize)
+                        .filter(line -> line.startsWith("run:"))
+                        .toList();
         assertFalse(runs.isEmpty());
         for (var run : runs) {
             assertTrue(MAKE_RUNS.contains(run.substring("run: ".length())), run);
@@ -115,7 +141,8 @@ class PipelineWorkflowTest {
         assertEquals(1, runs.stream().filter(line -> line.equals("run: make login")).count());
         assertFalse(yaml.contains("podman login"));
         assertFalse(yaml.contains("printf"));
-        for (var line : yaml.lines().map(String::trim).filter(item -> item.startsWith("uses:")).toList()) {
+        for (var line :
+                yaml.lines().map(String::trim).filter(item -> item.startsWith("uses:")).toList()) {
             assertTrue(ALLOWED_ACTIONS.stream().anyMatch(line::contains), line);
         }
         assertFalse(yaml.contains("actions/setup-java@"));
@@ -157,20 +184,33 @@ class PipelineWorkflowTest {
     void should_delete_old_artifacts_before_upload_when_setup_is_read() throws IOException {
         var setup = jobBody(workflow(), "setup");
         assertTrue(setup.contains("actions: write"));
-        assertTrue(lineIndex(setup, "run: make cleanup-actions-artifacts") < lineIndex(setup, "run: make setup"));
-        assertTrue(lineIndex(setup, "run: make cleanup-actions-artifacts") < setup.indexOf("actions/upload-artifact@"));
-        assertTrue(stepForRun(setup, "run: make cleanup-actions-artifacts").contains("GH_TOKEN: ${{ github.token }}"));
+        assertTrue(
+                lineIndex(setup, "run: make cleanup-actions-artifacts")
+                        < lineIndex(setup, "run: make setup"));
+        assertTrue(
+                lineIndex(setup, "run: make cleanup-actions-artifacts")
+                        < setup.indexOf("actions/upload-artifact@"));
+        assertTrue(
+                stepForRun(setup, "run: make cleanup-actions-artifacts")
+                        .contains("GH_TOKEN: ${{ github.token }}"));
         assertTrue(setup.contains("run: make setup"));
         assertTrue(jobBody(workflow(), "build").contains("run: make build"));
         assertTrue(jobBody(workflow(), "test").contains("run: make test"));
         assertFalse(workflow().contains("setup-gradle"));
         assertFalse(workflow().contains("gradlew"));
-        assertEquals(7, workflow().lines().filter(line -> line.trim().equals("runs-on: ubuntu-26.04")).count());
+        assertEquals(
+                7,
+                workflow()
+                        .lines()
+                        .filter(line -> line.trim().equals("runs-on: ubuntu-26.04"))
+                        .count());
     }
 
     @Test
-    @DisplayName("publish jobs run on the default branch or a manual dispatch and need the tested JAR")
-    void should_limit_publish_to_the_default_branch_or_dispatch_when_workflow_is_read() throws IOException {
+    @DisplayName(
+            "publish jobs run on the default branch or a manual dispatch and need the tested JAR")
+    void should_limit_publish_to_the_default_branch_or_dispatch_when_workflow_is_read()
+            throws IOException {
         var yaml = workflow();
         var header = yaml.substring(0, yaml.indexOf("\njobs:"));
         assertTrue(header.contains("push:"));
@@ -182,7 +222,9 @@ class PipelineWorkflowTest {
         assertFalse(yaml.contains("sha-"));
         assertFalse(yaml.contains("VERSION:"));
         assertEquals(1, yaml.split("IMAGE: ghcr.io/rbe/erechnung", -1).length - 1);
-        assertTrue(header.contains("SDLC_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}"));
+        assertTrue(
+                header.contains(
+                        "SDLC_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}"));
         assertTrue(header.contains("cancel-in-progress:"));
         assertTrue(header.contains("github.event.repository.default_branch"));
 
@@ -213,35 +255,25 @@ class PipelineWorkflowTest {
         assertTrue(container.contains("run: make login"));
         assertTrue(container.contains("REGISTRY_USER: ${{ github.actor }}"));
         assertTrue(container.contains("REGISTRY_TOKEN: ${{ github.token }}"));
-        assertTrue(lineIndex(container, "run: make login") < lineIndex(container, "run: make publish-container"));
+        assertTrue(
+                lineIndex(container, "run: make login")
+                        < lineIndex(container, "run: make publish-container"));
     }
 
     @Test
     @DisplayName("publish recipes push the staged JAR and do not rebuild it with Gradle")
     void should_publish_the_staged_jar_when_the_makefile_is_read() throws IOException {
         var makefile = Files.readString(root().resolve("Makefile"));
-        var login = targetBody(makefile, "login");
-        var image = targetBody(makefile, "image");
-        var container = targetBody(makefile, "_publish-container");
+        var prepare = variableBody(makefile, "IMAGE_PREPARE");
         var github = targetBody(makefile, "_publish-github");
-        assertTrue(login.contains("REGISTRY_USER"));
-        assertTrue(login.contains("REGISTRY_TOKEN"));
-        assertTrue(login.contains("podman login ghcr.io"));
-        assertFalse(login.contains("gradlew"));
-        assertTrue(image.contains("podman"));
-        assertTrue(image.contains("Containerfile"));
-        assertTrue(image.contains("build/dist/$(NAME).jar"));
-        assertFalse(image.contains("push"));
-        assertFalse(image.contains("gradlew"));
-        assertTrue(container.contains("build/publish-version.txt"));
-        assertTrue(container.contains("podman push"));
-        assertTrue(container.contains("publish-tags"));
-        assertFalse(container.contains("latest"));
-        assertFalse(container.contains("gradlew"));
-        assertFalse(container.contains("assemble"));
-        assertFalse(container.contains("sha-"));
-        assertTrue(github.contains("gh release upload"));
-        assertTrue(github.contains("gh release create"));
+        assertTrue(makefile.contains("PUBLISH_IMAGE = 1"));
+        assertTrue(makefile.contains("PUBLISH_PREPARE = $(THIS_MAKE) --no-print-directory image"));
+        assertTrue(prepare.contains("build/dist/$(NAME).jar"));
+        assertTrue(prepare.contains("Containerfile"));
+        assertFalse(prepare.contains("push"));
+        assertFalse(prepare.contains("gradlew"));
+        assertTrue(github.contains("release upload"));
+        assertTrue(github.contains("release create"));
         assertTrue(github.contains("build/dist/$(NAME).jar"));
         assertFalse(github.contains("gradlew"));
         assertFalse(github.contains("assemble"));
@@ -251,23 +283,34 @@ class PipelineWorkflowTest {
 
     @Test
     @DisplayName("cleanup follows a successful publish and report stays last")
-    void should_prune_older_publishes_only_after_the_publish_step_succeeds_when_workflow_is_read() throws IOException {
+    void should_prune_older_publishes_only_after_the_publish_step_succeeds_when_workflow_is_read()
+            throws IOException {
         var yaml = workflow();
         assertEquals(1, countExact(yaml, "run: make cleanup-container-versions"));
         assertEquals(1, countExact(yaml, "run: make cleanup-github-releases"));
         var container = jobBody(yaml, "publish-container");
         var github = jobBody(yaml, "publish-github");
         var report = jobBody(yaml, "report");
-        assertTrue(lineIndex(container, "run: make publish-container")
-                < lineIndex(container, "run: make cleanup-container-versions"));
-        assertTrue(lineIndex(container, "run: make cleanup-container-versions") < lineIndex(container, "if: always()"));
-        assertTrue(lineIndex(github, "run: make publish-github")
-                < lineIndex(github, "run: make cleanup-github-releases"));
-        assertTrue(lineIndex(github, "run: make cleanup-github-releases") < lineIndex(github, "if: always()"));
+        assertTrue(
+                lineIndex(container, "run: make publish-container")
+                        < lineIndex(container, "run: make cleanup-container-versions"));
+        assertTrue(
+                lineIndex(container, "run: make cleanup-container-versions")
+                        < lineIndex(container, "if: always()"));
+        assertTrue(
+                lineIndex(github, "run: make publish-github")
+                        < lineIndex(github, "run: make cleanup-github-releases"));
+        assertTrue(
+                lineIndex(github, "run: make cleanup-github-releases")
+                        < lineIndex(github, "if: always()"));
         assertFalse(stepForRun(container, "run: make cleanup-container-versions").contains("if:"));
         assertFalse(stepForRun(github, "run: make cleanup-github-releases").contains("if:"));
-        assertTrue(stepForRun(container, "run: make cleanup-container-versions").contains("GH_TOKEN: ${{ github.token }}"));
-        assertTrue(stepForRun(github, "run: make cleanup-github-releases").contains("GH_TOKEN: ${{ github.token }}"));
+        assertTrue(
+                stepForRun(container, "run: make cleanup-container-versions")
+                        .contains("GH_TOKEN: ${{ github.token }}"));
+        assertTrue(
+                stepForRun(github, "run: make cleanup-github-releases")
+                        .contains("GH_TOKEN: ${{ github.token }}"));
         assertFalse(report.contains("cleanup-container-versions"));
         assertFalse(report.contains("cleanup-github-releases"));
         assertEquals("report", JOBS.get(JOBS.size() - 1));
@@ -278,7 +321,7 @@ class PipelineWorkflowTest {
         assertFalse(report.contains("needs.test.result == 'success'"));
         assertFalse(report.contains("needs.publish-container.result == 'success'"));
         assertFalse(report.contains("needs.publish-github.result == 'success'"));
-        var shared = Files.readString(root().resolve("sdlc.mk"));
+        var shared = Files.readString(root().resolve(SDLC_MK));
         assertTrue(shared.contains("A missing GHCR package (HTTP 404) is an empty list"));
         assertTrue(shared.contains("next-lower run"));
         assertTrue(shared.contains("a v* tag is a version, not a build release"));
@@ -293,7 +336,9 @@ class PipelineWorkflowTest {
             }
             var block = new StringBuilder();
             for (var j = i; j < lines.length; j++) {
-                if (j > i && (lines[j].trim().startsWith("- uses:") || JOB_KEY.matcher(lines[j]).matches())) {
+                if (j > i
+                        && (lines[j].trim().startsWith("- uses:")
+                                || JOB_KEY.matcher(lines[j]).matches())) {
                     break;
                 }
                 block.append(lines[j]).append('\n');
@@ -392,6 +437,25 @@ class PipelineWorkflowTest {
         return body.toString();
     }
 
+    private static String variableBody(String makefile, String name) {
+        var body = new StringBuilder();
+        var inVariable = false;
+        for (var line : makefile.split("\n", -1)) {
+            if (!inVariable) {
+                if (line.startsWith(name + " = ")) {
+                    inVariable = true;
+                    body.append(line).append('\n');
+                }
+                continue;
+            }
+            if (!line.startsWith("\t")) {
+                break;
+            }
+            body.append(line).append('\n');
+        }
+        return body.toString();
+    }
+
     private static String targetBody(String makefile, String target) {
         var body = new StringBuilder();
         var inTarget = false;
@@ -402,7 +466,10 @@ class PipelineWorkflowTest {
                 }
                 continue;
             }
-            if (!line.isEmpty() && !line.startsWith("\t") && !line.startsWith(" ") && !line.startsWith("#")) {
+            if (!line.isEmpty()
+                    && !line.startsWith("\t")
+                    && !line.startsWith(" ")
+                    && !line.startsWith("#")) {
                 break;
             }
             body.append(line).append('\n');
@@ -416,7 +483,8 @@ class PipelineWorkflowTest {
             dir = dir.getParent();
         }
         if (dir == null) {
-            throw new IllegalStateException("repository root not found from " + Path.of("").toAbsolutePath());
+            throw new IllegalStateException(
+                    "repository root not found from " + Path.of("").toAbsolutePath());
         }
         return dir;
     }

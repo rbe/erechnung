@@ -1,5 +1,8 @@
 package eu.artofcoding.erechnung.domain.impl;
 
+import static eu.artofcoding.erechnung.domain.data.ExcelLookup.Types.INVOICES;
+import static eu.artofcoding.erechnung.domain.data.ExcelLookup.numberRange;
+
 import eu.artofcoding.erechnung.domain.support.Configuration;
 import eu.artofcoding.erechnung.domain.support.IOUtils;
 import eu.artofcoding.erechnung.domain.support.PdfUtils;
@@ -7,18 +10,14 @@ import eu.artofcoding.erechnung.domain.zugferd.InboundInvoice;
 import eu.artofcoding.erechnung.domain.zugferd.OutboundInvoice;
 import eu.artofcoding.erechnung.domain.zugferd.ValidationOutcome;
 import eu.artofcoding.erechnung.domain.zugferd.ZugferdValidation;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.regex.Pattern;
-
-import static eu.artofcoding.erechnung.domain.data.ExcelLookup.Types.INVOICES;
-import static eu.artofcoding.erechnung.domain.data.ExcelLookup.numberRange;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class Domain {
 
@@ -28,7 +27,8 @@ public final class Domain {
 
     private static Path outboundInvoicePdfPath(String tenantId, String invoiceId) {
         if (invoiceId == null || !ALPHANUMERIC_PATTERN.matcher(invoiceId).matches()) {
-            throw new IllegalArgumentException("Invalid invoiceId: Potential path traversal attempt");
+            throw new IllegalArgumentException(
+                    "Invalid invoiceId: Potential path traversal attempt");
         }
         var filename = "%s%s.pdf".formatted(numberRange(INVOICES, tenantId), invoiceId);
         Path basePath = Configuration.outboundInvoicePath().toAbsolutePath().normalize();
@@ -40,10 +40,10 @@ public final class Domain {
     }
 
     /**
-     * Embeds an EN 16931 invoice for {@code invoiceId} into the visual PDF
-     * {@code {number range}{invoiceId}.pdf} under the configured outbound directory.
-     * The target file is replaced only after the staged PDF passes validation.
-     * A failure leaves an existing target file unchanged.
+     * Embeds an EN 16931 invoice for {@code invoiceId} into the visual PDF {@code {number
+     * range}{invoiceId}.pdf} under the configured outbound directory. The target file is replaced
+     * only after the staged PDF passes validation. A failure leaves an existing target file
+     * unchanged.
      *
      * @return the ZUGFeRD PDF written beside that visual PDF
      */
@@ -91,7 +91,11 @@ public final class Domain {
 
     private static void moveIntoPlace(Path staging, Path target) throws IOException {
         try {
-            Files.move(staging, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            Files.move(
+                    staging,
+                    target,
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE);
         } catch (AtomicMoveNotSupportedException e) {
             Files.move(staging, target, StandardCopyOption.REPLACE_EXISTING);
         }
@@ -129,5 +133,4 @@ public final class Domain {
         PdfUtils.convertToPdfA(sourcePdf, targetPdf);
         return targetPdf;
     }
-
 }

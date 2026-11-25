@@ -8,20 +8,18 @@ import eu.artofcoding.erechnung.domain.invoice.InvoiceJson;
 import eu.artofcoding.erechnung.domain.support.PdfUtils;
 import eu.artofcoding.erechnung.domain.zugferd.TemplateZugferdExporter;
 import eu.artofcoding.erechnung.domain.zugferd.ZugferdValidation;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
- * One-shot creation of a validated ZUGFeRD PDF: fill a Writer template from
- * JSON, convert it with LibreOffice, embed Factur-X XML from the same JSON,
- * and validate the result. The Excel command in {@link eu.artofcoding.erechnung.domain.impl.Domain}
- * is unchanged.
+ * One-shot creation of a validated ZUGFeRD PDF: fill a Writer template from JSON, convert it with
+ * LibreOffice, embed Factur-X XML from the same JSON, and validate the result. The Excel command in
+ * {@link eu.artofcoding.erechnung.domain.impl.Domain} is unchanged.
  */
 public final class TemplateInvoiceService {
 
@@ -41,8 +39,8 @@ public final class TemplateInvoiceService {
     }
 
     /**
-     * Writes {@code output} only after Mustang reports the staged PDF valid.
-     * An existing file at {@code output} is left in place when an earlier step fails.
+     * Writes {@code output} only after Mustang reports the staged PDF valid. An existing file at
+     * {@code output} is left in place when an earlier step fails.
      */
     public void createValidatedZugferdPdf(Path json, Path template, Path output) {
         LOGGER.info("Creating validated ZUGFeRD PDF from {} and {}", json, template);
@@ -90,7 +88,11 @@ public final class TemplateInvoiceService {
 
     private static void moveIntoPlace(Path staging, Path output) throws IOException {
         try {
-            Files.move(staging, output, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            Files.move(
+                    staging,
+                    output,
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE);
         } catch (AtomicMoveNotSupportedException e) {
             Files.move(staging, output, StandardCopyOption.REPLACE_EXISTING);
         }
@@ -106,5 +108,4 @@ public final class TemplateInvoiceService {
             LOGGER.warn("Could not delete {}", path, e);
         }
     }
-
 }

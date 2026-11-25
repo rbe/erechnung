@@ -1,5 +1,13 @@
 package eu.artofcoding.erechnung.application.template;
 
+// id: ADR-0009
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import eu.artofcoding.erechnung.domain.InvoiceException;
 import eu.artofcoding.erechnung.domain.invoice.Buyer;
 import eu.artofcoding.erechnung.domain.invoice.InvoiceDescription;
@@ -8,12 +16,6 @@ import eu.artofcoding.erechnung.domain.invoice.InvoiceJsonTest;
 import eu.artofcoding.erechnung.domain.invoice.InvoiceLine;
 import eu.artofcoding.erechnung.domain.invoice.Seller;
 import eu.artofcoding.erechnung.domain.invoice.TemplateFields;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
-
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -23,17 +25,15 @@ import java.util.List;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
-
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class OdtTemplateFillerTest {
 
-    @TempDir
-    Path tempDir;
+    @TempDir Path tempDir;
 
     @Test
     @DisplayName("replaces scalar placeholders and keeps the ODT mimetype stored")
@@ -53,7 +53,8 @@ class OdtTemplateFillerTest {
             assertTrue(content.contains("Kunde GmbH"));
             assertTrue(content.contains("238.00"));
             assertTrue(content.contains("Beratung"));
-            assertFalse(content.contains(TemplateFields.placeholder(TemplateFields.INVOICE_NUMBER)));
+            assertFalse(
+                    content.contains(TemplateFields.placeholder(TemplateFields.INVOICE_NUMBER)));
             assertFalse(content.contains(TemplateFields.placeholder(TemplateFields.LINE_NAME)));
         }
     }
@@ -64,13 +65,30 @@ class OdtTemplateFillerTest {
         var template = tempDir.resolve("template.odt");
         var filled = tempDir.resolve("filled.odt");
         SampleOdt.write(template);
-        var invoice = new InvoiceDescription("RE-2", LocalDate.parse("2026-03-01"),
-                LocalDate.parse("2026-02-01"), LocalDate.parse("2026-02-28"), LocalDate.parse("2026-03-15"),
-                "EUR", seller(), buyer(),
-                List.of(
-                        new InvoiceLine(BigDecimal.ONE, "Beratung", "", new BigDecimal("100.00"), new BigDecimal("19")),
-                        new InvoiceLine(new BigDecimal("3"), "Workshop", "", new BigDecimal("50.00"), new BigDecimal("19"))),
-                null);
+        var invoice =
+                new InvoiceDescription(
+                        "RE-2",
+                        LocalDate.parse("2026-03-01"),
+                        LocalDate.parse("2026-02-01"),
+                        LocalDate.parse("2026-02-28"),
+                        LocalDate.parse("2026-03-15"),
+                        "EUR",
+                        seller(),
+                        buyer(),
+                        List.of(
+                                new InvoiceLine(
+                                        BigDecimal.ONE,
+                                        "Beratung",
+                                        "",
+                                        new BigDecimal("100.00"),
+                                        new BigDecimal("19")),
+                                new InvoiceLine(
+                                        new BigDecimal("3"),
+                                        "Workshop",
+                                        "",
+                                        new BigDecimal("50.00"),
+                                        new BigDecimal("19"))),
+                        null);
 
         OdtTemplateFiller.fill(template, invoice, filled);
 
@@ -88,13 +106,34 @@ class OdtTemplateFillerTest {
         var template = tempDir.resolve("template.odt");
         var filled = tempDir.resolve("filled.odt");
         SampleOdt.write(template);
-        var buyer = new Buyer("K-100", "A & B <GmbH>", "Nebenweg 2", "20095", "Hamburg", "DE",
-                "Erika Beispiel", "erika@example.com");
-        var invoice = new InvoiceDescription("RE-3", LocalDate.parse("2026-03-01"),
-                LocalDate.parse("2026-02-01"), LocalDate.parse("2026-02-28"), LocalDate.parse("2026-03-15"),
-                "EUR", seller(), buyer,
-                List.of(new InvoiceLine(BigDecimal.ONE, "Beratung", "", new BigDecimal("100.00"), new BigDecimal("19"))),
-                null);
+        var buyer =
+                new Buyer(
+                        "K-100",
+                        "A & B <GmbH>",
+                        "Nebenweg 2",
+                        "20095",
+                        "Hamburg",
+                        "DE",
+                        "Erika Beispiel",
+                        "erika@example.com");
+        var invoice =
+                new InvoiceDescription(
+                        "RE-3",
+                        LocalDate.parse("2026-03-01"),
+                        LocalDate.parse("2026-02-01"),
+                        LocalDate.parse("2026-02-28"),
+                        LocalDate.parse("2026-03-15"),
+                        "EUR",
+                        seller(),
+                        buyer,
+                        List.of(
+                                new InvoiceLine(
+                                        BigDecimal.ONE,
+                                        "Beratung",
+                                        "",
+                                        new BigDecimal("100.00"),
+                                        new BigDecimal("19"))),
+                        null);
 
         OdtTemplateFiller.fill(template, invoice, filled);
 
@@ -110,7 +149,9 @@ class OdtTemplateFillerTest {
     void should_reject_when_line_placeholder_is_outside_a_table_row() throws Exception {
         var template = tempDir.resolve("template.odt");
         var filled = tempDir.resolve("filled.odt");
-        SampleOdt.write(template, """
+        SampleOdt.write(
+                template,
+                """
                 <?xml version="1.0" encoding="UTF-8"?>
                 <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3">
                   <office:body>
@@ -121,8 +162,14 @@ class OdtTemplateFillerTest {
                 </office:document-content>
                 """);
 
-        var error = assertThrows(InvoiceException.class,
-                () -> OdtTemplateFiller.fill(template, InvoiceJson.read(InvoiceJsonTest.sample()), filled));
+        var error =
+                assertThrows(
+                        InvoiceException.class,
+                        () ->
+                                OdtTemplateFiller.fill(
+                                        template,
+                                        InvoiceJson.read(InvoiceJsonTest.sample()),
+                                        filled));
 
         assertTrue(error.getMessage().contains("table:table-row"));
     }
@@ -133,8 +180,17 @@ class OdtTemplateFillerTest {
         var template = tempDir.resolve("template.odt");
         var filled = tempDir.resolve("filled.odt");
         SampleOdt.write(template);
-        var invoice = invoice(sellerNamed("Shop & Co ${grossTotal}"), buyer(),
-                List.of(new InvoiceLine(BigDecimal.ONE, "Beratung", "", new BigDecimal("100.00"), new BigDecimal("19"))));
+        var invoice =
+                invoice(
+                        sellerNamed("Shop & Co ${grossTotal}"),
+                        buyer(),
+                        List.of(
+                                new InvoiceLine(
+                                        BigDecimal.ONE,
+                                        "Beratung",
+                                        "",
+                                        new BigDecimal("100.00"),
+                                        new BigDecimal("19"))));
 
         OdtTemplateFiller.fill(template, invoice, filled);
 
@@ -151,18 +207,29 @@ class OdtTemplateFillerTest {
     void should_keep_placeholder_text_when_line_value_contains_a_placeholder() throws Exception {
         var template = tempDir.resolve("template.odt");
         var filled = tempDir.resolve("filled.odt");
-        SampleOdt.write(template, document("""
-                <text:p>${seller.iban}</text:p>
-                <table:table>
-                  <table:table-row>
-                    <table:table-cell><text:p>${line.description}</text:p></table:table-cell>
-                  </table:table-row>
-                </table:table>
-                <text:p>${grossTotal}</text:p>
-                """));
-        var invoice = invoice(seller(), buyer(),
-                List.of(new InvoiceLine(BigDecimal.ONE, "Beratung", "Fee & ${seller.iban}",
-                        new BigDecimal("100.00"), new BigDecimal("19"))));
+        SampleOdt.write(
+                template,
+                document(
+                        """
+                        <text:p>${seller.iban}</text:p>
+                        <table:table>
+                          <table:table-row>
+                            <table:table-cell><text:p>${line.description}</text:p></table:table-cell>
+                          </table:table-row>
+                        </table:table>
+                        <text:p>${grossTotal}</text:p>
+                        """));
+        var invoice =
+                invoice(
+                        seller(),
+                        buyer(),
+                        List.of(
+                                new InvoiceLine(
+                                        BigDecimal.ONE,
+                                        "Beratung",
+                                        "Fee & ${seller.iban}",
+                                        new BigDecimal("100.00"),
+                                        new BigDecimal("19"))));
 
         OdtTemplateFiller.fill(template, invoice, filled);
 
@@ -181,8 +248,17 @@ class OdtTemplateFillerTest {
         var template = tempDir.resolve("template.odt");
         var filled = tempDir.resolve("filled.odt");
         SampleOdt.write(template);
-        var invoice = invoice(sellerNamed("Literal ${line.name}"), buyer(),
-                List.of(new InvoiceLine(BigDecimal.ONE, "Beratung", "", new BigDecimal("100.00"), new BigDecimal("19"))));
+        var invoice =
+                invoice(
+                        sellerNamed("Literal ${line.name}"),
+                        buyer(),
+                        List.of(
+                                new InvoiceLine(
+                                        BigDecimal.ONE,
+                                        "Beratung",
+                                        "",
+                                        new BigDecimal("100.00"),
+                                        new BigDecimal("19"))));
 
         OdtTemplateFiller.fill(template, invoice, filled);
 
@@ -199,21 +275,24 @@ class OdtTemplateFillerTest {
     void should_repeat_inner_row_when_line_placeholder_is_in_a_nested_table() throws Exception {
         var template = tempDir.resolve("template.odt");
         var filled = tempDir.resolve("filled.odt");
-        SampleOdt.write(template, document("""
-                <text:p>${invoiceNumber}</text:p>
-                <table:table table:name="Outer">
-                  <table:table-row table:style-name="Outer">
-                    <table:table-cell>
-                      <text:p>OUTER-MARKER</text:p>
-                      <table:table table:name="Inner">
-                        <table:table-row table:style-name="Inner">
-                          <table:table-cell><text:p>${line.name}</text:p></table:table-cell>
-                        </table:table-row>
-                      </table:table>
-                    </table:table-cell>
-                  </table:table-row>
-                </table:table>
-                """));
+        SampleOdt.write(
+                template,
+                document(
+                        """
+                        <text:p>${invoiceNumber}</text:p>
+                        <table:table table:name="Outer">
+                          <table:table-row table:style-name="Outer">
+                            <table:table-cell>
+                              <text:p>OUTER-MARKER</text:p>
+                              <table:table table:name="Inner">
+                                <table:table-row table:style-name="Inner">
+                                  <table:table-cell><text:p>${line.name}</text:p></table:table-cell>
+                                </table:table-row>
+                              </table:table>
+                            </table:table-cell>
+                          </table:table-row>
+                        </table:table>
+                        """));
 
         OdtTemplateFiller.fill(template, twoLines(), filled);
 
@@ -234,20 +313,23 @@ class OdtTemplateFillerTest {
     void should_keep_nested_row_when_line_placeholder_is_on_the_outer_row() throws Exception {
         var template = tempDir.resolve("template.odt");
         var filled = tempDir.resolve("filled.odt");
-        SampleOdt.write(template, document("""
-                <table:table table:name="Outer">
-                  <table:table-row table:style-name="Outer">
-                    <table:table-cell><text:p>${line.name}</text:p></table:table-cell>
-                    <table:table-cell>
-                      <table:table table:name="Inner">
-                        <table:table-row table:style-name="Inner">
-                          <table:table-cell><text:p>NESTED-CELL</text:p></table:table-cell>
-                        </table:table-row>
-                      </table:table>
-                    </table:table-cell>
-                  </table:table-row>
-                </table:table>
-                """));
+        SampleOdt.write(
+                template,
+                document(
+                        """
+                        <table:table table:name="Outer">
+                          <table:table-row table:style-name="Outer">
+                            <table:table-cell><text:p>${line.name}</text:p></table:table-cell>
+                            <table:table-cell>
+                              <table:table table:name="Inner">
+                                <table:table-row table:style-name="Inner">
+                                  <table:table-cell><text:p>NESTED-CELL</text:p></table:table-cell>
+                                </table:table-row>
+                              </table:table>
+                            </table:table-cell>
+                          </table:table-row>
+                        </table:table>
+                        """));
 
         OdtTemplateFiller.fill(template, twoLines(), filled);
 
@@ -267,19 +349,24 @@ class OdtTemplateFillerTest {
     void should_reject_when_a_line_placeholder_is_divided_between_two_rows() throws Exception {
         var template = tempDir.resolve("template.odt");
         var filled = tempDir.resolve("filled.odt");
-        SampleOdt.write(template, document("""
-                <table:table>
-                  <table:table-row>
-                    <table:table-cell><text:p>${line.</text:p></table:table-cell>
-                  </table:table-row>
-                  <table:table-row>
-                    <table:table-cell><text:p>name}</text:p></table:table-cell>
-                  </table:table-row>
-                </table:table>
-                """));
+        SampleOdt.write(
+                template,
+                document(
+                        """
+                        <table:table>
+                          <table:table-row>
+                            <table:table-cell><text:p>${line.</text:p></table:table-cell>
+                          </table:table-row>
+                          <table:table-row>
+                            <table:table-cell><text:p>name}</text:p></table:table-cell>
+                          </table:table-row>
+                        </table:table>
+                        """));
 
-        var error = assertThrows(InvoiceException.class,
-                () -> OdtTemplateFiller.fill(template, twoLines(), filled));
+        var error =
+                assertThrows(
+                        InvoiceException.class,
+                        () -> OdtTemplateFiller.fill(template, twoLines(), filled));
 
         assertTrue(error.getMessage().contains("table:table-row"));
     }
@@ -289,19 +376,24 @@ class OdtTemplateFillerTest {
     void should_reject_when_line_placeholders_are_split_across_two_rows() throws Exception {
         var template = tempDir.resolve("template.odt");
         var filled = tempDir.resolve("filled.odt");
-        SampleOdt.write(template, document("""
-                <table:table>
-                  <table:table-row>
-                    <table:table-cell><text:p>${line.name}</text:p></table:table-cell>
-                  </table:table-row>
-                  <table:table-row>
-                    <table:table-cell><text:p>${line.quantity}</text:p></table:table-cell>
-                  </table:table-row>
-                </table:table>
-                """));
+        SampleOdt.write(
+                template,
+                document(
+                        """
+                        <table:table>
+                          <table:table-row>
+                            <table:table-cell><text:p>${line.name}</text:p></table:table-cell>
+                          </table:table-row>
+                          <table:table-row>
+                            <table:table-cell><text:p>${line.quantity}</text:p></table:table-cell>
+                          </table:table-row>
+                        </table:table>
+                        """));
 
-        var error = assertThrows(InvoiceException.class,
-                () -> OdtTemplateFiller.fill(template, twoLines(), filled));
+        var error =
+                assertThrows(
+                        InvoiceException.class,
+                        () -> OdtTemplateFiller.fill(template, twoLines(), filled));
 
         assertTrue(error.getMessage().contains("table:table-row"));
     }
@@ -312,8 +404,17 @@ class OdtTemplateFillerTest {
         var template = tempDir.resolve("template.odt");
         var filled = tempDir.resolve("filled.odt");
         SampleOdt.write(template);
-        var invoice = invoice(seller(), named("O'Brien"),
-                List.of(new InvoiceLine(BigDecimal.ONE, "Beratung", "", new BigDecimal("100.00"), new BigDecimal("19"))));
+        var invoice =
+                invoice(
+                        seller(),
+                        named("O'Brien"),
+                        List.of(
+                                new InvoiceLine(
+                                        BigDecimal.ONE,
+                                        "Beratung",
+                                        "",
+                                        new BigDecimal("100.00"),
+                                        new BigDecimal("19"))));
 
         OdtTemplateFiller.fill(template, invoice, filled);
 
@@ -331,8 +432,17 @@ class OdtTemplateFillerTest {
         var template = tempDir.resolve("template.odt");
         var filled = tempDir.resolve("filled.odt");
         SampleOdt.write(template);
-        var invoice = invoice(seller(), named("Say \"Hi\""),
-                List.of(new InvoiceLine(BigDecimal.ONE, "Beratung", "", new BigDecimal("100.00"), new BigDecimal("19"))));
+        var invoice =
+                invoice(
+                        seller(),
+                        named("Say \"Hi\""),
+                        List.of(
+                                new InvoiceLine(
+                                        BigDecimal.ONE,
+                                        "Beratung",
+                                        "",
+                                        new BigDecimal("100.00"),
+                                        new BigDecimal("19"))));
 
         OdtTemplateFiller.fill(template, invoice, filled);
 
@@ -351,10 +461,22 @@ class OdtTemplateFillerTest {
         var filled = tempDir.resolve("filled-" + codePoint + ".odt");
         SampleOdt.write(template);
         var name = "A" + Character.toString(codePoint) + "B";
-        var invoice = invoice(seller(), named(name),
-                List.of(new InvoiceLine(BigDecimal.ONE, "Beratung", "", new BigDecimal("100.00"), new BigDecimal("19"))));
+        var invoice =
+                invoice(
+                        seller(),
+                        named(name),
+                        List.of(
+                                new InvoiceLine(
+                                        BigDecimal.ONE,
+                                        "Beratung",
+                                        "",
+                                        new BigDecimal("100.00"),
+                                        new BigDecimal("19"))));
 
-        var error = assertThrows(InvoiceException.class, () -> OdtTemplateFiller.fill(template, invoice, filled));
+        var error =
+                assertThrows(
+                        InvoiceException.class,
+                        () -> OdtTemplateFiller.fill(template, invoice, filled));
 
         assertTrue(error.getMessage().contains("not allowed in XML"));
     }
@@ -364,16 +486,27 @@ class OdtTemplateFillerTest {
     void should_keep_tab_newline_and_carriage_return_when_text_contains_them() throws Exception {
         var template = tempDir.resolve("template.odt");
         var filled = tempDir.resolve("filled.odt");
-        SampleOdt.write(template, document("""
-                <table:table>
-                  <table:table-row>
-                    <table:table-cell><text:p>${line.description}</text:p></table:table-cell>
-                  </table:table-row>
-                </table:table>
-                """));
-        var invoice = invoice(seller(), buyer(),
-                List.of(new InvoiceLine(BigDecimal.ONE, "Beratung", "A\tB\nC\rD",
-                        new BigDecimal("100.00"), new BigDecimal("19"))));
+        SampleOdt.write(
+                template,
+                document(
+                        """
+                        <table:table>
+                          <table:table-row>
+                            <table:table-cell><text:p>${line.description}</text:p></table:table-cell>
+                          </table:table-row>
+                        </table:table>
+                        """));
+        var invoice =
+                invoice(
+                        seller(),
+                        buyer(),
+                        List.of(
+                                new InvoiceLine(
+                                        BigDecimal.ONE,
+                                        "Beratung",
+                                        "A\tB\nC\rD",
+                                        new BigDecimal("100.00"),
+                                        new BigDecimal("19"))));
 
         OdtTemplateFiller.fill(template, invoice, filled);
 
@@ -394,7 +527,8 @@ class OdtTemplateFillerTest {
             assertEquals(ZipEntry.STORED, zip.getEntry("mimetype").getMethod());
             var content = content(zip);
             assertTrue(content.contains("RE-100"));
-            assertFalse(content.contains(TemplateFields.placeholder(TemplateFields.INVOICE_NUMBER)));
+            assertFalse(
+                    content.contains(TemplateFields.placeholder(TemplateFields.INVOICE_NUMBER)));
         }
     }
 
@@ -402,13 +536,19 @@ class OdtTemplateFillerTest {
     @DisplayName("leaves the template unchanged when filling the same path fails")
     void should_leave_template_unchanged_when_same_path_fill_fails() throws Exception {
         var template = tempDir.resolve("template.odt");
-        SampleOdt.write(template, document("""
-                <text:p>${line.name}</text:p>
-                """));
+        SampleOdt.write(
+                template,
+                document(
+                        """
+                        <text:p>${line.name}</text:p>
+                        """));
         var before = Files.readAllBytes(template);
 
-        assertThrows(InvoiceException.class,
-                () -> OdtTemplateFiller.fill(template, InvoiceJson.read(InvoiceJsonTest.sample()), template));
+        assertThrows(
+                InvoiceException.class,
+                () ->
+                        OdtTemplateFiller.fill(
+                                template, InvoiceJson.read(InvoiceJsonTest.sample()), template));
 
         assertArrayEquals(before, Files.readAllBytes(template));
     }
@@ -429,7 +569,10 @@ class OdtTemplateFillerTest {
         var template = Path.of("examples/invoice-template.odt");
         String content;
         try (var zip = new ZipFile(template.toFile())) {
-            content = new String(zip.getInputStream(zip.getEntry("content.xml")).readAllBytes(), StandardCharsets.UTF_8);
+            content =
+                    new String(
+                            zip.getInputStream(zip.getEntry("content.xml")).readAllBytes(),
+                            StandardCharsets.UTF_8);
         }
 
         assertEquals(count(content, "<table:table-cell>"), count(content, "<table:table-column/>"));
@@ -450,11 +593,11 @@ class OdtTemplateFillerTest {
 
     private static String document(String body) {
         return """
-                <?xml version="1.0" encoding="UTF-8"?>
-                <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" office:version="1.3">
-                  <office:body>
-                    <office:text>
-                """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" office:version="1.3">
+          <office:body>
+            <office:text>
+        """
                 + body
                 + """
                     </office:text>
@@ -463,16 +606,38 @@ class OdtTemplateFillerTest {
                 """;
     }
 
-    private static InvoiceDescription invoice(Seller party, Buyer customer, List<InvoiceLine> lines) {
-        return new InvoiceDescription("RE-9", LocalDate.parse("2026-03-01"),
-                LocalDate.parse("2026-02-01"), LocalDate.parse("2026-02-28"), LocalDate.parse("2026-03-15"),
-                "EUR", party, customer, lines, null);
+    private static InvoiceDescription invoice(
+            Seller party, Buyer customer, List<InvoiceLine> lines) {
+        return new InvoiceDescription(
+                "RE-9",
+                LocalDate.parse("2026-03-01"),
+                LocalDate.parse("2026-02-01"),
+                LocalDate.parse("2026-02-28"),
+                LocalDate.parse("2026-03-15"),
+                "EUR",
+                party,
+                customer,
+                lines,
+                null);
     }
 
     private static InvoiceDescription twoLines() {
-        return invoice(seller(), buyer(), List.of(
-                new InvoiceLine(BigDecimal.ONE, "Alpha", "", new BigDecimal("100.00"), new BigDecimal("19")),
-                new InvoiceLine(new BigDecimal("2"), "Beta", "", new BigDecimal("50.00"), new BigDecimal("19"))));
+        return invoice(
+                seller(),
+                buyer(),
+                List.of(
+                        new InvoiceLine(
+                                BigDecimal.ONE,
+                                "Alpha",
+                                "",
+                                new BigDecimal("100.00"),
+                                new BigDecimal("19")),
+                        new InvoiceLine(
+                                new BigDecimal("2"),
+                                "Beta",
+                                "",
+                                new BigDecimal("50.00"),
+                                new BigDecimal("19"))));
     }
 
     private static Seller seller() {
@@ -480,8 +645,18 @@ class OdtTemplateFillerTest {
     }
 
     private static Seller sellerNamed(String name) {
-        return new Seller(name, "Hauptstrasse 1", "10115", "Berlin", "DE",
-                "Max Mustermann", "12/345/67890", "DE136695976", "DE89370400440532013000", "COBADEFFXXX", false);
+        return new Seller(
+                name,
+                "Hauptstrasse 1",
+                "10115",
+                "Berlin",
+                "DE",
+                "Max Mustermann",
+                "12/345/67890",
+                "DE136695976",
+                "DE89370400440532013000",
+                "COBADEFFXXX",
+                false);
     }
 
     private static Buyer buyer() {
@@ -489,8 +664,14 @@ class OdtTemplateFillerTest {
     }
 
     private static Buyer named(String name) {
-        return new Buyer("K-100", name, "Nebenweg 2", "20095", "Hamburg", "DE",
-                "Erika Beispiel", "erika@example.com");
+        return new Buyer(
+                "K-100",
+                name,
+                "Nebenweg 2",
+                "20095",
+                "Hamburg",
+                "DE",
+                "Erika Beispiel",
+                "erika@example.com");
     }
-
 }

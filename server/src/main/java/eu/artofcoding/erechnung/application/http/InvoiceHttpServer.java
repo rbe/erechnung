@@ -4,27 +4,25 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import eu.artofcoding.erechnung.domain.support.IOUtils;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
 import eu.artofcoding.erechnung.application.TemplateInvoiceService;
 import eu.artofcoding.erechnung.domain.InvoiceException;
 import eu.artofcoding.erechnung.domain.impl.Domain;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
+import eu.artofcoding.erechnung.domain.support.IOUtils;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
-
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpServer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
- * Serves the five invoice operations over HTTP. The process is unauthenticated
- * and is meant for callers on this machine. Each request and each reply is
- * checked against the OpenAPI document before the caller sees it.
+ * Serves the five invoice operations over HTTP. The process is unauthenticated and is meant for
+ * callers on this machine. Each request and each reply is checked against the OpenAPI document
+ * before the caller sees it.
  */
 public final class InvoiceHttpServer implements AutoCloseable {
 
@@ -48,7 +46,11 @@ public final class InvoiceHttpServer implements AutoCloseable {
 
     private final AtomicBoolean closed = new AtomicBoolean();
 
-    private InvoiceHttpServer(HttpServer server, OpenApiValidator validator, Domain domain, TemplateInvoiceService templates) {
+    private InvoiceHttpServer(
+            HttpServer server,
+            OpenApiValidator validator,
+            Domain domain,
+            TemplateInvoiceService templates) {
         this.server = server;
         this.validator = validator;
         this.domain = domain;
@@ -56,14 +58,20 @@ public final class InvoiceHttpServer implements AutoCloseable {
     }
 
     /**
-     * Binds {@code host:port} and starts accepting requests. Port {@code 0} asks the
-     * operating system for a free port. {@link #port()} reports the bound port.
+     * Binds {@code host:port} and starts accepting requests. Port {@code 0} asks the operating
+     * system for a free port. {@link #port()} reports the bound port.
      */
     public static InvoiceHttpServer start(String host, int port) throws IOException {
-        return start(host, port, new Domain(), new TemplateInvoiceService(), OpenApiValidator.load());
+        return start(
+                host, port, new Domain(), new TemplateInvoiceService(), OpenApiValidator.load());
     }
 
-    static InvoiceHttpServer start(String host, int port, Domain domain, TemplateInvoiceService templates, OpenApiValidator validator)
+    static InvoiceHttpServer start(
+            String host,
+            int port,
+            Domain domain,
+            TemplateInvoiceService templates,
+            OpenApiValidator validator)
             throws IOException {
         var http = HttpServer.create(new InetSocketAddress(host, port), 0);
         var invoiceServer = new InvoiceHttpServer(http, validator, domain, templates);
@@ -76,9 +84,7 @@ public final class InvoiceHttpServer implements AutoCloseable {
         return server.getAddress().getPort();
     }
 
-    /**
-     * Blocks until {@link #close()} runs. The CLI uses this to stay up until the process stops.
-     */
+    /** Blocks until {@link #close()} runs. The CLI uses this to stay up until the process stops. */
     public void await() throws InterruptedException {
         stopped.await();
     }
@@ -121,9 +127,13 @@ public final class InvoiceHttpServer implements AutoCloseable {
             } finally {
                 operations.unlock();
             }
-            var responseFailures = validator.responseFailures(path, "post", reply.status(), reply.body());
+            var responseFailures =
+                    validator.responseFailures(path, "post", reply.status(), reply.body());
             if (!responseFailures.isEmpty()) {
-                LOGGER.error("Response for {} does not match the OpenAPI contract: {}", path, responseFailures);
+                LOGGER.error(
+                        "Response for {} does not match the OpenAPI contract: {}",
+                        path,
+                        responseFailures);
                 writeError(exchange, 500, "Response does not match the contract");
                 return;
             }
@@ -131,9 +141,15 @@ public final class InvoiceHttpServer implements AutoCloseable {
         } catch (RuntimeException e) {
             // One failed invoice must not take down the process. The status is the HTTP result.
             LOGGER.error("Invoice operation failed for {}", path, e);
-            var status = e instanceof IllegalArgumentException || e instanceof InvoiceException ? 400 : 500;
+            var status =
+                    e instanceof IllegalArgumentException || e instanceof InvoiceException
+                            ? 400
+                            : 500;
             var message = e.getMessage();
-            writeError(exchange, status, message == null || message.isBlank() ? "Invoice operation failed" : message);
+            writeError(
+                    exchange,
+                    status,
+                    message == null || message.isBlank() ? "Invoice operation failed" : message);
         }
     }
 
@@ -149,28 +165,35 @@ public final class InvoiceHttpServer implements AutoCloseable {
     }
 
     private Reply create(JsonNode body) {
-        var pdf = domain.createZugferdPdf(text(body, "tenantId"), text(body, "customerId"), text(body, "invoiceId"));
+        var pdf =
+                domain.createZugferdPdf(
+                        text(body, "tenantId"), text(body, "customerId"), text(body, "invoiceId"));
         return Reply.ok(MAPPER.createObjectNode().put("pdf", pdf.toAbsolutePath().toString()));
     }
 
     private Reply extract(JsonNode body) {
         var file = Path.of(text(body, "file"));
         var extracted = domain.extractZugferdXml(file);
-        var xml = extracted ? IOUtils.changeExtension(file, "zugferd.xml").toAbsolutePath().toString() : "";
+        var xml =
+                extracted
+                        ? IOUtils.changeExtension(file, "zugferd.xml").toAbsolutePath().toString()
+                        : "";
         return Reply.ok(MAPPER.createObjectNode().put("extracted", extracted).put("xml", xml));
     }
 
     private Reply check(JsonNode body) {
         var outcome = domain.checkZugferdPdf(Path.of(text(body, "file")));
         var report = outcome.report() == null ? "" : outcome.report();
-        return Reply.ok(MAPPER.createObjectNode().put("valid", outcome.valid()).put("report", report));
+        return Reply.ok(
+                MAPPER.createObjectNode().put("valid", outcome.valid()).put("report", report));
     }
 
     private Reply convert(JsonNode body) {
         var source = Path.of(text(body, "source"));
         Path target = body.hasNonNull("target") ? Path.of(text(body, "target")) : null;
         var written = domain.convertPdfToPdfA(source, target);
-        return Reply.ok(MAPPER.createObjectNode().put("target", written.toAbsolutePath().toString()));
+        return Reply.ok(
+                MAPPER.createObjectNode().put("target", written.toAbsolutePath().toString()));
     }
 
     private Reply fromTemplate(JsonNode body) {
@@ -178,7 +201,8 @@ public final class InvoiceHttpServer implements AutoCloseable {
         var template = Path.of(text(body, "template"));
         var output = Path.of(text(body, "output"));
         templates.createValidatedZugferdPdf(json, template, output);
-        return Reply.ok(MAPPER.createObjectNode().put("output", output.toAbsolutePath().toString()));
+        return Reply.ok(
+                MAPPER.createObjectNode().put("output", output.toAbsolutePath().toString()));
     }
 
     private JsonNode readBody(HttpExchange exchange) throws IOException {
@@ -208,7 +232,8 @@ public final class InvoiceHttpServer implements AutoCloseable {
     private void writeError(HttpExchange exchange, int status, String message) throws IOException {
         var text = message == null || message.isBlank() ? "Invoice operation failed" : message;
         var body = MAPPER.createObjectNode().put("message", text);
-        var failures = validator.responseFailures("/invoices", "post", status == 404 ? 400 : status, body);
+        var failures =
+                validator.responseFailures("/invoices", "post", status == 404 ? 400 : status, body);
         if (status != 404 && !failures.isEmpty()) {
             LOGGER.error("Error response does not match the OpenAPI contract: {}", failures);
             body.put("message", "Invoice operation failed");
@@ -229,7 +254,11 @@ public final class InvoiceHttpServer implements AutoCloseable {
         try (var output = exchange.getResponseBody()) {
             output.write(bytes);
         }
-        LOGGER.info("HTTP {} {} -> {}", exchange.getRequestMethod(), exchange.getRequestURI().getPath(), status);
+        LOGGER.info(
+                "HTTP {} {} -> {}",
+                exchange.getRequestMethod(),
+                exchange.getRequestURI().getPath(),
+                status);
     }
 
     private static String text(JsonNode body, String field) {

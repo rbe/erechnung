@@ -10,26 +10,40 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * Payment due date from the customer term {@code ZBED_TAGE}.
- * The term is a number of calendar days after the invoice date. If that day is a
- * Saturday, Sunday, or a public holiday in the tenant's Bundesland, the due date
- * moves forward to the next business day. Only holidays that apply to the whole
- * state are included. Mariä Himmelfahrt in Bavaria and Fronleichnam in parts of
- * Saxony and Thuringia stay out, because those depend on the municipality.
+ * Payment due date from the customer term {@code ZBED_TAGE}. The term is a number of calendar days
+ * after the invoice date. If that day is a Saturday, Sunday, or a public holiday in the tenant's
+ * Bundesland, the due date moves forward to the next business day. Only holidays that apply to the
+ * whole state are included. Mariä Himmelfahrt in Bavaria and Fronleichnam in parts of Saxony and
+ * Thuringia stay out, because those depend on the municipality.
  */
 public final class PaymentDueDate {
 
-    private static final Set<Bundesland> EPIPHANY = EnumSet.of(Bundesland.BW, Bundesland.BY, Bundesland.ST);
+    private static final Set<Bundesland> EPIPHANY =
+            EnumSet.of(Bundesland.BW, Bundesland.BY, Bundesland.ST);
 
-    private static final Set<Bundesland> CORPUS_CHRISTI = EnumSet.of(
-            Bundesland.BW, Bundesland.BY, Bundesland.HE, Bundesland.NW, Bundesland.RP, Bundesland.SL);
+    private static final Set<Bundesland> CORPUS_CHRISTI =
+            EnumSet.of(
+                    Bundesland.BW,
+                    Bundesland.BY,
+                    Bundesland.HE,
+                    Bundesland.NW,
+                    Bundesland.RP,
+                    Bundesland.SL);
 
-    private static final Set<Bundesland> REFORMATION_DAY = EnumSet.of(
-            Bundesland.BB, Bundesland.HB, Bundesland.HH, Bundesland.MV, Bundesland.NI,
-            Bundesland.SN, Bundesland.ST, Bundesland.SH, Bundesland.TH);
+    private static final Set<Bundesland> REFORMATION_DAY =
+            EnumSet.of(
+                    Bundesland.BB,
+                    Bundesland.HB,
+                    Bundesland.HH,
+                    Bundesland.MV,
+                    Bundesland.NI,
+                    Bundesland.SN,
+                    Bundesland.ST,
+                    Bundesland.SH,
+                    Bundesland.TH);
 
-    private static final Set<Bundesland> ALL_SAINTS = EnumSet.of(
-            Bundesland.BW, Bundesland.BY, Bundesland.NW, Bundesland.RP, Bundesland.SL);
+    private static final Set<Bundesland> ALL_SAINTS =
+            EnumSet.of(Bundesland.BW, Bundesland.BY, Bundesland.NW, Bundesland.RP, Bundesland.SL);
 
     private PaymentDueDate() {
         throw new AssertionError();
@@ -42,7 +56,8 @@ public final class PaymentDueDate {
         try {
             var days = new BigDecimal(rawDays.trim().replace(',', '.'));
             if (days.stripTrailingZeros().scale() > 0) {
-                throw new IllegalArgumentException("ZBED_TAGE must be a whole number of days: " + rawDays);
+                throw new IllegalArgumentException(
+                        "ZBED_TAGE must be a whole number of days: " + rawDays);
             }
             var value = days.intValueExact();
             if (value < 0) {
@@ -113,12 +128,11 @@ public final class PaymentDueDate {
         return holidays;
     }
 
-    /**
-     * Buß- und Bettag, the Wednesday before 23 November. A public holiday in Saxony.
-     */
+    /** Buß- und Bettag, the Wednesday before 23 November. A public holiday in Saxony. */
     static LocalDate dayOfRepentance(int year) {
         var november23 = LocalDate.of(year, 11, 23);
-        var daysBack = (november23.getDayOfWeek().getValue() - DayOfWeek.WEDNESDAY.getValue() + 7) % 7;
+        var daysBack =
+                (november23.getDayOfWeek().getValue() - DayOfWeek.WEDNESDAY.getValue() + 7) % 7;
         if (daysBack == 0) {
             daysBack = 7;
         }
@@ -136,13 +150,10 @@ public final class PaymentDueDate {
                 easter.plusDays(50),
                 LocalDate.of(year, 10, 3),
                 LocalDate.of(year, 12, 25),
-                LocalDate.of(year, 12, 26)
-        );
+                LocalDate.of(year, 12, 26));
     }
 
-    /**
-     * Anonymous Gregorian computus. Returns Easter Sunday for the given year.
-     */
+    /** Anonymous Gregorian computus. Returns Easter Sunday for the given year. */
     static LocalDate easterSunday(int year) {
         int a = year % 19;
         int b = year / 100;
@@ -160,5 +171,4 @@ public final class PaymentDueDate {
         int day = ((h + l - 7 * m + 114) % 31) + 1;
         return LocalDate.of(year, month, day);
     }
-
 }

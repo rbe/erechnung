@@ -1,19 +1,20 @@
 package eu.artofcoding.erechnung.application.http;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
+// id: ADR-0007
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 
 class InvoiceHttpServerTest {
 
@@ -39,8 +40,9 @@ class InvoiceHttpServerTest {
         assertEquals(200, response.statusCode());
         assertFalse(body.get("valid").asBoolean());
         assertTrue(body.get("report").isTextual());
-        assertEquals(java.util.List.of(), OpenApiValidator.load().responseFailures(
-                "/invoices/check", "post", 200, body));
+        assertEquals(
+                java.util.List.of(),
+                OpenApiValidator.load().responseFailures("/invoices/check", "post", 200, body));
     }
 
     @Test
@@ -61,14 +63,19 @@ class InvoiceHttpServerTest {
         var response = post("/missing", "{}");
 
         assertEquals(404, response.statusCode());
-        assertTrue(MAPPER.readTree(response.body()).get("message").asText().contains("No such operation"));
+        assertTrue(
+                MAPPER.readTree(response.body())
+                        .get("message")
+                        .asText()
+                        .contains("No such operation"));
     }
 
     private HttpResponse<String> post(String path, String json) throws Exception {
-        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port() + path))
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(json))
-                .build();
+        var request =
+                HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port() + path))
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(json))
+                        .build();
         return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
     }
 }

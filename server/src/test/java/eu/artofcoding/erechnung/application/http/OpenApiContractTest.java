@@ -1,15 +1,16 @@
 package eu.artofcoding.erechnung.application.http;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
-import java.nio.file.Files;
-import java.nio.file.Path;
+// id: ADR-0007
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 
 class OpenApiContractTest {
 
@@ -24,13 +25,21 @@ class OpenApiContractTest {
                 continue;
             }
             var name = item.get("name").asText();
-            assertEquals(java.util.List.of(), validator.requestFailures(
-                    item.get("path").asText(), item.get("method").asText(), item.get("request")), name);
-            assertEquals(java.util.List.of(), validator.responseFailures(
-                    item.get("path").asText(),
-                    item.get("method").asText(),
-                    item.get("status").asInt(),
-                    item.get("response")), name);
+            assertEquals(
+                    java.util.List.of(),
+                    validator.requestFailures(
+                            item.get("path").asText(),
+                            item.get("method").asText(),
+                            item.get("request")),
+                    name);
+            assertEquals(
+                    java.util.List.of(),
+                    validator.responseFailures(
+                            item.get("path").asText(),
+                            item.get("method").asText(),
+                            item.get("status").asInt(),
+                            item.get("response")),
+                    name);
         }
     }
 
@@ -44,8 +53,13 @@ class OpenApiContractTest {
                 continue;
             }
             rejected++;
-            assertFalse(validator.requestFailures(
-                    item.get("path").asText(), item.get("method").asText(), item.get("request")).isEmpty(),
+            assertFalse(
+                    validator
+                            .requestFailures(
+                                    item.get("path").asText(),
+                                    item.get("method").asText(),
+                                    item.get("request"))
+                            .isEmpty(),
                     item.get("name").asText());
         }
         assertEquals(5, rejected);
@@ -71,7 +85,8 @@ class OpenApiContractTest {
             dir = dir.getParent();
         }
         if (dir == null) {
-            throw new IllegalStateException("repository root not found from " + Path.of("").toAbsolutePath());
+            throw new IllegalStateException(
+                    "repository root not found from " + Path.of("").toAbsolutePath());
         }
         return dir;
     }
