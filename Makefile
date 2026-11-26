@@ -7,7 +7,10 @@
 # and report. Do not define one of those targets again below the include.
 #
 # Gradle runs on the host JDK through the wrapper. That is a divergence,
-# recorded in docs/pipeline-rules.md.
+# recorded in docs/pipeline-rules.md. jvm.mk of the r-jvm skill stays out:
+# its GRADLE_VERSION default would rewrite the wrapper of this repository.
+# node.mk of the r-node skill follows sdlc.mk and adds the package tool
+# targets for client/ and shared/.
 #
 # The published version is the nearest strict vMAJOR.MINOR.PATCH tag, without
 # the v, plus GITHUB_RUN_NUMBER. The repository tag is v1.0.0.
@@ -91,14 +94,17 @@ IMAGE_PREPARE = test -f build/dist/$(NAME).jar; \
 PUBLISH_PREPARE = $(THIS_MAKE) --no-print-directory image
 
 include .claude/skills/r-github-pipeline/sdlc.mk
+include .claude/skills/r-node/node.mk
 
 # Project targets.
 
 .PHONY: publish-github clean jacoco-coverage
 
+# help-group: Delivery
 publish-github: ## Match CI: release MAJOR.MINOR.PATCH-run with the tested JAR
 	@$(call SDLC_LOG,publish-github,_publish-github)
 
+# help-group: Project
 clean: ## Remove build/ and .gradle/
 	rm -rf build .gradle
 
