@@ -7,10 +7,11 @@
 # and report. Do not define one of those targets again below the include.
 #
 # Gradle runs on the host JDK through the wrapper. That is a divergence,
-# recorded in docs/pipeline-rules.md. jvm.mk of the r-jvm skill stays out:
-# its GRADLE_VERSION default would rewrite the wrapper of this repository.
-# node.mk of the r-node skill follows sdlc.mk and adds the package tool
-# targets for client/ and shared/.
+# recorded in docs/pipeline-rules.md. jvm.mk of the r-jvm skill follows
+# sdlc.mk and adds wrapper, jvm-tooling, and podman-socket. GRADLE_VERSION
+# is set below to the version of gradle/wrapper/gradle-wrapper.properties,
+# so make wrapper keeps that version. node.mk of the r-node skill adds the
+# package tool targets for client/ and shared/.
 #
 # The published version is the nearest strict vMAJOR.MINOR.PATCH tag, without
 # the v, plus GITHUB_RUN_NUMBER. The repository tag is v1.0.0.
@@ -28,6 +29,8 @@ CI_IMAGE ?= localhost/$(NAME):ci
 JAR_GLOB ?= build/libs/$(NAME)-*.jar
 # Host JDK. Recorded under Divergences in docs/pipeline-rules.md.
 GRADLE ?= ./gradlew --console=plain
+# The Gradle version of the wrapper. jvm.mk keeps this value.
+GRADLE_VERSION ?= 9.8.1
 
 # The command variables of the contract. A # inside one is written \#.
 SETUP_CMD = set -eu; \
@@ -94,6 +97,7 @@ IMAGE_PREPARE = test -f build/dist/$(NAME).jar; \
 PUBLISH_PREPARE = $(THIS_MAKE) --no-print-directory image
 
 include .claude/skills/r-github-pipeline/sdlc.mk
+include .claude/skills/r-jvm/jvm.mk
 include .claude/skills/r-node/node.mk
 
 # Project targets.
