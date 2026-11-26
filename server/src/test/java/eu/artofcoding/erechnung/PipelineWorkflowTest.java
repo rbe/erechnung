@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 
 class PipelineWorkflowTest {
 
-    private static final String SDLC_MK = ".claude/skills/github-pipeline/sdlc.mk";
+    private static final String SDLC_MK = ".claude/skills/r-github-pipeline/sdlc.mk";
 
     private static final List<String> JOBS =
             List.of(

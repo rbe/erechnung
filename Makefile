@@ -54,7 +54,7 @@ INTEGRATION_CMD = true
 # server/ prefix before diff-cover reads it.
 COVERAGE_CMD = set -eu; \
 	$(GRADLE) test jacocoTestReport; \
-	$(PYTHON) .claude/skills/project-report/scripts/jacoco_cover_map.py; \
+	$(PYTHON) .claude/skills/r-project-report/scripts/jacoco_cover_map.py; \
 	base=$$(git merge-base HEAD origin/$(DEFAULT_BRANCH) 2>/dev/null || git merge-base HEAD $(DEFAULT_BRANCH) 2>/dev/null || git rev-parse -q --verify HEAD 2>/dev/null || git hash-object -t tree /dev/null); \
 	git add -N .; \
 	git diff "$$base" | sed 's|server/src/|src/|g' > build/coverage/change.diff; \
@@ -63,7 +63,7 @@ COVERAGE_CMD = set -eu; \
 	REPORT="$$report" $(DIFF_COVER)
 # The tests that cover the diff. make coverage writes the coverage map.
 # The test task sets forkEvery = 1, so each test class has its own entry.
-TEST_CHANGED_CMD = chosen=$$($(PYTHON) .claude/skills/project-report/scripts/changed_tests.py --print) || exit 1; \
+TEST_CHANGED_CMD = chosen=$$($(PYTHON) .claude/skills/r-project-report/scripts/changed_tests.py --print) || exit 1; \
 	chosen=$$(printf '%s' "$$chosen" | tr '\n' ' '); \
 	if [ -z "$$chosen" ]; then printf '%s\n' "test-changed: no test covers the changed files. make test runs the full suite."; \
 	else printf 'test-changed: %s\n' "$$chosen"; args=""; for name in $$chosen; do args="$$args --tests $$name"; done; $(GRADLE) test $$args; fi
@@ -90,7 +90,7 @@ IMAGE_PREPARE = test -f build/dist/$(NAME).jar; \
 	cp Containerfile build/image-context/Containerfile
 PUBLISH_PREPARE = $(THIS_MAKE) --no-print-directory image
 
-include .claude/skills/github-pipeline/sdlc.mk
+include .claude/skills/r-github-pipeline/sdlc.mk
 
 # Project targets.
 
