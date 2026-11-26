@@ -61,8 +61,8 @@ INTEGRATION_CMD = true
 COVERAGE_CMD = set -eu; \
 	$(GRADLE) test jacocoTestReport; \
 	$(PYTHON) .claude/skills/r-project-report/scripts/jacoco_cover_map.py; \
-	sed 's|server/src/|src/|g' build/coverage/change.diff > build/coverage/change.diff.tmp; \
-	mv build/coverage/change.diff.tmp build/coverage/change.diff; \
+	sed 's|server/src/|src/|g' build/change.diff > build/change.diff.tmp; \
+	mv build/change.diff.tmp build/change.diff; \
 	report=$$(find build -name jacocoTestReport.xml | head -n 1); \
 	test -n "$$report"; \
 	REPORT="$$report" $(DIFF_COVER)
