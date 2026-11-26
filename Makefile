@@ -61,9 +61,8 @@ INTEGRATION_CMD = true
 COVERAGE_CMD = set -eu; \
 	$(GRADLE) test jacocoTestReport; \
 	$(PYTHON) .claude/skills/r-project-report/scripts/jacoco_cover_map.py; \
-	base=$$(git merge-base HEAD origin/$(DEFAULT_BRANCH) 2>/dev/null || git merge-base HEAD $(DEFAULT_BRANCH) 2>/dev/null || git rev-parse -q --verify HEAD 2>/dev/null || git hash-object -t tree /dev/null); \
-	git add -N .; \
-	git diff "$$base" | sed 's|server/src/|src/|g' > build/coverage/change.diff; \
+	sed 's|server/src/|src/|g' build/coverage/change.diff > build/coverage/change.diff.tmp; \
+	mv build/coverage/change.diff.tmp build/coverage/change.diff; \
 	report=$$(find build -name jacocoTestReport.xml | head -n 1); \
 	test -n "$$report"; \
 	REPORT="$$report" $(DIFF_COVER)
