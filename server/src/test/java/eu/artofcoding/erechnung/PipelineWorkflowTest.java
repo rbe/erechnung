@@ -33,6 +33,7 @@ class PipelineWorkflowTest {
     private static final Set<String> MAKE_RUNS =
             Set.of(
                     "make cleanup-actions-artifacts",
+                    "make ci-scope",
                     "make setup",
                     "make build",
                     "make editorconfig",
