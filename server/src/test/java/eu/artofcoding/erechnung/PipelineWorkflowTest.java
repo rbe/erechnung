@@ -208,8 +208,8 @@ class PipelineWorkflowTest {
 
     @Test
     @DisplayName(
-            "publish jobs run on the default branch or a manual dispatch and need the tested JAR")
-    void should_limit_publish_to_the_default_branch_or_dispatch_when_workflow_is_read()
+            "publish jobs run on a manual dispatch or on the default branch with AUTO_PUBLISH and need the tested JAR")
+    void should_limit_publish_to_dispatch_or_auto_publish_when_workflow_is_read()
             throws IOException {
         var yaml = workflow();
         var header = yaml.substring(0, yaml.indexOf("\njobs:"));
@@ -231,6 +231,7 @@ class PipelineWorkflowTest {
         for (var job : List.of("publish-container", "publish-github")) {
             var publish = jobBody(yaml, job);
             assertTrue(publish.contains("github.event.repository.default_branch"), job);
+            assertTrue(publish.contains("vars.AUTO_PUBLISH == 'true'"), job);
             assertTrue(publish.contains("inputs.job == '" + job + "'"), job);
             assertTrue(publish.contains("needs: [build, test]"), job);
             assertFalse(publish.contains("!cancelled()"), job);

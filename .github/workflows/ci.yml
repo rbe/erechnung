@@ -4,8 +4,10 @@
 # publish-container and publish-github (each needs build and test), then report.
 # Gradle runs inside make setup, make build, and make test. The workflow does
 # not call Gradle. Between jobs only the tested JAR moves. test compiles again.
-# Publishing runs on a push to the default branch and when workflow_dispatch
-# selects a publish job. A tag push does not start a run. A default-branch
+# Publishing runs when workflow_dispatch selects a publish job: a human
+# starts it, so a large image or JAR stays inside the GitHub quotas. It
+# runs on a push to the default branch only when the repository variable
+# AUTO_PUBLISH is true. A tag push does not start a run. A default-branch
 # publish tags <X.Y.Z>-<run> and latest, then keeps that run and the next-lower
 # run. A manual publish from any other ref tags the version only.
 # report is last and still runs when an earlier job fails or is skipped.
@@ -133,7 +135,7 @@ jobs:
   publish-container:
     needs: [build, test]
     if: >-
-      (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) ||
+      (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && vars.AUTO_PUBLISH == 'true') ||
       inputs.job == 'publish-container'
     runs-on: ubuntu-26.04
     permissions:
@@ -171,7 +173,7 @@ jobs:
   publish-github:
     needs: [build, test]
     if: >-
-      (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) ||
+      (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && vars.AUTO_PUBLISH == 'true') ||
       inputs.job == 'publish-github'
     runs-on: ubuntu-26.04
     permissions:
