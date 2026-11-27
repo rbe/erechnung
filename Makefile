@@ -6,12 +6,13 @@
 # the contract targets, the image targets, version, publish tags, cleanup,
 # and report. Do not define one of those targets again below the include.
 #
-# Gradle runs on the host JDK through the wrapper. That is a divergence,
-# recorded in docs/pipeline-rules.md. jvm.mk of the r-jvm skill follows
-# sdlc.mk and adds wrapper, jvm-tooling, and podman-socket. GRADLE_VERSION
-# is set below to the version of gradle/wrapper/gradle-wrapper.properties,
-# so make wrapper keeps that version. node.mk of the r-node skill adds the
-# package tool targets for client/ and shared/.
+# Gradle runs in Podman, in the Gradle image of jvm.mk (JDK 25). The host
+# needs no JDK. jvm.mk of the r-jvm skill follows sdlc.mk and adds wrapper,
+# jvm-tooling, and podman-socket. GRADLE_VERSION is set below to the version
+# of gradle/wrapper/gradle-wrapper.properties, so make wrapper keeps that
+# version. No test starts a container, so no target needs the Podman
+# socket. node.mk of the r-node skill adds the package tool targets for
+# client/ and shared/.
 #
 # The published version is the nearest strict vMAJOR.MINOR.PATCH tag, without
 # the v, plus GITHUB_RUN_NUMBER. The repository tag is v1.0.0.
@@ -27,10 +28,13 @@ SDLC_CI ?= setup build editorconfig format lint test integration coverage docs r
 HELP_LEAD ?= E-Rechnung. The Makefile is the interface. A laptop and CI run the same targets.
 CI_IMAGE ?= localhost/$(NAME):ci
 JAR_GLOB ?= build/libs/$(NAME)-*.jar
-# Host JDK. Recorded under Divergences in docs/pipeline-rules.md.
-GRADLE ?= ./gradlew --console=plain
-# The Gradle version of the wrapper. jvm.mk keeps this value.
+# The Gradle version of the wrapper. jvm.mk keeps this value and builds
+# GRADLE_IMAGE from it.
 GRADLE_VERSION ?= 9.8.1
+GRADLE_IMAGE ?= docker.io/library/gradle:$(GRADLE_VERSION)-jdk25
+GRADLE_RUN ?= mkdir -p "$$HOME/.gradle" && podman run --rm $(PODMAN_NET_ARGS) -e CI -e GITHUB_RUN_NUMBER -e GRADLE_USER_HOME=/gradle \
+	-v "$$HOME/.gradle":/gradle:Z -v "$(CURDIR)":/work:Z -w /work
+GRADLE ?= $(GRADLE_RUN) $(GRADLE_IMAGE) gradle --console=plain
 
 # The command variables of the contract. A # inside one is written \#.
 SETUP_CMD = set -eu; \
