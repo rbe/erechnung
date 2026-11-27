@@ -35,6 +35,12 @@ GRADLE_IMAGE ?= docker.io/library/gradle:$(GRADLE_VERSION)-jdk25
 GRADLE_RUN ?= mkdir -p "$$HOME/.gradle" && podman run --rm $(PODMAN_NET_ARGS) $(MAVEN_MIRROR_ARGS) -e CI -e GITHUB_RUN_NUMBER -e GRADLE_USER_HOME=/gradle \
 	-v "$$HOME/.gradle":/gradle:Z -v "$(CURDIR)":/work:Z -w /work
 GRADLE ?= $(GRADLE_RUN) $(GRADLE_IMAGE) gradle --console=plain
+# Host mode (TOOLS=host of r-project-setup): Gradle runs from the JDK on
+# PATH, for a machine without Podman, such as a cloud session. In host
+# mode GRADLE_RUN drops the image name that follows it.
+ifeq ($(TOOLS),host)
+GRADLE = $(GRADLE_RUN) $(GRADLE_IMAGE) ./gradlew --console=plain
+endif
 
 # The command variables of the contract. A # inside one is written \#.
 SETUP_CMD = set -eu; \
