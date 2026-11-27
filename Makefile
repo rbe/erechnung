@@ -32,7 +32,7 @@ JAR_GLOB ?= build/libs/$(NAME)-*.jar
 # GRADLE_IMAGE from it.
 GRADLE_VERSION ?= 9.8.1
 GRADLE_IMAGE ?= docker.io/library/gradle:$(GRADLE_VERSION)-jdk25
-GRADLE_RUN ?= mkdir -p "$$HOME/.gradle" && podman run --rm $(PODMAN_NET_ARGS) -e CI -e GITHUB_RUN_NUMBER -e GRADLE_USER_HOME=/gradle \
+GRADLE_RUN ?= mkdir -p "$$HOME/.gradle" && podman run --rm $(PODMAN_NET_ARGS) $(MAVEN_MIRROR_ARGS) -e CI -e GITHUB_RUN_NUMBER -e GRADLE_USER_HOME=/gradle \
 	-v "$$HOME/.gradle":/gradle:Z -v "$(CURDIR)":/work:Z -w /work
 GRADLE ?= $(GRADLE_RUN) $(GRADLE_IMAGE) gradle --console=plain
 
