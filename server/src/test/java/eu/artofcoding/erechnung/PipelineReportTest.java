@@ -131,7 +131,13 @@ class PipelineReportTest {
 
     private static Run report(Path temp, Map<String, String> env) throws Exception {
         var builder =
-                new ProcessBuilder("make", "-C", temp.toString(), "--no-print-directory", "report");
+                new ProcessBuilder(
+                        "make",
+                        "-C",
+                        temp.toString(),
+                        "--no-print-directory",
+                        "PYTHON=python3",
+                        "report");
         builder.environment().putAll(env);
         builder.redirectErrorStream(true);
         var process = builder.start();

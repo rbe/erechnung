@@ -95,7 +95,13 @@ class ShadowJarPathTest {
 
     private static Result make(Path temp) throws Exception {
         var builder =
-                new ProcessBuilder("make", "-C", temp.toString(), "--no-print-directory", "build");
+                new ProcessBuilder(
+                        "make",
+                        "-C",
+                        temp.toString(),
+                        "--no-print-directory",
+                        "GRADLE=./gradlew",
+                        "build");
         builder.environment().put("GRADLE_MODE", temp.resolve("mode").toString());
         builder.redirectErrorStream(true);
         var process = builder.start();

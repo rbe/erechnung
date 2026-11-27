@@ -80,6 +80,17 @@ class ContainerImageTest {
         assertFalse(makefile.contains("docker "));
     }
 
+    @Test
+    @DisplayName("Gradle runs in the Podman Gradle image, not on the host JDK")
+    void should_run_gradle_in_podman_when_the_makefile_is_read() throws IOException {
+        var makefile = Files.readString(root().resolve("Makefile"));
+        assertTrue(
+                makefile.contains(
+                        "GRADLE_IMAGE ?= docker.io/library/gradle:$(GRADLE_VERSION)-jdk25"));
+        assertTrue(makefile.contains("GRADLE ?= $(GRADLE_RUN) $(GRADLE_IMAGE) gradle"));
+        assertFalse(makefile.contains("GRADLE ?= ./gradlew"));
+    }
+
     private static String variableBody(String makefile, String name) {
         var body = new StringBuilder();
         var inVariable = false;

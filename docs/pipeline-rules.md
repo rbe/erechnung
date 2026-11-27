@@ -9,7 +9,7 @@ The rules of the pipeline stand once, in the skills `r-project-setup` (the Make 
 | Image | `ghcr.io/rbe/erechnung` |
 | Package | `rbe/erechnung` |
 | Default branch | `master` |
-| Toolchain | Gradle wrapper on the host JDK, Java 25. Runtime image `docker.io/library/eclipse-temurin:25-jre` |
+| Toolchain | Gradle 9.8.1 in Podman (`docker.io/library/gradle:9.8.1-jdk25`), Java 25; the host needs no JDK. Runtime image `docker.io/library/eclipse-temurin:25-jre` |
 | Release | `publish-github` attaches `build/dist/erechnung.jar` |
 
 `make setup`, `make build`, and `make test` are the Gradle calls. The workflow checks out, uploads and downloads artifacts, and calls `make`. `make login` reads `REGISTRY_USER` and `REGISTRY_TOKEN` and runs `podman login ghcr.io`. `build` stages the shadow JAR at `build/dist/erechnung.jar`. `test` needs `setup`, so it runs beside `build`. The JAR Gradle writes remains `build/libs/erechnung-1.0.0.jar`. The workflow does not set `VERSION`, so the run number does not rename the JAR.
@@ -22,7 +22,6 @@ The version tag already on the default branch is `v1.0.0`. `make version` turns 
 
 Each entry names the shared rule, what differs, and why.
 
-- Rule: the toolchain runs in a pinned image, and Gradle may add `setup-gradle` to the workflow. Here: `GRADLE=./gradlew` inside `make setup`, `make build`, and `make test`. The workflow has no Gradle step. The runner is `ubuntu-26.04`, whose default JDK is 25, and the Gradle toolchain selects Java 25. Why: a developer runs the same targets. The wrapper already produces the tested JAR. The runtime image stays Eclipse Temurin 25 JRE.
 - Rule: the workflow may log in to the registry in its own run step. Here: `make login` reads `REGISTRY_USER` and `REGISTRY_TOKEN` and runs `podman login ghcr.io`. Why: the workflow only checks out, moves artifacts, and calls `make`.
 - Rule: a repository that ships a release adds `publish-github`. Here: `publish-github` creates the `MAJOR.MINOR.PATCH-run` release and uploads the staged shadow JAR. Why: the product is delivered as that JAR and as the container image.
 - Rule: the Java formatter is google-java-format. Here: Spotless runs google-java-format in its AOSP style, with a four-space indent. Why: the code already used a four-space indent, and the AOSP style keeps most lines unchanged.
