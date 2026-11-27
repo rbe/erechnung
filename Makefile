@@ -73,10 +73,6 @@ TEST_CHANGED_CMD = chosen=$$($(PYTHON) .claude/skills/r-project-report/scripts/c
 	if [ -z "$$chosen" ]; then printf '%s\n' "test-changed: no test covers the changed files. make test runs the full suite."; \
 	else printf 'test-changed: %s\n' "$$chosen"; args=""; for name in $$chosen; do args="$$args --tests $$name"; done; $(GRADLE) test $$args; fi
 RENDER_DOCS = 1
-DOCS_CMD = set -eu; \
-	mkdir -p build/docs build/summaries; \
-	$(PYTHON) scripts/render-docs.py docs build/docs; \
-	printf '\# docs\n\n%s HTML files.\n' "$$(find build/docs -type f | wc -l | tr -d ' ')" > build/summaries/docs.md
 PUBLISH_IMAGE = 1
 
 # The image targets come from container.mk. make image builds the image

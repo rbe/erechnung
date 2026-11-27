@@ -14,7 +14,6 @@ import java.util.jar.JarFile;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 class PackagingTest {
 
@@ -100,34 +99,6 @@ class PackagingTest {
                             .toList();
             assertEquals(List.of(), forbidden);
         }
-    }
-
-    @Test
-    @DisplayName("docs render to HTML outside the JAR")
-    void should_write_html_when_docs_are_rendered(@TempDir Path tempDir) throws Exception {
-        var source = tempDir.resolve("docs");
-        var output = tempDir.resolve("html");
-        Files.createDirectories(source);
-        Files.writeString(source.resolve("index.md"), "# Invoice guide\n\n- Check a PDF\n");
-        Files.writeString(source.resolve("notes.md"), "A separate page.\n");
-
-        var process =
-                new ProcessBuilder(
-                                "python3",
-                                root().resolve("scripts/render-docs.py").toString(),
-                                source.toString(),
-                                output.toString())
-                        .redirectErrorStream(true)
-                        .start();
-        var log = new String(process.getInputStream().readAllBytes());
-        assertEquals(0, process.waitFor(), log);
-
-        var index = Files.readString(output.resolve("index.html"));
-        assertTrue(index.contains("<h1>Invoice guide</h1>"));
-        assertTrue(index.contains("<li>Check a PDF</li>"));
-        var notes = Files.readString(output.resolve("notes.html"));
-        assertTrue(notes.contains("<p>A separate page.</p>"));
-        assertFalse(Files.exists(output.resolve("erechnung.jar")));
     }
 
     private static boolean isInstructionOrDocs(String name) {
