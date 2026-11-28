@@ -51,7 +51,12 @@ class PipelineWorkflowTest {
                     "make report");
 
     private static final List<String> ALLOWED_ACTIONS =
-            List.of("actions/checkout@", "actions/upload-artifact@", "actions/download-artifact@");
+            List.of(
+                    "actions/checkout@",
+                    "actions/upload-artifact@",
+                    "actions/download-artifact@",
+                    "actions/cache/restore@",
+                    "actions/cache/save@");
 
     private static final Pattern JOB_KEY = Pattern.compile("^  [a-z0-9-]+:$");
 

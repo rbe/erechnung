@@ -32,8 +32,8 @@ JAR_GLOB ?= build/libs/$(NAME)-*.jar
 # GRADLE_IMAGE from it.
 GRADLE_VERSION ?= 9.8.1
 GRADLE_IMAGE ?= docker.io/library/gradle:$(GRADLE_VERSION)-jdk25
-GRADLE_RUN ?= mkdir -p "$$HOME/.gradle" && podman run --rm $(PODMAN_NET_ARGS) $(MAVEN_MIRROR_ARGS) -e CI -e GITHUB_RUN_NUMBER -e GRADLE_USER_HOME=/gradle \
-	-v "$$HOME/.gradle":/gradle:Z -v "$(CURDIR)":/work:Z -w /work
+GRADLE_RUN ?= mkdir -p "$(GRADLE_CACHE)" && podman run --rm $(PODMAN_NET_ARGS) $(MAVEN_MIRROR_ARGS) -e CI -e GITHUB_RUN_NUMBER -e GRADLE_USER_HOME=/gradle \
+	-v "$(GRADLE_CACHE)":/gradle:Z -v "$(CURDIR)":/work:Z -w /work
 GRADLE ?= $(GRADLE_RUN) $(GRADLE_IMAGE) gradle --console=plain
 # Host mode (TOOLS=host of r-project-setup): Gradle runs from the JDK on
 # PATH, for a machine without Podman, such as a cloud session. In host
@@ -133,9 +133,10 @@ _publish-github:
 	mkdir -p build/summaries; \
 	printf '# publish-github\n\nStatus: released\nRelease: %s\n' "$$version" > build/summaries/publish-github.md
 
-# Gradle writes jacocoTestReport.xml. A file named jacoco.xml is not the report.
-# This runs before the report recipe of sdlc.mk, which copies build/summaries into index.md.
+# jacoco_summary.py of r-project-report writes build/summaries/coverage.md
+# from jacocoTestReport.xml. This runs before the report recipe of sdlc.mk,
+# which copies build/summaries into index.md.
 report: jacoco-coverage
 
 jacoco-coverage:
-	@$(PYTHON) scripts/jacoco-coverage.py
+	@$(PYTHON) .claude/skills/r-project-report/scripts/jacoco_summary.py
