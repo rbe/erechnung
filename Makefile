@@ -67,12 +67,15 @@ LINT_CMD = $(GRADLE) checkstyleMain checkstyleTest
 INTEGRATION_CMD = true
 # diff-cover finds Java sources under src/main/java and src/test/java. The
 # Java code of this repository is under server/src, so the diff drops the
-# server/ prefix before diff-cover reads it.
+# server/ prefix before diff-cover reads it. The recipe writes the new text
+# into the same file and does not rename a file over it. On a Mac, the
+# Podman machine can keep the old file of a rename, and diff-cover then
+# finds no build/change.diff.
 COVERAGE_CMD = set -eu; \
 	$(GRADLE) test jacocoTestReport; \
 	$(PYTHON) .claude/skills/r-project-report/scripts/jacoco_cover_map.py; \
 	sed 's|server/src/|src/|g' build/change.diff > build/change.diff.tmp; \
-	mv build/change.diff.tmp build/change.diff; \
+	cat build/change.diff.tmp > build/change.diff; \
 	report=$$(find build -name jacocoTestReport.xml | head -n 1); \
 	test -n "$$report"; \
 	REPORT="$$report" $(DIFF_COVER)
