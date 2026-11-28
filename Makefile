@@ -133,9 +133,10 @@ _publish-github:
 	mkdir -p build/summaries; \
 	printf '# publish-github\n\nStatus: released\nRelease: %s\n' "$$version" > build/summaries/publish-github.md
 
-# Gradle writes jacocoTestReport.xml. A file named jacoco.xml is not the report.
-# This runs before the report recipe of sdlc.mk, which copies build/summaries into index.md.
+# jacoco_summary.py of r-project-report writes build/summaries/coverage.md
+# from jacocoTestReport.xml. This runs before the report recipe of sdlc.mk,
+# which copies build/summaries into index.md.
 report: jacoco-coverage
 
 jacoco-coverage:
-	@$(PYTHON) scripts/jacoco-coverage.py
+	@$(PYTHON) .claude/skills/r-project-report/scripts/jacoco_summary.py

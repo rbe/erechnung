@@ -123,10 +123,6 @@ class PipelineReportTest {
     private static void install(Path temp) throws Exception {
         Files.copy(root().resolve("Makefile"), temp.resolve("Makefile"));
         copySkills(temp);
-        Files.createDirectories(temp.resolve("scripts"));
-        Files.copy(
-                root().resolve("scripts/jacoco-coverage.py"),
-                temp.resolve("scripts/jacoco-coverage.py"));
     }
 
     private static Run report(Path temp, Map<String, String> env) throws Exception {
