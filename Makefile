@@ -38,7 +38,7 @@ GRADLE ?= $(GRADLE_RUN) $(GRADLE_IMAGE) gradle --console=plain
 # Host mode (TOOLS=host of r-project-setup): Gradle runs from the JDK on
 # PATH, for a machine without Podman, such as a cloud session. In host
 # mode GRADLE_RUN drops the image name that follows it.
-ifeq ($(TOOLS),host)
+ifeq ($(value TOOLS),host)
 GRADLE = $(GRADLE_RUN) $(GRADLE_IMAGE) ./gradlew --console=plain
 endif
 
