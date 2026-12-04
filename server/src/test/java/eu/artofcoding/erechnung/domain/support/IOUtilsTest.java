@@ -13,35 +13,40 @@ import org.junit.jupiter.api.Test;
 class IOUtilsTest {
 
     @Test
-    void shouldChangeExtensionOfFileWithExtension() {
+    @DisplayName("an existing extension is replaced")
+    void should_replace_extension_when_file_has_extension() {
         Path input = Path.of("test.pdf");
         Path expected = Path.of("test.xml");
         assertEquals(expected, IOUtils.changeExtension(input, "xml"));
     }
 
     @Test
-    void shouldAddExtensionToFileWithoutExtension() {
+    @DisplayName("an extension is added to a file without one")
+    void should_add_extension_when_file_has_no_extension() {
         Path input = Path.of("test");
         Path expected = Path.of("test.xml");
         assertEquals(expected, IOUtils.changeExtension(input, "xml"));
     }
 
     @Test
-    void shouldChangeExtensionOfFileWithMultipleDots() {
+    @DisplayName("only the last extension is replaced")
+    void should_replace_last_extension_when_file_name_has_multiple_dots() {
         Path input = Path.of("test.tar.gz");
         Path expected = Path.of("test.tar.xml");
         assertEquals(expected, IOUtils.changeExtension(input, "xml"));
     }
 
     @Test
-    void shouldPreserveDirectoryWhenChangingExtension() {
+    @DisplayName("the directory is kept when the extension changes")
+    void should_keep_directory_when_extension_is_changed() {
         Path input = Path.of("some/dir/test.pdf");
         Path expected = Path.of("some/dir/test.xml");
         assertEquals(expected, IOUtils.changeExtension(input, "xml"));
     }
 
     @Test
-    void shouldHandleHiddenFile() {
+    @DisplayName("a hidden file gets the extension appended")
+    void should_append_extension_when_file_is_hidden() {
         Path input = Path.of(".gitignore");
         Path expected = Path.of(".gitignore.xml");
         assertEquals(expected, IOUtils.changeExtension(input, "xml"));
