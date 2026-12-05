@@ -8,8 +8,9 @@
 #
 # A project that sets JDK_IMAGE, GRADLE_VERSION, GRADLE_IMAGE, GRADLE_CACHE,
 # GRADLE_RUN, PODMAN_SOCKET, or MAVEN_MIRROR before the include keeps its
-# value. A project that sets its own GRADLE_RUN adds $(MAVEN_MIRROR_ARGS)
-# to it.
+# value. A project that only adds podman arguments sets GRADLE_RUN_ARGS
+# and keeps GRADLE_RUN. A project that sets its own GRADLE_RUN adds
+# $(MAVEN_MIRROR_ARGS) and $(GRADLE_RUN_ARGS) to it.
 #
 # MAVEN_MIRROR is empty by default, and Gradle then reads Maven Central.
 # If it is a URL, Gradle reads each Maven Central artifact from that URL.
@@ -51,8 +52,12 @@ MAVEN_MIRROR_ARGS = $(if $(strip $(MAVEN_MIRROR)),-e MAVEN_MIRROR=$(strip $(MAVE
 # the time runs out, because the release message does not reach another
 # container. A project that sets its own GRADLE_RUN mounts $(GRADLE_CACHE).
 GRADLE_CACHE ?= $$HOME/.gradle/projects/$(or $(NAME),$(notdir $(CURDIR)))
+# GRADLE_RUN_ARGS holds extra podman run arguments, such as --init or -e
+# variables. They come last, so a later -e or -w replaces an earlier one.
+# Host mode ignores them.
+GRADLE_RUN_ARGS ?=
 GRADLE_RUN ?= mkdir -p "$(GRADLE_CACHE)" && podman run --rm $(PODMAN_NET_ARGS) $(MAVEN_MIRROR_ARGS) -e CI -e GRADLE_USER_HOME=/gradle \
-	-v "$(GRADLE_CACHE)":/gradle:Z -v "$(CURDIR)":/work:Z -w /work
+	-v "$(GRADLE_CACHE)":/gradle:Z -v "$(CURDIR)":/work:Z -w /work $(GRADLE_RUN_ARGS)
 # On a Mac, podman info names the socket inside the Podman machine, where
 # the container that runs Gradle runs. A Podman client on a Mac can write
 # that path with the prefix unix://. sed removes the prefix, because

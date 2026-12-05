@@ -4,6 +4,8 @@
 
 `jvm.mk` beside this skill has the targets `wrapper`, `jvm-tooling`, and `podman-socket`, and the defaults of `JDK_IMAGE`, `GRADLE_VERSION`, `GRADLE_IMAGE`, `GRADLE_RUN`, and `PODMAN_SOCKET`. The Makefile includes it with `include .claude/skills/r-jvm/jvm.mk` after `project.mk` or `sdlc.mk`. To change a variable, set it before that include.
 
+`GRADLE_RUN_ARGS` adds `podman run` arguments at the end of `GRADLE_RUN`, such as `--init` or `-e GITHUB_RUN_NUMBER`. A project sets it and keeps `GRADLE_RUN`, with its Gradle cache and Maven mirror. Host mode ignores it.
+
 If Maven Central answers HTTP 429, run the target with `MAVEN_MIRROR` set to a mirror of Maven Central, for example `make test MAVEN_MIRROR=https://maven-central.storage-download.googleapis.com/maven2/`. `jvm.mk` then mounts the init script `maven-mirror.gradle` into Gradle, and Gradle reads each Maven Central artifact from the mirror. The build files stay as they are. If the settings file declares no plugin repository, the init script adds the mirror and then the Gradle Plugin Portal. The reason is that the Plugin Portal sends many plugin dependencies on to Maven Central. A project that sets its own `GRADLE_RUN` adds `$(MAVEN_MIRROR_ARGS)` to it. In CI, the repository variable `MAVEN_MIRROR` sets it, as `r-github-pipeline` says.
 
 `make jvm-tooling` sets up a new Gradle project in one run. It does these things in order:
