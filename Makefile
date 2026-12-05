@@ -32,8 +32,9 @@ JAR_GLOB ?= build/libs/$(NAME)-*.jar
 # GRADLE_IMAGE from it.
 GRADLE_VERSION ?= 9.8.1
 GRADLE_IMAGE ?= docker.io/library/gradle:$(GRADLE_VERSION)-jdk25
-GRADLE_RUN ?= mkdir -p "$(GRADLE_CACHE)" && podman run --rm $(PODMAN_NET_ARGS) $(MAVEN_MIRROR_ARGS) -e CI -e GITHUB_RUN_NUMBER -e GRADLE_USER_HOME=/gradle \
-	-v "$(GRADLE_CACHE)":/gradle:Z -v "$(CURDIR)":/work:Z -w /work
+# GITHUB_RUN_NUMBER reaches Gradle for the version of the jar. jvm.mk builds
+# the podman run line from GRADLE_RUN_ARGS, and host mode ignores it.
+GRADLE_RUN_ARGS = -e GITHUB_RUN_NUMBER
 GRADLE ?= $(GRADLE_RUN) $(GRADLE_IMAGE) gradle --console=plain
 # Host mode (TOOLS=host of r-project-setup): Gradle runs from the JDK on
 # PATH, for a machine without Podman, such as a cloud session. In host
