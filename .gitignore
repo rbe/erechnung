@@ -32,5 +32,3 @@ data/
 apm_modules/
 
 # Generated indexes
-docs/adr/index.toon
-docs/skill-index.toon

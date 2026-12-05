@@ -24,7 +24,8 @@ class DomainTest {
     @TempDir Path temp;
 
     @Test
-    void testOutboundInvoicePdfPath_PathTraversal_ThrowsException() throws Exception {
+    @DisplayName("an invoice id that can leave the invoice directory is rejected")
+    void should_throw_illegal_argument_when_invoice_id_is_a_path_traversal() throws Exception {
         Method method =
                 Domain.class.getDeclaredMethod(
                         "outboundInvoicePdfPath", String.class, String.class);
