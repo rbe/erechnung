@@ -22,8 +22,8 @@ The version tag already on the default branch is `v1.0.0`. `make version` turns 
 
 Each entry names the shared rule, what differs, and why.
 
-- Rule: the workflow may log in to the registry in its own run step. Here: `make login` reads `REGISTRY_USER` and `REGISTRY_TOKEN` and runs `podman login ghcr.io`. Why: the workflow only checks out, moves artifacts, and calls `make`.
 - Rule: a repository that ships a release adds `publish-github`. Here: `publish-github` creates the `MAJOR.MINOR.PATCH-run` release and uploads the staged shadow JAR. Why: the product is delivered as that JAR and as the container image.
 - Rule: the Java formatter is google-java-format. Here: Spotless runs google-java-format in its AOSP style, with a four-space indent. Why: the code already used a four-space indent, and the AOSP style keeps most lines unchanged.
 - Rule: pass the tested image between jobs when the image is the build output. Here: `publish-container` builds the image from the tested JAR in `build/dist`. Why: the `Containerfile` installs fonts and the entrypoint, and Gradle does not run in the image. The entrypoint runs `/opt/erechnung/erechnung` when that file is executable, and otherwise `java -jar /opt/erechnung/erechnung.jar`.
 - Rule: the first runtime is the image the `Containerfile` builds. Here: that image is `docker.io/library/eclipse-temurin:25-jre`, not a GraalVM native binary. Why: `nativeCompile` needs a GraalVM JDK, a C toolchain, and reachability metadata for Mustang, Apache POI, and the PDF libraries. Toolchain detection stays off so a JAR build does not download GraalVM.
+- Rule: the workflow is `ci.yml` alone. Here: a second workflow, `.github/workflows/publish-client.yml`, is the file of `templates/publish-client.yml` and publishes `client/` to GitHub Packages on a tag `client-v*` or `workflow_dispatch`. Why: the repository has `client/package.json`, and the skill allows that second workflow.
