@@ -34,7 +34,8 @@ public final class OpenApiValidator {
                     "title",
                     "example",
                     "examples",
-                    "default");
+                    "default",
+                    "items");
 
     private final JsonNode spec;
 
@@ -129,6 +130,7 @@ public final class OpenApiValidator {
                     failures.add(pointer + " must be an integer");
                 }
             }
+            case "array" -> validateArray(resolved, value, pointer, failures);
             default -> throw new IllegalStateException("unsupported schema type " + type);
         }
         return failures;
@@ -164,6 +166,19 @@ public final class OpenApiValidator {
             } else if (!allowAdditional) {
                 failures.add(pointer + "." + field.getKey() + " is not allowed");
             }
+        }
+    }
+
+    private void validateArray(
+            JsonNode schema, JsonNode value, String pointer, List<String> failures) {
+        if (value == null || !value.isArray()) {
+            failures.add(pointer + " must be an array");
+            return;
+        }
+        for (var index = 0; index < value.size(); index++) {
+            failures.addAll(
+                    schemaFailures(
+                            schema.get("items"), value.get(index), pointer + "[" + index + "]"));
         }
     }
 

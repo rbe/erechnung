@@ -18,6 +18,7 @@ const SCHEMA_KEYWORDS = new Set([
   "example",
   "examples",
   "default",
+  "items",
 ]);
 
 const spec = JSON.parse(
@@ -94,6 +95,15 @@ function schemaFailures(schema, value, pointer) {
     case "integer":
       if (typeof value !== "number" || !Number.isInteger(value)) {
         failures.push(`${pointer} must be an integer`);
+      }
+      break;
+    case "array":
+      if (!Array.isArray(value)) {
+        failures.push(`${pointer} must be an array`);
+      } else {
+        value.forEach((item, index) => {
+          failures.push(...schemaFailures(resolved.items, item, `${pointer}[${index}]`));
+        });
       }
       break;
     default:

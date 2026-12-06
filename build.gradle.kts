@@ -14,9 +14,9 @@ plugins {
 }
 
 group = "eu.artofcoding.erechnung"
-// The JAR stays 1.0.0 unless VERSION is set. CI does not set it.
+// The JAR stays 1.1.0 unless VERSION is set. CI does not set it.
 // The published image tag and GitHub release come from `make version`.
-version = System.getenv("VERSION")?.takeIf { it.isNotBlank() } ?: "1.0.0"
+version = System.getenv("VERSION")?.takeIf { it.isNotBlank() } ?: "1.1.0"
 
 jacoco {
     toolVersion = libs.versions.jacoco.get()
@@ -134,6 +134,12 @@ tasks {
 
     processResources {
         from("shared/openapi.json")
+        // GET /health answers the version of the JAR (docs/adr/ADR-0010.md rule 1).
+        val jarVersion = project.version.toString()
+        inputs.property("jarVersion", jarVersion)
+        filesMatching("erechnung-version.properties") {
+            expand("version" to jarVersion)
+        }
     }
 
     named<JacocoReport>("jacocoTestReport") {

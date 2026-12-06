@@ -18,7 +18,7 @@ Each row is one term that the user and the agents use for one thing. `r-record` 
 | Factur-X | The French name of the same hybrid invoice format as ZUGFeRD: a PDF with an embedded XML invoice. | `server/src/main/java/eu/artofcoding/erechnung/domain/zugferd/ZugferdConverter.java` |
 | gate | One of the six checks `make editorconfig`, `make format`, `make lint`, `make test`, `make integration`, and `make coverage`. | `Makefile` |
 | history file | The record of one closed task: what each stage did and what each gate returned. | `docs/history/` |
-| HTTP API | The local server that `--serve` starts on `127.0.0.1:8080`, which offers the five operations of the command line and has no authentication. | `server/src/main/java/eu/artofcoding/erechnung/application/http/InvoiceHttpServer.java` |
+| HTTP API | The local server that `--serve` starts on `127.0.0.1:8080`, or on `127.0.0.1:8082` in subsystem mode, which offers the five operations of the command line and, with `ORGME_TOKEN_FILE`, needs a bearer token. | `server/src/main/java/eu/artofcoding/erechnung/application/http/InvoiceHttpServer.java` |
 | inbound invoice | An invoice that this project reads from a file, so that it can extract or check it. | `server/src/main/java/eu/artofcoding/erechnung/domain/zugferd/InboundInvoice.java` |
 | InvoiceException | The unchecked exception that code throws for a recoverable domain failure. | `server/src/main/java/eu/artofcoding/erechnung/domain/InvoiceException.java` |
 | LibreOffice | The office program that converts a filled Writer template to PDF; the container image does not hold it. | `server/src/main/java/eu/artofcoding/erechnung/application/template/LibreOfficeConverter.java` |

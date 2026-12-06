@@ -1,0 +1,45 @@
+{
+  "name": "erechnung",
+  "version": "1.1.0",
+  "description": "E-Rechnung: UI package for OrgMe (docs/adr/ADR-0010.md rule 7)",
+  "type": "module",
+  "files": [
+    "ui/src",
+    "!ui/src/**/*.test.*"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rbe/erechnung.git"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "contract-check": "orgme-contract-check shared/openapi.json",
+    "lint": "eslint ui",
+    "format": "prettier --check ui"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@rbe/orgme-contract": "github:rbe/orgme-contract#v0.2.0",
+    "@rbe/orgme-ui": "github:rbe/orgme-ui#v0.1.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "eslint": "10.15.0",
+    "eslint-plugin-react-hooks": "^7.0.0",
+    "globals": "17.14.0",
+    "happy-dom": "^21.0.4",
+    "prettier": "3.10.1",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "^5.0.5"
+  },
+  "exports": {
+    "./ui": "./ui/src/index.ts",
+    "./package.json": "./package.json"
+  }
+}

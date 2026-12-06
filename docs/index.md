@@ -54,7 +54,7 @@ The Writer-template command needs LibreOffice, which is not in the image. Build 
 
 ## HTTP API
 
-The jar can serve the same five operations over HTTP. There is no authentication. It binds to `127.0.0.1:8080` unless you pass `--host` or `--port`. The contract is `shared/openapi.json`. Callers send JSON and pass filesystem paths on this machine.
+The jar can serve the same five operations over HTTP. Without `ORGME_TOKEN_FILE` there is no authentication. It binds to `127.0.0.1:8080` unless you pass `--host` or `--port`. The contract is `shared/openapi.json`. Callers send JSON and pass filesystem paths on this machine. Under OrgMe, `ORGME_SUBSYSTEM_DIR` and `ORGME_TOKEN_FILE` switch on the data folder, port 8082, the bearer token, and the file routes, and the UI package `erechnung/ui` shows the files ([ADR-0010](adr/ADR-0010.md)).
 
 ```bash
 java -jar build/libs/erechnung-1.0.0.jar --serve

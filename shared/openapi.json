@@ -2,15 +2,167 @@
   "openapi": "3.0.3",
   "info": {
     "title": "E-Rechnung",
-    "version": "1.0.0",
-    "description": "JSON API for the E-Rechnung command-line operations. There is no authentication scheme. The server binds to the local machine and reads filesystem paths the caller can already use."
+    "version": "1.1.0",
+    "description": "JSON API for the E-Rechnung command-line operations. Without ORGME_TOKEN_FILE there is no token, and the server binds to the local machine and reads filesystem paths the caller can already use. With ORGME_TOKEN_FILE every route needs the bearer token. With ORGME_SUBSYSTEM_DIR the server listens on 127.0.0.1:8082, every path is relative to that data folder, and the file routes exist (docs/adr/ADR-0010.md)."
   },
   "servers": [
     {
       "url": "http://127.0.0.1:8080"
+    },
+    {
+      "url": "http://127.0.0.1:8082"
+    }
+  ],
+  "security": [
+    {
+      "bearer": []
     }
   ],
   "paths": {
+    "/health": {
+      "get": {
+        "operationId": "health",
+        "summary": "Name, version, and contract version of E-Rechnung.",
+        "responses": {
+          "200": {
+            "description": "E-Rechnung runs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/files": {
+      "get": {
+        "operationId": "listFiles",
+        "summary": "List the files of the data folder.",
+        "description": "Only in subsystem mode. Names are relative to the data folder and use /. The token file and names that start with a dot are not listed.",
+        "responses": {
+          "200": {
+            "description": "The files, sorted by name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/files/{name}": {
+      "parameters": [
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "description": "Path of the file, relative to the data folder. A slash separates folders.",
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ],
+      "get": {
+        "operationId": "downloadFile",
+        "summary": "Download one file of the data folder.",
+        "responses": {
+          "200": {
+            "description": "The bytes of the file.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "operationId": "uploadFile",
+        "summary": "Upload one file into the data folder, at most 25 MB.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The file was replaced.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileEntry"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The file was created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileEntry"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/invoices": {
       "post": {
         "operationId": "createZugferdPdf",
@@ -39,6 +191,9 @@
           },
           "400": {
             "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
           },
           "500": {
             "$ref": "#/components/responses/Error"
@@ -75,6 +230,9 @@
           "400": {
             "$ref": "#/components/responses/Error"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "500": {
             "$ref": "#/components/responses/Error"
           }
@@ -109,6 +267,9 @@
           },
           "400": {
             "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
           },
           "500": {
             "$ref": "#/components/responses/Error"
@@ -145,6 +306,9 @@
           "400": {
             "$ref": "#/components/responses/Error"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "500": {
             "$ref": "#/components/responses/Error"
           }
@@ -180,6 +344,9 @@
           "400": {
             "$ref": "#/components/responses/Error"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "500": {
             "$ref": "#/components/responses/Error"
           }
@@ -188,6 +355,13 @@
     }
   },
   "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The token of the file that ORGME_TOKEN_FILE names. Without that variable the server needs no token."
+      }
+    },
     "responses": {
       "Error": {
         "description": "The operation was rejected or failed.",
@@ -198,9 +372,71 @@
             }
           }
         }
+      },
+      "Unauthorized": {
+        "description": "The bearer token is missing or wrong. The answer has the header WWW-Authenticate: Bearer.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
       }
     },
     "schemas": {
+      "Health": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "version", "contract"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "contract": {
+            "type": "integer"
+          }
+        }
+      },
+      "FileEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "size", "modified"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Path relative to the data folder, with /."
+          },
+          "size": {
+            "type": "integer",
+            "description": "Size in bytes."
+          },
+          "modified": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Time of the last change, ISO 8601 in UTC."
+          }
+        }
+      },
+      "FileList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["files"],
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FileEntry"
+            }
+          }
+        }
+      },
       "CreateZugferdPdfRequest": {
         "type": "object",
         "additionalProperties": false,
@@ -347,9 +583,9 @@
       "Error": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["message"],
+        "required": ["error"],
         "properties": {
-          "message": {
+          "error": {
             "type": "string",
             "minLength": 1
           }

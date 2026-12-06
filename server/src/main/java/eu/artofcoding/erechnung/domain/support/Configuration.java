@@ -30,8 +30,27 @@ public final class Configuration {
         }
     }
 
+    private static volatile Path dataFolder;
+
     private Configuration() {
         throw new AssertionError();
+    }
+
+    /**
+     * Subsystem mode (docs/adr/ADR-0010.md rule 4): reads {@code erechnung.properties} of {@code
+     * folder} in place of the file in the working directory, and resolves a relative path of that
+     * file against {@code folder}.
+     */
+    public static synchronized void useDataFolder(Path folder) {
+        var fresh = new Properties();
+        try (var classpath = Configuration.class.getResourceAsStream("/erechnung.properties")) {
+            loadInto(fresh, classpath, folder.resolve("erechnung.properties"));
+        } catch (IOException e) {
+            throw new IllegalStateException("Could not read erechnung.properties", e);
+        }
+        PROPERTIES.clear();
+        PROPERTIES.putAll(fresh);
+        dataFolder = folder;
     }
 
     /**
@@ -79,7 +98,9 @@ public final class Configuration {
         if (value.isBlank()) {
             throw new IllegalStateException(key + " is not set. Add it to erechnung.properties.");
         }
-        return Path.of(value);
+        var path = Path.of(value);
+        var folder = dataFolder;
+        return folder == null || path.isAbsolute() ? path : folder.resolve(path);
     }
 
     private static String get(Object key) {

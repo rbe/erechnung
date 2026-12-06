@@ -41,3 +41,19 @@ test("generated types match the OpenAPI document", () => {
   });
   assert.equal(readFileSync(out, "utf8"), readFileSync(join(root, "src/generated.ts"), "utf8"));
 });
+
+// id: ADR-0010
+test("the file list of subsystem mode matches the OpenAPI document", () => {
+  const listed = {
+    files: [{ name: "rechnungen/2026-001.pdf", size: 1024, modified: "2026-12-06T12:00:00Z" }],
+  };
+  assert.deepEqual(responseFailures("/files", "get", 200, listed), []);
+  assert.ok(responseFailures("/files", "get", 200, { files: [{ name: "a.pdf" }] }).length > 0);
+  assert.ok(responseFailures("/files", "get", 200, { files: "a.pdf" }).length > 0);
+});
+
+// id: ADR-0010
+test("an error answer has the error body of the OrgMe contract", () => {
+  assert.deepEqual(responseFailures("/files/{name}", "put", 413, { error: "too large" }), []);
+  assert.ok(responseFailures("/invoices/check", "post", 400, { message: "old shape" }).length > 0);
+});

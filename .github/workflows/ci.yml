@@ -150,6 +150,16 @@ jobs:
             ~/.gradle/projects/*/wrapper
           key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
       # End of Gradle.
+      # Deps: keep when make setup packs the dependencies into
+      # build/deps/, for example Node or Python.
+      - uses: actions/upload-artifact@v7
+        if: steps.scope.outputs.board-only != 'true'
+        with:
+          name: deps
+          path: build/deps/
+          if-no-files-found: error
+          retention-days: 1
+      # End of Deps.
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -216,6 +226,12 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle', '**/*.gradle.kts', '**/gradle.properties', 'gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
           restore-keys: gradle-${{ runner.os }}-
       # End of Gradle.
+      # Deps: keep with the Deps block of the setup job.
+      - uses: actions/download-artifact@v8
+        with:
+          name: deps
+          path: build/deps
+      # End of Deps.
       - run: make editorconfig
       - run: make format
       - run: make lint
