@@ -53,7 +53,7 @@ class InvoiceHttpServerTest {
         var body = MAPPER.readTree(response.body());
 
         assertEquals(400, response.statusCode());
-        assertTrue(body.get("message").asText().contains("invoiceId"));
+        assertTrue(body.get("error").asText().contains("invoiceId"));
     }
 
     @Test
@@ -65,7 +65,7 @@ class InvoiceHttpServerTest {
         assertEquals(404, response.statusCode());
         assertTrue(
                 MAPPER.readTree(response.body())
-                        .get("message")
+                        .get("error")
                         .asText()
                         .contains("No such operation"));
     }

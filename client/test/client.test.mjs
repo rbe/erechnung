@@ -55,7 +55,7 @@ test("rejects a reply the spec does not allow", async () => {
 
 test("surfaces an error document from the server", async () => {
   const client = new ErechnungClient("http://127.0.0.1:8080", async () => {
-    return new Response(JSON.stringify({ message: "Invoice PDF not found" }), { status: 400 });
+    return new Response(JSON.stringify({ error: "Invoice PDF not found" }), { status: 400 });
   });
 
   await assert.rejects(

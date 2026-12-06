@@ -75,7 +75,8 @@ class ContainerImageTest {
         assertFalse(prepare.contains("push"));
         assertFalse(prepare.contains("gradlew"));
         assertFalse(prepare.contains("assemble"));
-        assertFalse(makefile.contains("npm"));
+        // The Makefile runs npm for the UI package (ADR-0010 rule 7). The image stays npm-free.
+        assertFalse(prepare.contains("npm"));
         assertFalse(makefile.contains("docker "));
     }
 

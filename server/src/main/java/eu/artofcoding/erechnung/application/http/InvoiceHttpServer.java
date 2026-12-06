@@ -2,7 +2,6 @@ package eu.artofcoding.erechnung.application.http;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -20,15 +19,17 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Serves the five invoice operations over HTTP. The process is unauthenticated and is meant for
- * callers on this machine. Each request and each reply is checked against the OpenAPI document
- * before the caller sees it.
+ * Serves the five invoice operations over HTTP for callers on this machine (docs/adr/ADR-0007.md).
+ * With a token, every route needs it. With a data folder, every path is relative to that folder and
+ * the file routes exist (docs/adr/ADR-0010.md). Each JSON request and each JSON reply of an invoice
+ * operation is checked against the OpenAPI document before the caller sees it.
  */
 public final class InvoiceHttpServer implements AutoCloseable {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(InvoiceHttpServer.class);
+    /** The contract version of rbe/orgme-contract that this server follows. */
+    public static final int CONTRACT_VERSION = 2;
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final Logger LOGGER = LoggerFactory.getLogger(InvoiceHttpServer.class);
 
     private static final int MAX_BODY_BYTES = 1_048_576;
 
@@ -40,30 +41,62 @@ public final class InvoiceHttpServer implements AutoCloseable {
 
     private final TemplateInvoiceService templates;
 
+    private final Options options;
+
+    private final BearerToken bearer;
+
+    private final FileRoutes files;
+
     private final ReentrantLock operations = new ReentrantLock();
 
     private final CountDownLatch stopped = new CountDownLatch(1);
 
     private final AtomicBoolean closed = new AtomicBoolean();
 
+    /**
+     * @param dataFolder the data folder of subsystem mode, or {@code null} for paths of the machine
+     * @param token the bearer token, or {@code null} for no token
+     */
+    public record Options(DataFolder dataFolder, String token) {
+
+        public static Options none() {
+            return new Options(null, null);
+        }
+    }
+
     private InvoiceHttpServer(
             HttpServer server,
             OpenApiValidator validator,
             Domain domain,
-            TemplateInvoiceService templates) {
+            TemplateInvoiceService templates,
+            Options options) {
         this.server = server;
         this.validator = validator;
         this.domain = domain;
         this.templates = templates;
+        this.options = options;
+        this.bearer = options.token() == null ? null : new BearerToken(options.token());
+        this.files = options.dataFolder() == null ? null : new FileRoutes(options.dataFolder());
     }
 
     /**
-     * Binds {@code host:port} and starts accepting requests. Port {@code 0} asks the operating
-     * system for a free port. {@link #port()} reports the bound port.
+     * Binds {@code host:port} without a token and without a data folder. Port {@code 0} asks the
+     * operating system for a free port. {@link #port()} reports the bound port.
      */
     public static InvoiceHttpServer start(String host, int port) throws IOException {
+        return start(host, port, Options.none());
+    }
+
+    /** Binds {@code host:port} with a token and a data folder when {@code options} name them. */
+    public static InvoiceHttpServer start(String host, int port, Options options)
+            throws IOException {
         return start(
-                host, port, new Domain(), new TemplateInvoiceService(), OpenApiValidator.load());
+                host,
+                port,
+                new Domain(),
+                new TemplateInvoiceService(),
+                OpenApiValidator.load(),
+                options);
     }
 
     static InvoiceHttpServer start(
@@ -71,10 +104,11 @@ public final class InvoiceHttpServer implements AutoCloseable {
             int port,
             Domain domain,
             TemplateInvoiceService templates,
-            OpenApiValidator validator)
+            OpenApiValidator validator,
+            Options options)
             throws IOException {
         var http = HttpServer.create(new InetSocketAddress(host, port), 0);
-        var invoiceServer = new InvoiceHttpServer(http, validator, domain, templates);
+        var invoiceServer = new InvoiceHttpServer(http, validator, domain, templates, options);
         http.createContext("/", invoiceServer::handle);
         http.start();
         return invoiceServer;
@@ -100,175 +134,153 @@ public final class InvoiceHttpServer implements AutoCloseable {
 
     private void handle(HttpExchange exchange) throws IOException {
         var path = exchange.getRequestURI().getPath();
-        var method = exchange.getRequestMethod();
         try {
-            if (!"POST".equalsIgnoreCase(method)) {
-                writeError(exchange, 400, "POST is required");
+            if (bearer != null
+                    && !bearer.accepts(exchange.getRequestHeaders().getFirst("Authorization"))) {
+                Replies.unauthorized(exchange);
                 return;
             }
-            if (!validator.hasPost(path)) {
-                writeError(exchange, 404, "No such operation");
-                return;
-            }
-            var body = readBody(exchange);
-            if (body == null) {
-                return;
-            }
-            var requestFailures = validator.requestFailures(path, "post", body);
-            if (!requestFailures.isEmpty()) {
-                LOGGER.warn("Rejected {} {}: {}", method, path, requestFailures);
-                writeError(exchange, 400, String.join("; ", requestFailures));
-                return;
-            }
-            Reply reply;
-            operations.lock();
-            try {
-                reply = dispatch(path, body);
-            } finally {
-                operations.unlock();
-            }
-            var responseFailures =
-                    validator.responseFailures(path, "post", reply.status(), reply.body());
-            if (!responseFailures.isEmpty()) {
-                LOGGER.error(
-                        "Response for {} does not match the OpenAPI contract: {}",
-                        path,
-                        responseFailures);
-                writeError(exchange, 500, "Response does not match the contract");
-                return;
-            }
-            writeJson(exchange, reply.status(), reply.body());
-        } catch (RuntimeException e) {
-            // One failed invoice must not take down the process. The status is the HTTP result.
+            route(exchange, path, exchange.getRequestMethod().toUpperCase());
+        } catch (RequestFailure e) {
+            LOGGER.warn("Rejected {} {}: {}", exchange.getRequestMethod(), path, e.getMessage());
+            Replies.error(exchange, e.status(), e.getMessage());
+        } catch (IllegalArgumentException | InvoiceException e) {
+            // A rejected invoice is the fault of the request. Its text names no path of the
+            // machine.
+            LOGGER.warn("Invoice operation rejected for {}", path, e);
+            Replies.error(exchange, 400, e.getMessage());
+        } catch (RuntimeException | IOException e) {
+            // One failed invoice must not take down the process. The answer names no cause.
             LOGGER.error("Invoice operation failed for {}", path, e);
-            var status =
-                    e instanceof IllegalArgumentException || e instanceof InvoiceException
-                            ? 400
-                            : 500;
-            var message = e.getMessage();
-            writeError(
-                    exchange,
-                    status,
-                    message == null || message.isBlank() ? "Invoice operation failed" : message);
+            Replies.error(exchange, 500, Replies.INTERNAL_ERROR);
         }
     }
 
-    private Reply dispatch(String path, JsonNode body) {
+    private void route(HttpExchange exchange, String path, String method) throws IOException {
+        if ("/health".equals(path) && "GET".equals(method)) {
+            Replies.json(exchange, 200, health());
+        } else if (files != null && FileRoutes.matches(path)) {
+            files.handle(exchange, path, method);
+        } else if (validator.hasPost(path) && "POST".equals(method)) {
+            invoiceOperation(exchange, path);
+        } else {
+            throw new RequestFailure(404, "No such operation");
+        }
+    }
+
+    private static ObjectNode health() {
+        return Replies.MAPPER
+                .createObjectNode()
+                .put("name", "erechnung")
+                .put("version", BuildVersion.current())
+                .put("contract", CONTRACT_VERSION);
+    }
+
+    private void invoiceOperation(HttpExchange exchange, String path) throws IOException {
+        var body = readBody(exchange);
+        var requestFailures = validator.requestFailures(path, "post", body);
+        if (!requestFailures.isEmpty()) {
+            throw new RequestFailure(400, String.join("; ", requestFailures));
+        }
+        ObjectNode reply;
+        operations.lock();
+        try {
+            reply = dispatch(path, body);
+        } finally {
+            operations.unlock();
+        }
+        var responseFailures = validator.responseFailures(path, "post", 200, reply);
+        if (!responseFailures.isEmpty()) {
+            throw new IllegalStateException(
+                    "Response for " + path + " does not match the contract: " + responseFailures);
+        }
+        Replies.json(exchange, 200, reply);
+    }
+
+    private ObjectNode dispatch(String path, JsonNode body) {
         return switch (path) {
             case "/invoices" -> create(body);
             case "/invoices/extract" -> extract(body);
             case "/invoices/check" -> check(body);
             case "/invoices/pdfa" -> convert(body);
             case "/invoices/from-template" -> fromTemplate(body);
-            default -> throw new IllegalArgumentException("No such operation");
+            default -> throw new RequestFailure(404, "No such operation");
         };
     }
 
-    private Reply create(JsonNode body) {
+    private ObjectNode create(JsonNode body) {
         var pdf =
                 domain.createZugferdPdf(
                         text(body, "tenantId"), text(body, "customerId"), text(body, "invoiceId"));
-        return Reply.ok(MAPPER.createObjectNode().put("pdf", pdf.toAbsolutePath().toString()));
+        return Replies.MAPPER.createObjectNode().put("pdf", shown(pdf));
     }
 
-    private Reply extract(JsonNode body) {
-        var file = Path.of(text(body, "file"));
+    private ObjectNode extract(JsonNode body) {
+        var file = requestPath(body, "file");
         var extracted = domain.extractZugferdXml(file);
-        var xml =
-                extracted
-                        ? IOUtils.changeExtension(file, "zugferd.xml").toAbsolutePath().toString()
-                        : "";
-        return Reply.ok(MAPPER.createObjectNode().put("extracted", extracted).put("xml", xml));
+        var xml = extracted ? shown(IOUtils.changeExtension(file, "zugferd.xml")) : "";
+        return Replies.MAPPER.createObjectNode().put("extracted", extracted).put("xml", xml);
     }
 
-    private Reply check(JsonNode body) {
-        var outcome = domain.checkZugferdPdf(Path.of(text(body, "file")));
+    private ObjectNode check(JsonNode body) {
+        var outcome = domain.checkZugferdPdf(requestPath(body, "file"));
         var report = outcome.report() == null ? "" : outcome.report();
-        return Reply.ok(
-                MAPPER.createObjectNode().put("valid", outcome.valid()).put("report", report));
+        return Replies.MAPPER
+                .createObjectNode()
+                .put("valid", outcome.valid())
+                .put("report", report);
     }
 
-    private Reply convert(JsonNode body) {
-        var source = Path.of(text(body, "source"));
-        Path target = body.hasNonNull("target") ? Path.of(text(body, "target")) : null;
+    private ObjectNode convert(JsonNode body) {
+        var source = requestPath(body, "source");
+        Path target = body.hasNonNull("target") ? requestPath(body, "target") : null;
         var written = domain.convertPdfToPdfA(source, target);
-        return Reply.ok(
-                MAPPER.createObjectNode().put("target", written.toAbsolutePath().toString()));
+        return Replies.MAPPER.createObjectNode().put("target", shown(written));
     }
 
-    private Reply fromTemplate(JsonNode body) {
-        var json = Path.of(text(body, "json"));
-        var template = Path.of(text(body, "template"));
-        var output = Path.of(text(body, "output"));
+    private ObjectNode fromTemplate(JsonNode body) {
+        var json = requestPath(body, "json");
+        var template = requestPath(body, "template");
+        var output = requestPath(body, "output");
         templates.createValidatedZugferdPdf(json, template, output);
-        return Reply.ok(
-                MAPPER.createObjectNode().put("output", output.toAbsolutePath().toString()));
+        return Replies.MAPPER.createObjectNode().put("output", shown(output));
     }
 
-    private JsonNode readBody(HttpExchange exchange) throws IOException {
+    /** A path of the request: relative to the data folder in subsystem mode (ADR-0010 rule 4). */
+    private Path requestPath(JsonNode body, String field) {
+        var value = text(body, field);
+        return options.dataFolder() == null
+                ? Path.of(value)
+                : options.dataFolder().resolveRequestPath(value);
+    }
+
+    /** A path of the answer: relative to the data folder in subsystem mode (ADR-0010 rule 4). */
+    private String shown(Path path) {
+        return options.dataFolder() == null
+                ? path.toAbsolutePath().toString()
+                : options.dataFolder().relative(path);
+    }
+
+    private static JsonNode readBody(HttpExchange exchange) throws IOException {
         var contentType = exchange.getRequestHeaders().getFirst("Content-Type");
         if (contentType == null || !contentType.toLowerCase().startsWith("application/json")) {
-            writeError(exchange, 400, "Content-Type must be application/json");
-            return null;
+            throw new RequestFailure(400, "Content-Type must be application/json");
         }
         var bytes = exchange.getRequestBody().readNBytes(MAX_BODY_BYTES + 1);
         if (bytes.length == 0) {
-            writeError(exchange, 400, "Request body is required");
-            return null;
+            throw new RequestFailure(400, "Request body is required");
         }
         if (bytes.length > MAX_BODY_BYTES) {
-            writeError(exchange, 400, "Request body is too large");
-            return null;
+            throw new RequestFailure(400, "Request body is too large");
         }
         try {
-            return MAPPER.readTree(bytes);
+            return Replies.MAPPER.readTree(bytes);
         } catch (JsonProcessingException e) {
-            LOGGER.warn("Rejected a request that is not JSON");
-            writeError(exchange, 400, "Request body is not JSON");
-            return null;
+            throw new RequestFailure(400, "Request body is not JSON");
         }
-    }
-
-    private void writeError(HttpExchange exchange, int status, String message) throws IOException {
-        var text = message == null || message.isBlank() ? "Invoice operation failed" : message;
-        var body = MAPPER.createObjectNode().put("message", text);
-        var failures =
-                validator.responseFailures("/invoices", "post", status == 404 ? 400 : status, body);
-        if (status != 404 && !failures.isEmpty()) {
-            LOGGER.error("Error response does not match the OpenAPI contract: {}", failures);
-            body.put("message", "Invoice operation failed");
-        }
-        if (status == 404) {
-            var errorFailures = validator.responseFailures("/invoices", "post", 400, body);
-            if (!errorFailures.isEmpty()) {
-                body.put("message", "No such operation");
-            }
-        }
-        writeJson(exchange, status, body);
-    }
-
-    private void writeJson(HttpExchange exchange, int status, JsonNode body) throws IOException {
-        var bytes = MAPPER.writeValueAsBytes(body);
-        exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
-        exchange.sendResponseHeaders(status, bytes.length);
-        try (var output = exchange.getResponseBody()) {
-            output.write(bytes);
-        }
-        LOGGER.info(
-                "HTTP {} {} -> {}",
-                exchange.getRequestMethod(),
-                exchange.getRequestURI().getPath(),
-                status);
     }
 
     private static String text(JsonNode body, String field) {
         return body.get(field).asText();
-    }
-
-    private record Reply(int status, ObjectNode body) {
-
-        private static Reply ok(ObjectNode body) {
-            return new Reply(200, body);
-        }
     }
 }

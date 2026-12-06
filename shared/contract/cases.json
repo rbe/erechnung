@@ -150,7 +150,7 @@
     },
     "status": 400,
     "response": {
-      "message": "Could not read /data/missing.pdf"
+      "error": "Could not read /data/missing.pdf"
     }
   },
   {
@@ -164,7 +164,7 @@
     },
     "status": 500,
     "response": {
-      "message": "Invoice operation failed"
+      "error": "Invoice operation failed"
     }
   }
 ]

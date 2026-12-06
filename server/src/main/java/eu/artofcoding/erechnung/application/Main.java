@@ -120,10 +120,23 @@ public class Main implements Callable<Integer> {
         return 0;
     }
 
-    /** Serves the invoice operations until the process is stopped. The API has no credentials. */
+    /**
+     * Serves the invoice operations until the process is stopped. ORGME_SUBSYSTEM_DIR and
+     * ORGME_TOKEN_FILE add the data folder and the token (docs/adr/ADR-0010.md).
+     */
     private int serve() {
-        var host = serveParameters.host;
-        var port = serveParameters.port;
+        return serve(SubsystemEnvironment.from(System.getenv()));
+    }
+
+    int serve(SubsystemEnvironment environment) {
+        var host =
+                environment.subsystemMode()
+                        ? SubsystemEnvironment.SUBSYSTEM_HOST
+                        : serveParameters.host;
+        var port =
+                environment.subsystemMode()
+                        ? SubsystemEnvironment.SUBSYSTEM_PORT
+                        : serveParameters.port;
         if (host == null || host.isBlank()) {
             report("HTTP host is required");
             return 2;
@@ -132,14 +145,27 @@ public class Main implements Callable<Integer> {
             report("HTTP port must be between 0 and 65535");
             return 2;
         }
+        InvoiceHttpServer.Options options;
         try {
-            server = InvoiceHttpServer.start(host, port);
+            options = environment.serverOptions();
+        } catch (IOException | IllegalStateException e) {
+            LOGGER.error("Could not prepare the data folder or the token file", e);
+            report(e.getMessage() == null ? "Could not read the token file" : e.getMessage());
+            return 1;
+        }
+        try {
+            server = InvoiceHttpServer.start(host, port, options);
         } catch (IOException e) {
             LOGGER.error("Could not serve the invoice API on {}:{}", host, port, e);
             report(e.getMessage() == null ? "Could not serve the invoice API" : e.getMessage());
             return 1;
         }
-        LOGGER.info("Serving the invoice API at http://{}:{}/", host, server.port());
+        LOGGER.info(
+                "Serving the invoice API at http://{}:{}/, data folder {}, token {}",
+                host,
+                server.port(),
+                options.dataFolder() == null ? "none" : options.dataFolder().root(),
+                options.token() == null ? "off" : "on");
         var running = server;
         Runtime.getRuntime()
                 .addShutdownHook(

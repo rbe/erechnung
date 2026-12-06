@@ -4,6 +4,12 @@
 # compilation keep this short-lived CLI from paying for a long-running server.
 set -eu
 
+# In the OrgMe pod the image runs its default command (--help) with
+# ORGME_SUBSYSTEM_DIR set. It then serves the API (docs/adr/ADR-0010.md rule 6).
+if [ -n "${ORGME_SUBSYSTEM_DIR:-}" ] && [ "$*" = "--help" ]; then
+  set -- --serve
+fi
+
 if [ -x /opt/erechnung/erechnung ]; then
   exec /opt/erechnung/erechnung "$@"
 fi

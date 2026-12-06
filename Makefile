@@ -43,12 +43,35 @@ ifeq ($(value TOOLS),host)
 GRADLE = $(GRADLE_RUN) $(GRADLE_IMAGE) ./gradlew --console=plain
 endif
 
+# The Node run of r-node/node.mk for the UI package erechnung/ui at the top
+# of the repository (docs/adr/ADR-0010.md rule 7). The image default user is
+# root, because npm ci runs apt-get for the git dependencies. DEPS_TOKEN_ENV
+# passes the token. The private git dependencies of package-lock.json are
+# @rbe/orgme-contract and @rbe/orgme-ui. deps-token.mk of r-project-setup
+# reads them with DEPS_TOKEN, and DEPS_GIT_AUTH sends the token to git.
+NODE_USER =
+NODE_RUN_ARGS = $(DEPS_TOKEN_ENV)
+DEPS_REPOS = rbe/orgme-contract rbe/orgme-ui
+NODE_GIT = apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null && git config --global --add safe.directory /work
+NPM_CI = $(NODE) sh -c '$(NODE_GIT) && $(DEPS_GIT_AUTH); npm ci'
+# The jobs after setup unpack the dependencies that setup packed.
+NODE_DEPS = if [ ! -d node_modules ]; then \
+	  if [ -f build/deps/node_modules.tar ]; then tar -xf build/deps/node_modules.tar; \
+	  else $(NPM_CI); fi; \
+	fi
+# Host mode (TOOLS=host of r-project-setup): npm runs from PATH.
+ifeq ($(value TOOLS),host)
+NPM_CI = npm ci
+endif
+
 # The command variables of the contract. A # inside one is written \#.
 SETUP_CMD = set -eu; \
-	mkdir -p build/logs build/summaries; \
+	mkdir -p build/logs build/summaries build/deps; \
 	$(GRADLE) --version; \
 	$(GRADLE) resolveDependencies; \
-	printf '\# setup\n\nDependencies resolved into the Gradle cache.\n' > build/summaries/setup.md
+	if [ ! -d node_modules ]; then $(NPM_CI); fi; \
+	tar -cf build/deps/node_modules.tar node_modules; \
+	printf '\# setup\n\nDependencies resolved into the Gradle cache. Node dependencies packed.\n' > build/summaries/setup.md
 BUILD_CMD = set -eu; \
 	$(GRADLE) assemble; \
 	jars=$$(ls $(JAR_GLOB) 2>/dev/null | grep -v -- '-original.jar$$' || true); \
@@ -57,13 +80,16 @@ BUILD_CMD = set -eu; \
 	cp "$$jars" build/dist/$(NAME).jar; \
 	printf '\# build\n\nJAR build/dist/%s.jar\n' "$(NAME)" > build/summaries/build.md
 # The test task builds the shadow JAR first. PackagingTest checks that JAR.
+# Then Vitest runs the tests of the UI package erechnung/ui.
 TEST_CMD = set -eu; \
 	$(GRADLE) test jacocoTestReport; \
+	$(NODE_DEPS); \
+	$(NODE) npm test; \
 	mkdir -p build/summaries; \
-	printf '\# test\n\nJUnit XML in build/test-results. Coverage in build/reports/jacoco.\n' > build/summaries/test.md
-FORMAT_CMD = $(GRADLE) spotlessCheck
-FORMAT_FIX_CMD = $(GRADLE) spotlessApply
-LINT_CMD = $(GRADLE) checkstyleMain checkstyleTest
+	printf '\# test\n\nJUnit XML in build/test-results. Coverage in build/reports/jacoco. Vitest for erechnung/ui.\n' > build/summaries/test.md
+FORMAT_CMD = set -eu; $(GRADLE) spotlessCheck; $(NODE_DEPS); $(NODE) npm run --silent format
+FORMAT_FIX_CMD = set -eu; $(GRADLE) spotlessApply; $(NODE_DEPS); $(NODE) npm exec -- prettier --write ui
+LINT_CMD = set -eu; $(GRADLE) checkstyleMain checkstyleTest; $(NODE_DEPS); $(NODE) npm run --silent lint; $(NODE) npm run --silent typecheck
 # No integration entry. The build has no integrationTest task.
 INTEGRATION_CMD = true
 # diff-cover finds Java sources under src/main/java and src/test/java. The
@@ -111,7 +137,11 @@ include .claude/skills/r-node/node.mk
 
 # Project targets.
 
-.PHONY: publish-github clean jacoco-coverage
+.PHONY: publish-github clean jacoco-coverage contract-check
+
+# help-group: Project
+contract-check: ## Check shared/openapi.json against the OrgMe subsystem contract
+	@set -eu; $(NODE_DEPS); $(NODE) npm run --silent contract-check
 
 # help-group: Delivery
 publish-github: ## Match CI: release MAJOR.MINOR.PATCH-run with the tested JAR

@@ -22,7 +22,7 @@ export class ErechnungClientError extends Error {
   readonly body: ErrorBody;
 
   constructor(status: number, body: ErrorBody) {
-    super(body.message);
+    super(body.error);
     this.name = "ErechnungClientError";
     this.status = status;
     this.body = body;
@@ -30,7 +30,7 @@ export class ErechnungClientError extends Error {
 }
 
 /**
- * Calls the local E-Rechnung HTTP API. The API has no credentials.
+ * Calls the local E-Rechnung HTTP API. Without a token file the API has no credentials.
  * Every request and response is checked against the shared OpenAPI document.
  */
 export class ErechnungClient {
@@ -39,7 +39,7 @@ export class ErechnungClient {
     private readonly fetchImpl: typeof fetch = globalThis.fetch,
   ) {
     if (!baseUrl) {
-      throw new ErechnungClientError(0, { message: "baseUrl is required" });
+      throw new ErechnungClientError(0, { error: "baseUrl is required" });
     }
   }
 
@@ -89,7 +89,7 @@ export class ErechnungClient {
     try {
       parsed = text === "" ? null : JSON.parse(text);
     } catch {
-      throw new ErechnungClientError(response.status, { message: "Response was not JSON" });
+      throw new ErechnungClientError(response.status, { error: "Response was not JSON" });
     }
     try {
       validateResponse(path, "post", response.status, parsed);
@@ -97,23 +97,23 @@ export class ErechnungClient {
       throw this.asClientError(response.status, error);
     }
     if (response.status >= 400) {
-      const message = isErrorBody(parsed) ? parsed.message : "Request failed";
-      throw new ErechnungClientError(response.status, { message });
+      const error = isErrorBody(parsed) ? parsed.error : "Request failed";
+      throw new ErechnungClientError(response.status, { error });
     }
     return parsed as T;
   }
 
   private asClientError(status: number, error: unknown): Error {
     if (error instanceof ContractError) {
-      return new ErechnungClientError(status, { message: error.message });
+      return new ErechnungClientError(status, { error: error.message });
     }
-    return error instanceof Error ? error : new ErechnungClientError(status, { message: "Request failed" });
+    return error instanceof Error ? error : new ErechnungClientError(status, { error: "Request failed" });
   }
 }
 
 function isErrorBody(value: unknown): value is ErrorBody {
   return typeof value === "object"
     && value !== null
-    && "message" in value
-    && typeof value.message === "string";
+    && "error" in value
+    && typeof value.error === "string";
 }
