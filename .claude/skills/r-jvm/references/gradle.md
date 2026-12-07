@@ -14,6 +14,6 @@ The test task sets `forkEvery = 1`, so each test class has its own JVM and its o
 
 If the build has several modules or Groovy trees, diff-cover does not find the sources. `jacoco_repo_paths.py REPORT.xml OUTPUT.xml` of `r-project-report` writes a copy of the report with the path of each source file from the repository root. diff-cover then reads that copy.
 
-`jacoco_summary.py` of `r-project-report` writes `build/summaries/coverage.md` from `jacocoTestReport.xml`, for the report job of `r-github-pipeline`.
+`jacoco_summary.py` of `r-project-report` writes `build/summaries/coverage.md` from `jacocoTestReport.xml`, for the report job of `r-github-pipeline`. `COVERAGE_CMD` of `templates/Makefile.gradle` runs it after the coverage map, so a project defines no report target for it.
 
 `make test-changed` gives the test classes that `changed_tests.py --print` names to Gradle: `TEST_CHANGED_RUNNER = $(GRADLE) test` with `TEST_CHANGED_ARG = --tests`.
