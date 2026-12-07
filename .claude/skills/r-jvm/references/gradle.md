@@ -16,4 +16,4 @@ If the build has several modules or Groovy trees, diff-cover does not find the s
 
 `jacoco_summary.py` of `r-project-report` writes `build/summaries/coverage.md` from `jacocoTestReport.xml`, for the report job of `r-github-pipeline`.
 
-`make test-changed` gives the test classes that `changed_tests.py --print` names to Gradle with `--tests`.
+`make test-changed` gives the test classes that `changed_tests.py --print` names to Gradle: `TEST_CHANGED_RUNNER = $(GRADLE) test` with `TEST_CHANGED_ARG = --tests`.

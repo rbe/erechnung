@@ -105,10 +105,8 @@ COVERAGE_CMD = set -eu; \
 	REPORT="$$report" $(DIFF_COVER)
 # The tests that cover the diff. make coverage writes the coverage map.
 # The test task sets forkEvery = 1, so each test class has its own entry.
-TEST_CHANGED_CMD = chosen=$$($(PYTHON) .claude/skills/r-project-report/scripts/changed_tests.py --print) || exit 1; \
-	chosen=$$(printf '%s' "$$chosen" | tr '\n' ' '); \
-	if [ -z "$$chosen" ]; then printf '%s\n' "test-changed: no test covers the changed files. make test runs the full suite."; \
-	else printf 'test-changed: %s\n' "$$chosen"; args=""; for name in $$chosen; do args="$$args --tests $$name"; done; $(GRADLE) test $$args; fi
+TEST_CHANGED_RUNNER = $(GRADLE) test
+TEST_CHANGED_ARG = --tests
 RENDER_DOCS = 1
 PUBLISH_IMAGE = 1
 
