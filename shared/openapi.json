@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "E-Rechnung",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "description": "JSON API for the E-Rechnung command-line operations. Without ORGME_TOKEN_FILE there is no token, and the server binds to the local machine and reads filesystem paths the caller can already use. With ORGME_TOKEN_FILE every route needs the bearer token. With ORGME_SUBSYSTEM_DIR the server listens on 127.0.0.1:8082, every path is relative to that data folder, and the file routes exist (docs/adr/ADR-0010.md)."
   },
   "servers": [
@@ -315,6 +315,165 @@
         }
       }
     },
+    "/invoices/embed": {
+      "post": {
+        "operationId": "embedXml",
+        "summary": "Add the Factur-X and ZUGFeRD XML of an invoice JSON to a PDF/A-3 file, and validate the result.",
+        "description": "Does not convert the PDF and does not need LibreOffice. A PDF that is not PDF/A-3 answers 400.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmbedXmlRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The validated ZUGFeRD PDF was written.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbedXmlResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoice-numbers": {
+      "post": {
+        "operationId": "issueInvoiceNumber",
+        "summary": "Give the next invoice number of a tenant and a number range. Subsystem mode only.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceNumberRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The number was given. No other call gets it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceNumber"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/{number}": {
+      "parameters": [
+        {
+          "name": "number",
+          "in": "path",
+          "required": true,
+          "description": "The invoice number MNNZZZZ.",
+          "schema": {
+            "type": "string",
+            "minLength": 7
+          }
+        }
+      ],
+      "delete": {
+        "operationId": "deleteInvoice",
+        "summary": "Delete an invoice that was not sent. Subsystem mode only.",
+        "description": "Deletes invoices/<number>.json. When the number is the last of its range, the next number call gives it again. Otherwise it stays a gap.",
+        "responses": {
+          "204": {
+            "description": "The invoice was deleted."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/{number}/sent": {
+      "parameters": [
+        {
+          "name": "number",
+          "in": "path",
+          "required": true,
+          "description": "The invoice number MNNZZZZ.",
+          "schema": {
+            "type": "string",
+            "minLength": 7
+          }
+        }
+      ],
+      "post": {
+        "operationId": "markInvoiceSent",
+        "summary": "Mark an invoice as sent. The number is then final. Subsystem mode only.",
+        "responses": {
+          "200": {
+            "description": "The mark is stored. A second call answers the same.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentMark"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/invoices/from-template": {
       "post": {
         "operationId": "createFromTemplate",
@@ -421,6 +580,81 @@
             "type": "string",
             "minLength": 1,
             "description": "Time of the last change, ISO 8601 in UTC."
+          }
+        }
+      },
+      "InvoiceNumberRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tenant", "range"],
+        "properties": {
+          "tenant": {
+            "type": "integer",
+            "description": "The tenant M, a digit from 1 to 9."
+          },
+          "range": {
+            "type": "integer",
+            "description": "The number range NN, from 0 to 99."
+          }
+        }
+      },
+      "InvoiceNumber": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["number"],
+        "properties": {
+          "number": {
+            "type": "string",
+            "minLength": 7,
+            "description": "The invoice number MNNZZZZ. The running number ZZZZ has at least four digits and grows after 9999."
+          }
+        }
+      },
+      "SentMark": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["number", "sent"],
+        "properties": {
+          "number": {
+            "type": "string",
+            "minLength": 7
+          },
+          "sent": {
+            "type": "boolean",
+            "description": "Always true. The number is final."
+          }
+        }
+      },
+      "EmbedXmlRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["json", "pdf", "output"],
+        "properties": {
+          "json": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Invoice JSON path, such as invoices/1010001.json."
+          },
+          "pdf": {
+            "type": "string",
+            "minLength": 1,
+            "description": "PDF/A-3 file that another program made, such as rbe/odisee26."
+          },
+          "output": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Validated ZUGFeRD PDF to write."
+          }
+        }
+      },
+      "EmbedXmlResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["output"],
+        "properties": {
+          "output": {
+            "type": "string",
+            "minLength": 1
           }
         }
       },

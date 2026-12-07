@@ -20,16 +20,18 @@ Each row is one term that the user and the agents use for one thing. `r-record` 
 | history file | The record of one closed task: what each stage did and what each gate returned. | `docs/history/` |
 | HTTP API | The local server that `--serve` starts on `127.0.0.1:8080`, or on `127.0.0.1:8082` in subsystem mode, which offers the five operations of the command line and, with `ORGME_TOKEN_FILE`, needs a bearer token. | `server/src/main/java/eu/artofcoding/erechnung/application/http/InvoiceHttpServer.java` |
 | inbound invoice | An invoice that this project reads from a file, so that it can extract or check it. | `server/src/main/java/eu/artofcoding/erechnung/domain/zugferd/InboundInvoice.java` |
+| invoice number | The number `MNNZZZZ` of one invoice in subsystem mode: tenant `M` from 1 to 9, number range `NN`, and a running number of at least four digits. | `server/src/main/java/eu/artofcoding/erechnung/domain/numbering/InvoiceNumber.java` |
 | InvoiceException | The unchecked exception that code throws for a recoverable domain failure. | `server/src/main/java/eu/artofcoding/erechnung/domain/InvoiceException.java` |
 | LibreOffice | The office program that converts a filled Writer template to PDF; the container image does not hold it. | `server/src/main/java/eu/artofcoding/erechnung/application/template/LibreOfficeConverter.java` |
 | Mustang | The library `org.mustangproject` that writes, reads, and validates ZUGFeRD and Factur-X invoices. | `gradle/libs.versions.toml` |
-| number range | The `Nummernkreise` column of the tenant workbook, which gives the invoice numbers of a tenant. | `server/src/main/java/eu/artofcoding/erechnung/domain/data/ExcelLookup.java` |
+| number range | The Nummernkreis of a tenant: the `Nummernkreise` column of the tenant workbook, and `NN` of an invoice number in subsystem mode. | `server/src/main/java/eu/artofcoding/erechnung/domain/data/ExcelLookup.java` |
 | outbound invoice | An invoice that this project creates from the cells of the tenant workbook. | `server/src/main/java/eu/artofcoding/erechnung/domain/zugferd/OutboundInvoice.java` |
 | PDF/A check | The check command `-k`, which validates the PDF archive format and the EN 16931 schematron and exits with code 1 for an invalid file. | `server/src/main/java/eu/artofcoding/erechnung/domain/zugferd/ZugferdValidation.java` |
 | pipeline rules | The document that lists where the pipeline of this repository differs from the pipeline contract. | `docs/pipeline-rules.md` |
 | Podman | The only container engine of this project; Gradle and every Make target run in a Podman container. | `Containerfile` |
 | proposal | A file in `docs/proposals/` that plans work that is not built yet. | `docs/proposals/` |
 | roadmap row | One row of `docs/ROADMAP.md`: a feature, a defect, or a question that is not done. | `docs/ROADMAP.md` |
+| sent mark | The record that the owner sent an invoice to the customer; it makes the invoice number final, so it is never given again and the invoice cannot be deleted. | `server/src/main/java/eu/artofcoding/erechnung/domain/numbering/NumberRange.java` |
 | shadow JAR | The single JAR with all dependencies that the build writes; it is a delivered build and the program of the container image. | `build.gradle.kts` |
 | template fields | The placeholder names of a Writer template, which are the constants of one class. | `server/src/main/java/eu/artofcoding/erechnung/domain/invoice/TemplateFields.java` |
 | tenant | The business that sends invoices; one Excel workbook belongs to one tenant. | `server/src/main/java/eu/artofcoding/erechnung/domain/zugferd/Tenant.java` |

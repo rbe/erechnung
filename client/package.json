@@ -1,6 +1,6 @@
 {
   "name": "@rbe/erechnung-client",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Typed HTTP client for the E-Rechnung invoice API.",
   "type": "module",
   "main": "./dist/client/src/index.js",

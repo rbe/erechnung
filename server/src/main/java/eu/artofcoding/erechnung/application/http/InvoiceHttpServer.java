@@ -47,6 +47,8 @@ public final class InvoiceHttpServer implements AutoCloseable {
 
     private final FileRoutes files;
 
+    private final InvoiceNumberRoutes numbers;
+
     private final ReentrantLock operations = new ReentrantLock();
 
     private final CountDownLatch stopped = new CountDownLatch(1);
@@ -77,6 +79,11 @@ public final class InvoiceHttpServer implements AutoCloseable {
         this.options = options;
         this.bearer = options.token() == null ? null : new BearerToken(options.token());
         this.files = options.dataFolder() == null ? null : new FileRoutes(options.dataFolder());
+        this.numbers =
+                options.dataFolder() == null
+                        ? null
+                        : new InvoiceNumberRoutes(
+                                new InvoiceNumberStore(options.dataFolder()), validator);
     }
 
     /**
@@ -161,6 +168,8 @@ public final class InvoiceHttpServer implements AutoCloseable {
             Replies.json(exchange, 200, health());
         } else if (files != null && FileRoutes.matches(path)) {
             files.handle(exchange, path, method);
+        } else if (numbers != null && InvoiceNumberRoutes.matches(path)) {
+            numbers.handle(exchange, path, method);
         } else if (validator.hasPost(path) && "POST".equals(method)) {
             invoiceOperation(exchange, path);
         } else {
@@ -204,6 +213,7 @@ public final class InvoiceHttpServer implements AutoCloseable {
             case "/invoices/check" -> check(body);
             case "/invoices/pdfa" -> convert(body);
             case "/invoices/from-template" -> fromTemplate(body);
+            case "/invoices/embed" -> embed(body);
             default -> throw new RequestFailure(404, "No such operation");
         };
     }
@@ -246,6 +256,14 @@ public final class InvoiceHttpServer implements AutoCloseable {
         return Replies.MAPPER.createObjectNode().put("output", shown(output));
     }
 
+    private ObjectNode embed(JsonNode body) {
+        var json = requestPath(body, "json");
+        var pdf = requestPath(body, "pdf");
+        var output = requestPath(body, "output");
+        templates.embedValidatedZugferdXml(json, pdf, output);
+        return Replies.MAPPER.createObjectNode().put("output", shown(output));
+    }
+
     /** A path of the request: relative to the data folder in subsystem mode (ADR-0010 rule 4). */
     private Path requestPath(JsonNode body, String field) {
         var value = text(body, field);
@@ -261,7 +279,7 @@ public final class InvoiceHttpServer implements AutoCloseable {
                 : options.dataFolder().relative(path);
     }
 
-    private static JsonNode readBody(HttpExchange exchange) throws IOException {
+    static JsonNode readBody(HttpExchange exchange) throws IOException {
         var contentType = exchange.getRequestHeaders().getFirst("Content-Type");
         if (contentType == null || !contentType.toLowerCase().startsWith("application/json")) {
             throw new RequestFailure(400, "Content-Type must be application/json");

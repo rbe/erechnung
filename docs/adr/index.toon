@@ -1,4 +1,4 @@
-adr_index[10]{id,status,title,adrs,skills,roadmap}:
+adr_index[11]{id,status,title,adrs,skills,roadmap}:
   ADR-0001,Accepted,"Two layers, application and domain",,r-jvm;r-develop;r-review,
   ADR-0002,Accepted,"EN 16931 is the one ZUGFeRD profile, built with Mustang",,r-jvm;r-develop;r-review,
   ADR-0003,Accepted,One tenant workbook and one visual PDF per invoice,ADR-0002,r-jvm;r-develop;r-review,
@@ -9,3 +9,4 @@ adr_index[10]{id,status,title,adrs,skills,roadmap}:
   ADR-0008,Accepted,Ship the shadow JAR and a Temurin 25 JRE image,,r-github-pipeline;r-jvm;r-release;r-review,
   ADR-0009,Accepted,Writer template fills an ODT and LibreOffice converts it,ADR-0002,r-jvm;r-develop;r-review,
   ADR-0010,Accepted,E-Rechnung as an OrgMe subsystem,ADR-0003;ADR-0004;ADR-0007,r-api-design;r-security;r-privacy;r-ux-ui-design;r-observability;r-jvm;r-node;r-develop;r-review,
+  ADR-0011,Accepted,"Invoice numbers, the sent mark, and the XML for a given PDF",ADR-0001;ADR-0007;ADR-0009;ADR-0010,r-api-design;r-security;r-jvm;r-node;r-develop;r-review,

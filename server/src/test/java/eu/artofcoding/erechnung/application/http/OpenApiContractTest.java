@@ -62,7 +62,7 @@ class OpenApiContractTest {
                             .isEmpty(),
                     item.get("name").asText());
         }
-        assertEquals(5, rejected);
+        assertEquals(6, rejected);
     }
 
     @Test

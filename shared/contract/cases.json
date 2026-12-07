@@ -154,6 +154,56 @@
     }
   },
   {
+    "name": "embed adds the XML to a PDF of the data folder",
+    "path": "/invoices/embed",
+    "method": "post",
+    "request": {
+      "json": "invoices/1010001.json",
+      "pdf": "odisee/1010001.pdf",
+      "output": "invoices/1010001.pdf"
+    },
+    "status": 200,
+    "response": {
+      "output": "invoices/1010001.pdf"
+    }
+  },
+  {
+    "name": "embed refuses a PDF that is not PDF/A-3",
+    "path": "/invoices/embed",
+    "method": "post",
+    "request": {
+      "json": "invoices/1010001.json",
+      "pdf": "plain.pdf",
+      "output": "invoices/1010001.pdf"
+    },
+    "status": 400,
+    "response": {
+      "error": "The PDF is not PDF/A-3: plain.pdf"
+    }
+  },
+  {
+    "name": "the next invoice number of tenant 1 and range 01",
+    "path": "/invoice-numbers",
+    "method": "post",
+    "request": {
+      "tenant": 1,
+      "range": 1
+    },
+    "status": 201,
+    "response": {
+      "number": "1010001"
+    }
+  },
+  {
+    "name": "an invoice number request needs the range",
+    "path": "/invoice-numbers",
+    "method": "post",
+    "request": {
+      "tenant": 1
+    },
+    "requestValid": false
+  },
+  {
     "name": "an internal failure is an error document",
     "path": "/invoices",
     "method": "post",

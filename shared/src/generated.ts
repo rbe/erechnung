@@ -142,6 +142,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/invoices/embed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add the Factur-X and ZUGFeRD XML of an invoice JSON to a PDF/A-3 file, and validate the result.
+         * @description Does not convert the PDF and does not need LibreOffice. A PDF that is not PDF/A-3 answers 400.
+         */
+        post: operations["embedXml"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invoice-numbers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give the next invoice number of a tenant and a number range. Subsystem mode only. */
+        post: operations["issueInvoiceNumber"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invoices/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The invoice number MNNZZZZ. */
+                number: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete an invoice that was not sent. Subsystem mode only.
+         * @description Deletes invoices/<number>.json. When the number is the last of its range, the next number call gives it again. Otherwise it stays a gap.
+         */
+        delete: operations["deleteInvoice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invoices/{number}/sent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The invoice number MNNZZZZ. */
+                number: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark an invoice as sent. The number is then final. Subsystem mode only. */
+        post: operations["markInvoiceSent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/invoices/from-template": {
         parameters: {
             query?: never;
@@ -178,6 +258,32 @@ export interface components {
             size: number;
             /** @description Time of the last change, ISO 8601 in UTC. */
             modified: string;
+        };
+        InvoiceNumberRequest: {
+            /** @description The tenant M, a digit from 1 to 9. */
+            tenant: number;
+            /** @description The number range NN, from 0 to 99. */
+            range: number;
+        };
+        InvoiceNumber: {
+            /** @description The invoice number MNNZZZZ. The running number ZZZZ has at least four digits and grows after 9999. */
+            number: string;
+        };
+        SentMark: {
+            number: string;
+            /** @description Always true. The number is final. */
+            sent: boolean;
+        };
+        EmbedXmlRequest: {
+            /** @description Invoice JSON path, such as invoices/1010001.json. */
+            json: string;
+            /** @description PDF/A-3 file that another program made, such as rbe/odisee26. */
+            pdf: string;
+            /** @description Validated ZUGFeRD PDF to write. */
+            output: string;
+        };
+        EmbedXmlResponse: {
+            output: string;
         };
         FileList: {
             files: components["schemas"]["FileEntry"][];
@@ -476,6 +582,114 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Unauthorized"];
+            500: components["responses"]["Error"];
+        };
+    };
+    embedXml: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmbedXmlRequest"];
+            };
+        };
+        responses: {
+            /** @description The validated ZUGFeRD PDF was written. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmbedXmlResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["Error"];
+        };
+    };
+    issueInvoiceNumber: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceNumberRequest"];
+            };
+        };
+        responses: {
+            /** @description The number was given. No other call gets it. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceNumber"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    deleteInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The invoice number MNNZZZZ. */
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invoice was deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    markInvoiceSent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The invoice number MNNZZZZ. */
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mark is stored. A second call answers the same. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentMark"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["Error"];
             500: components["responses"]["Error"];
         };
     };
