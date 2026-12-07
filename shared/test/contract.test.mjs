@@ -27,7 +27,7 @@ test("shared contract examples match the OpenAPI document", () => {
 
 test("shared contract examples that break the document are rejected", () => {
   const rejected = cases.filter((item) => item.requestValid === false);
-  assert.equal(rejected.length, 5);
+  assert.equal(rejected.length, 6);
   for (const item of rejected) {
     assert.ok(requestFailures(item.path, item.method, item.request).length > 0, item.name);
   }
@@ -56,4 +56,13 @@ test("the file list of subsystem mode matches the OpenAPI document", () => {
 test("an error answer has the error body of the OrgMe contract", () => {
   assert.deepEqual(responseFailures("/files/{name}", "put", 413, { error: "too large" }), []);
   assert.ok(responseFailures("/invoices/check", "post", 400, { message: "old shape" }).length > 0);
+});
+
+// id: ADR-0011
+test("the sent mark and the delete of an invoice match the OpenAPI document", () => {
+  const mark = { number: "1010001", sent: true };
+  assert.deepEqual(responseFailures("/invoices/{number}/sent", "post", 200, mark), []);
+  assert.ok(responseFailures("/invoices/{number}/sent", "post", 200, { number: "1010001" }).length > 0);
+  assert.deepEqual(responseFailures("/invoices/{number}", "delete", 409, { error: "sent" }), []);
+  assert.deepEqual(responseFailures("/invoices/{number}", "delete", 404, { error: "unknown" }), []);
 });

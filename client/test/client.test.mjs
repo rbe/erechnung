@@ -94,3 +94,49 @@ test("check, extract, pdfa, and the writer template use their operations", async
     "/invoices/from-template",
   ]);
 });
+
+// id: ADR-0011
+test("invoice numbers, the sent mark, the delete, and embed use their routes", async () => {
+  const seen = [];
+  const client = new ErechnungClient("http://127.0.0.1:8082", async (url, init) => {
+    const path = new URL(url).pathname;
+    seen.push(`${init.method} ${path}`);
+    if (init.method === "DELETE") {
+      return new Response(null, { status: 204 });
+    }
+    const body = {
+      "/invoice-numbers": [{ number: "1010001" }, 201],
+      "/invoices/1010001/sent": [{ number: "1010001", sent: true }, 200],
+      "/invoices/embed": [{ output: "invoices/1010001.pdf" }, 200],
+    }[path];
+    return new Response(JSON.stringify(body[0]), { status: body[1] });
+  });
+
+  assert.equal((await client.issueInvoiceNumber({ tenant: 1, range: 1 })).number, "1010001");
+  assert.equal((await client.markInvoiceSent("1010001")).sent, true);
+  assert.equal(await client.deleteInvoice("1010001"), undefined);
+  await client.embedXml({ json: "invoices/1010001.json", pdf: "a.pdf", output: "invoices/1010001.pdf" });
+
+  assert.deepEqual(seen, [
+    "POST /invoice-numbers",
+    "POST /invoices/1010001/sent",
+    "DELETE /invoices/1010001",
+    "POST /invoices/embed",
+  ]);
+});
+
+// id: ADR-0011
+test("a sent invoice cannot be deleted, and a malformed number is not sent", async () => {
+  let calls = 0;
+  const client = new ErechnungClient("http://127.0.0.1:8082", async () => {
+    calls += 1;
+    return new Response(JSON.stringify({ error: "The invoice 1010001 was sent." }), { status: 409 });
+  });
+
+  await assert.rejects(
+    () => client.deleteInvoice("1010001"),
+    (error) => error instanceof ErechnungClientError && error.status === 409,
+  );
+  await assert.rejects(() => client.deleteInvoice("../files"), ErechnungClientError);
+  assert.equal(calls, 1);
+});

@@ -14,9 +14,9 @@ plugins {
 }
 
 group = "eu.artofcoding.erechnung"
-// The JAR stays 1.1.0 unless VERSION is set. CI does not set it.
+// The JAR stays 1.2.0 unless VERSION is set. CI does not set it.
 // The published image tag and GitHub release come from `make version`.
-version = System.getenv("VERSION")?.takeIf { it.isNotBlank() } ?: "1.1.0"
+version = System.getenv("VERSION")?.takeIf { it.isNotBlank() } ?: "1.2.0"
 
 jacoco {
     toolVersion = libs.versions.jacoco.get()
