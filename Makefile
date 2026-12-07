@@ -19,12 +19,9 @@
 
 NAME ?= erechnung
 OWNER ?= rbe
-IMAGE_NAME ?= ghcr.io/$(OWNER)/$(NAME)
-IMAGE ?= $(IMAGE_NAME)
 PACKAGE ?= $(OWNER)/$(NAME)
 KEEP_VERSIONS ?= 2
 SDLC_JOBS ?= setup build test docs publish-container publish-github
-SDLC_CI ?= setup build editorconfig format lint test integration coverage docs report
 HELP_LEAD ?= E-Rechnung. The Makefile is the interface. A laptop and CI run the same targets.
 CI_IMAGE ?= localhost/$(NAME):ci
 JAR_GLOB ?= build/libs/$(NAME)-*.jar
