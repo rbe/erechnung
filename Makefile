@@ -21,7 +21,7 @@ NAME ?= erechnung
 OWNER ?= rbe
 PACKAGE ?= $(OWNER)/$(NAME)
 KEEP_VERSIONS ?= 2
-SDLC_JOBS ?= setup build test docs publish-container publish-github
+SDLC_JOBS ?= setup build test docs publish-container
 HELP_LEAD ?= E-Rechnung. The Makefile is the interface. A laptop and CI run the same targets.
 CI_IMAGE ?= localhost/$(NAME):ci
 JAR_GLOB ?= build/libs/$(NAME)-*.jar
@@ -98,6 +98,7 @@ INTEGRATION_CMD = true
 COVERAGE_CMD = set -eu; \
 	$(GRADLE) test jacocoTestReport; \
 	$(PYTHON) .claude/skills/r-project-report/scripts/jacoco_cover_map.py; \
+	$(PYTHON) .claude/skills/r-project-report/scripts/jacoco_summary.py; \
 	sed 's|server/src/|src/|g' build/change.diff > build/change.diff.tmp; \
 	cat build/change.diff.tmp > build/change.diff; \
 	report=$$(find build -name jacocoTestReport.xml | head -n 1); \
@@ -126,46 +127,51 @@ IMAGE_PREPARE = test -f build/dist/$(NAME).jar; \
 	cp Containerfile build/image-context/Containerfile
 PUBLISH_PREPARE = $(THIS_MAKE) --no-print-directory image
 
+# Release: keep when the project publishes a GitHub release with one
+# file as asset. RELEASE_FILE is the built file, and RELEASE_ASSET is
+# its name in the release. $$version is MAJOR.MINOR.PATCH-run. The
+# tested JAR of the JAR block is the default.
+SDLC_JOBS += publish-github
+RELEASE_FILE ?= build/dist/$(NAME).jar
+RELEASE_ASSET ?= build/dist/$(NAME)-$$version.jar
+RELEASE_TITLE ?= E-Rechnung
+# End of Release.
+
 include .claude/skills/r-github-pipeline/sdlc.mk
 include .claude/skills/r-jvm/jvm.mk
 include .claude/skills/r-node/node.mk
 
 # Project targets.
 
-.PHONY: publish-github clean jacoco-coverage contract-check
+.PHONY: clean contract-check
 
 # help-group: Project
 contract-check: ## Check shared/openapi.json against the OrgMe subsystem contract
 	@set -eu; $(NODE_DEPS); $(NODE) npm run --silent contract-check
 
-# help-group: Delivery
-publish-github: ## Match CI: release MAJOR.MINOR.PATCH-run with the tested JAR
-	@$(call SDLC_LOG,publish-github,_publish-github)
-
 # help-group: Project
 clean: ## Remove build/ and .gradle/
 	rm -rf build .gradle
 
+# Release: keep with the Release block of Part 1.
+.PHONY: publish-github
+
+publish-github: ## Match CI: release MAJOR.MINOR.PATCH-run with the tested file
+	@$(call SDLC_LOG,publish-github,_publish-github)
+
 _publish-github:
 	@set -eu; \
-	test -f build/dist/$(NAME).jar; \
+	test -f $(RELEASE_FILE); \
 	version=$$($(THIS_MAKE) -s --no-print-directory version); \
-	asset=build/dist/$(NAME)-$$version.jar; \
-	cp build/dist/$(NAME).jar "$$asset"; \
+	asset=$(RELEASE_ASSET); \
+	cp $(RELEASE_FILE) "$$asset"; \
 	$(THIS_MAKE) --no-print-directory gh-image; \
 	if $(GH) release view "$$version" -R "$(PACKAGE)" >/dev/null 2>&1; then \
 	  $(GH) release upload "$$version" "$$asset" -R "$(PACKAGE)" --clobber; \
 	else \
 	  $(GH) release create "$$version" "$$asset" -R "$(PACKAGE)" --title "$$version" \
-	    --notes "E-Rechnung $$version." --target "$$(git rev-parse HEAD)"; \
+	    --notes "$(RELEASE_TITLE) $$version." --target "$$(git rev-parse HEAD)"; \
 	fi; \
 	mkdir -p build/summaries; \
-	printf '# publish-github\n\nStatus: released\nRelease: %s\n' "$$version" > build/summaries/publish-github.md
-
-# jacoco_summary.py of r-project-report writes build/summaries/coverage.md
-# from jacocoTestReport.xml. This runs before the report recipe of sdlc.mk,
-# which copies build/summaries into index.md.
-report: jacoco-coverage
-
-jacoco-coverage:
-	@$(PYTHON) .claude/skills/r-project-report/scripts/jacoco_summary.py
+	printf '\# publish-github\n\nStatus: released\nRelease: %s\n' "$$version" > build/summaries/publish-github.md
+# End of Release.

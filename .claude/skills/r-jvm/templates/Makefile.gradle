@@ -44,6 +44,7 @@ LINT_CMD = $(GRADLE) checkstyleMain checkstyleTest
 COVERAGE_CMD = set -eu; \
 	$(GRADLE) test jacocoTestReport; \
 	$(PYTHON) .claude/skills/r-project-report/scripts/jacoco_cover_map.py; \
+	$(PYTHON) .claude/skills/r-project-report/scripts/jacoco_summary.py; \
 	report=$$(find build -name jacocoTestReport.xml | head -n 1); \
 	test -n "$$report"; \
 	REPORT="$$report" $(DIFF_COVER)
