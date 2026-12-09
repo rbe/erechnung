@@ -7,8 +7,8 @@
 #     include .claude/skills/r-jvm/jvm.mk
 #
 # A project that sets JDK_IMAGE, GRADLE_VERSION, GRADLE_IMAGE, GRADLE_CACHE,
-# GRADLE_RUN, PODMAN_SOCKET, or MAVEN_MIRROR before the include keeps its
-# value. A project that only adds podman arguments sets GRADLE_RUN_ARGS
+# GRADLE_RUN, PODMAN_SOCKET, MAVEN_MIRROR, GRADLE_CONTAINERFILE, or
+# GRADLE_IMAGE_TAR before the include keeps its value. A project that only adds podman arguments sets GRADLE_RUN_ARGS
 # and keeps GRADLE_RUN. A project that sets its own GRADLE_RUN adds
 # $(MAVEN_MIRROR_ARGS) and $(GRADLE_RUN_ARGS) to it.
 #
@@ -16,6 +16,20 @@
 # If it is a URL, Gradle reads each Maven Central artifact from that URL.
 # Use it when Maven Central answers HTTP 429, for example
 #   make test MAVEN_MIRROR=https://maven-central.storage-download.googleapis.com/maven2/
+# reports.gradle beside this file is an init script. It adds the tasks
+# jacocoRepoReport and testRepoReport, one report over every module, to
+# each Gradle run of GRADLE_RUN, so the project build files stay as they are.
+#
+# A project that needs more than the JDK in the Gradle container, for
+# example make, git, or a Podman client, keeps a Containerfile in
+# gradle/Containerfile, or sets GRADLE_CONTAINERFILE to another path.
+# GRADLE_RUN then builds the image once, tags it
+# localhost/NAME-gradle:CHECKSUM, and reuses it. The checksum covers the
+# Containerfile and GRADLE_IMAGE_BUILD_ARGS, so a change builds a new image.
+# GRADLE_IMAGE_TAR names a file for a CI cache: GRADLE_RUN loads the image
+# from that file when it exists, and saves it there after a build. The
+# project uses $(GRADLE_TOOL_IMAGE) in GRADLE and GRADLE_PODMAN, keeps no
+# gradle-image target of its own, and needs no ifeq for host mode.
 # $(GRADLE) and $(GRADLE_PODMAN) stay in the Makefile of the project,
 # because each project picks its own Gradle image and its own tasks.
 #
@@ -56,7 +70,30 @@ GRADLE_CACHE ?= $$HOME/.gradle/projects/$(or $(NAME),$(notdir $(CURDIR)))
 # variables. They come last, so a later -e or -w replaces an earlier one.
 # Host mode ignores them.
 GRADLE_RUN_ARGS ?=
-GRADLE_RUN ?= mkdir -p "$(GRADLE_CACHE)" && podman run --rm $(PODMAN_NET_ARGS) $(MAVEN_MIRROR_ARGS) -e CI -e GRADLE_USER_HOME=/gradle \
+# The init script reports.gradle is always mounted. GRADLE_USER_HOME is
+# /gradle, so Gradle runs every script in /gradle/init.d.
+REPORTS_ARGS = -v "$(JVM_MK_DIR)reports.gradle":/gradle/init.d/r-reports.gradle:ro
+# The Gradle tool image of the project, built from its Containerfile. With no
+# Containerfile, GRADLE_TOOL_IMAGE is JDK_IMAGE and GRADLE_RUN builds nothing.
+GRADLE_CONTAINERFILE ?= $(wildcard gradle/Containerfile)
+GRADLE_IMAGE_BUILD_ARGS ?= --build-arg JDK_IMAGE=$(JDK_IMAGE)
+GRADLE_IMAGE_TAR ?=
+ifneq ($(strip $(GRADLE_CONTAINERFILE)),)
+# Simply expanded, so the checksum runs once. printf adds the build arguments.
+GRADLE_IMAGE_SUM := $(shell { cat "$(GRADLE_CONTAINERFILE)"; printf '%s' '$(GRADLE_IMAGE_BUILD_ARGS)'; } | cksum | cut -d' ' -f1)
+GRADLE_TOOL_IMAGE ?= localhost/$(or $(NAME),$(notdir $(CURDIR)))-gradle:$(GRADLE_IMAGE_SUM)
+GRADLE_TOOL_IMAGE_ENSURE ?= podman image exists "$(GRADLE_TOOL_IMAGE)" || { \
+	if [ -n "$(GRADLE_IMAGE_TAR)" ] && [ -f "$(GRADLE_IMAGE_TAR)" ]; then \
+		podman load -i "$(GRADLE_IMAGE_TAR)"; \
+	else \
+		podman build $(PODMAN_NET_ARGS) $(GRADLE_IMAGE_BUILD_ARGS) -t "$(GRADLE_TOOL_IMAGE)" -f "$(GRADLE_CONTAINERFILE)" "$(dir $(GRADLE_CONTAINERFILE))" \
+		&& if [ -n "$(GRADLE_IMAGE_TAR)" ]; then mkdir -p "$$(dirname "$(GRADLE_IMAGE_TAR)")" && podman save -o "$(GRADLE_IMAGE_TAR)" "$(GRADLE_TOOL_IMAGE)"; fi; \
+	fi; }
+else
+GRADLE_TOOL_IMAGE ?= $(JDK_IMAGE)
+GRADLE_TOOL_IMAGE_ENSURE ?= true
+endif
+GRADLE_RUN ?= $(GRADLE_TOOL_IMAGE_ENSURE) && mkdir -p "$(GRADLE_CACHE)" && podman run --rm $(PODMAN_NET_ARGS) $(MAVEN_MIRROR_ARGS) $(REPORTS_ARGS) -e CI -e GRADLE_USER_HOME=/gradle \
 	-v "$(GRADLE_CACHE)":/gradle:Z -v "$(CURDIR)":/work:Z -w /work $(GRADLE_RUN_ARGS)
 # On a Mac, podman info names the socket inside the Podman machine, where
 # the container that runs Gradle runs. A Podman client on a Mac can write
@@ -69,15 +106,19 @@ PODMAN_SOCKET ?= $$(podman info --format '{{.Host.RemoteSocket.Path}}' | sed 's|
 # needs no socket, because a container that Gradle starts uses the
 # engine of the host. These replace the values that the project set.
 ifeq ($(value TOOLS),host)
-GRADLE_RUN = env MAVEN_MIRROR="$(strip $(MAVEN_MIRROR))" sh -c 'shift; exec "$$@" $(if $(strip $(MAVEN_MIRROR)),--init-script "$(JVM_MK_DIR)maven-mirror.gradle")' gradle-host
+GRADLE_TOOL_IMAGE_ENSURE = true
+GRADLE_RUN = env MAVEN_MIRROR="$(strip $(MAVEN_MIRROR))" sh -c 'shift; exec "$$@" --init-script "$(JVM_MK_DIR)reports.gradle" $(if $(strip $(MAVEN_MIRROR)),--init-script "$(JVM_MK_DIR)maven-mirror.gradle")' gradle-host
 GRADLE_PODMAN = $(GRADLE_RUN) $(JDK_IMAGE) ./gradlew --console=plain
 endif
 
-.PHONY: wrapper jvm-tooling podman-socket
+.PHONY: wrapper jvm-tooling podman-socket gradle-image
 
 # help-group: Tools
 wrapper: ## Write the Gradle wrapper in Podman. A new project runs this once
 	$(GRADLE_RUN) $(GRADLE_IMAGE) gradle --console=plain wrapper --gradle-version $(GRADLE_VERSION)
+
+gradle-image: ## Build or load the Gradle tool image of the project when it has a Containerfile
+	@$(GRADLE_TOOL_IMAGE_ENSURE)
 
 # One target for the Gradle tooling, every step through Podman:
 # 1. build.gradle, settings.gradle with the name NAME, and

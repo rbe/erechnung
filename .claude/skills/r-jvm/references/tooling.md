@@ -2,7 +2,7 @@
 
 ## `make jvm-tooling`
 
-`jvm.mk` beside this skill has the targets `wrapper`, `jvm-tooling`, and `podman-socket`, and the defaults of `JDK_IMAGE`, `GRADLE_VERSION`, `GRADLE_IMAGE`, `GRADLE_RUN`, and `PODMAN_SOCKET`. The Makefile includes it with `include .claude/skills/r-jvm/jvm.mk` after `project.mk` or `sdlc.mk`. To change a variable, set it before that include.
+`jvm.mk` beside this skill has the targets `wrapper`, `jvm-tooling`, `podman-socket`, and `gradle-image`, and the defaults of `JDK_IMAGE`, `GRADLE_VERSION`, `GRADLE_IMAGE`, `GRADLE_RUN`, `GRADLE_CONTAINERFILE`, `GRADLE_TOOL_IMAGE`, and `PODMAN_SOCKET`. The Makefile includes it with `include .claude/skills/r-jvm/jvm.mk` after `project.mk` or `sdlc.mk`. To change a variable, set it before that include.
 
 `GRADLE_RUN_ARGS` adds `podman run` arguments at the end of `GRADLE_RUN`, such as `--init` or `-e GITHUB_RUN_NUMBER`. A project sets it and keeps `GRADLE_RUN`, with its Gradle cache and Maven mirror. Host mode ignores it.
 

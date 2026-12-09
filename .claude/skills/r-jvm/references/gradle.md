@@ -10,10 +10,22 @@ The Gradle wrapper is the Gradle the project runs. Versions live in the version 
 
 `make coverage` runs JaCoCo's XML through diff-cover. It also runs `jacoco_cover_map.py` from `r-project-report`. That script reads the JaCoCo execution data and writes the coverage map: each test class, and the source files that ran in its JVM.
 
+The init script `reports.gradle` beside `jvm.mk` adds two tasks to the root project, for a build of one module and for a build of many. `jacocoRepoReport` writes one JaCoCo XML report over the root project and every module that applies the `jacoco` plugin: `build/reports/jacoco/repo/jacocoRepoReport.xml`. `testRepoReport` writes one HTML test report over the test tasks of all modules: `build/reports/tests/repo`. `GRADLE_RUN` mounts the script, and host mode passes it with `--init-script`. A task of the same name in the build files wins. The script works on Gradle 8.14 and 9.x.
+
+`COVERAGE_CMD` of `templates/Makefile.gradle` runs `test jacocoRepoReport testRepoReport`. It gives `jacoco_cover_map.py` the file `build/jacoco/test.exec` of the root project and of every module. It runs `jacoco_repo_paths.py` on the repo report, so diff-cover finds the sources of every module and every Groovy tree. A project writes no coverage task of its own.
+
 The test task sets `forkEvery = 1`, so each test class has its own JVM and its own entry in the coverage map. With one JVM for all tests, `make test-changed` runs every test.
 
-If the build has several modules or Groovy trees, diff-cover does not find the sources. `jacoco_repo_paths.py REPORT.xml OUTPUT.xml` of `r-project-report` writes a copy of the report with the path of each source file from the repository root. diff-cover then reads that copy.
+`jacoco_repo_paths.py REPORT.xml OUTPUT.xml` of `r-project-report` writes a copy of the report with the path of each source file from the repository root. diff-cover reads that copy.
 
-`jacoco_summary.py` of `r-project-report` writes `build/summaries/coverage.md` from `jacocoTestReport.xml`, for the report job of `r-github-pipeline`. `COVERAGE_CMD` of `templates/Makefile.gradle` runs it after the coverage map, so a project defines no report target for it.
+`jacoco_summary.py [REPORT.xml]` of `r-project-report` writes `build/summaries/coverage.md`, for the report job of `r-github-pipeline`. `COVERAGE_CMD` runs it on the repo report. Without an argument it reads `jacocoTestReport.xml`.
+
+## Gradle tool image
+
+A project that needs more than the JDK in the Gradle container, for example `make`, `git`, or a Podman client, keeps a Containerfile in `gradle/Containerfile`. It sets `GRADLE_CONTAINERFILE` for another path. `jvm.mk` then tags the image `localhost/<NAME>-gradle:<checksum>`. The checksum covers the Containerfile and `GRADLE_IMAGE_BUILD_ARGS`, whose default is `--build-arg JDK_IMAGE=$(JDK_IMAGE)`. `GRADLE_RUN` builds the image when Podman does not have it. The target `gradle-image` does the same step by hand. In host mode, `TOOLS=host`, the step does not run.
+
+`GRADLE` and `GRADLE_PODMAN` of the Makefile name `$(GRADLE_TOOL_IMAGE)`. It is `JDK_IMAGE` when the project has no Containerfile, and then nothing builds. `GRADLE_IMAGE` stays the stock Gradle image that `make wrapper` uses.
+
+`GRADLE_IMAGE_TAR` names a file. `GRADLE_RUN` loads the image from that file when the file exists, and saves the image there after a build. The workflow template caches that file, so `build` and `test` load the image and do not build it again. A pull request from a fork reads the cache without a token. A missing cache only means a build.
 
 `make test-changed` gives the test classes that `changed_tests.py --print` names to Gradle: `TEST_CHANGED_RUNNER = $(GRADLE) test` with `TEST_CHANGED_ARG = --tests`.
