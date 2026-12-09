@@ -1,0 +1,60 @@
+// Gradle init script of r-jvm. jvm.mk mounts it into the init.d folder of
+// GRADLE_USER_HOME, or passes it with --init-script in host mode. It adds
+// two tasks to the root project, so a single-module and a multi-module
+// build use the same command and the build files stay as they are:
+//   jacocoRepoReport  one JaCoCo XML report over every project that applies
+//                     the jacoco plugin: build/reports/jacoco/repo/jacocoRepoReport.xml
+//   testRepoReport    one HTML test report over every project with a test task:
+//                     build/reports/tests/repo
+// A task of the same name in the build files stays as it is.
+gradle.projectsEvaluated {
+    def root = gradle.rootProject
+    def hasTests = { p -> p.tasks.findByName('test') != null }
+    def jacocoProjects = root.allprojects.findAll { p ->
+        p.plugins.hasPlugin('jacoco') && hasTests(p)
+    }
+    def testProjects = root.allprojects.findAll(hasTests)
+
+    if (jacocoProjects && root.tasks.findByName('jacocoRepoReport') == null) {
+        root.tasks.register('jacocoRepoReport', org.gradle.testing.jacoco.tasks.JacocoReport) { report ->
+            report.group = 'verification'
+            report.description = 'One JaCoCo XML report over every project that applies jacoco.'
+            report.dependsOn(jacocoProjects.collect { it.tasks.named('test') })
+            // The tasks of a project that has no jacoco plugin on the root have no
+            // jacocoClasspath, so it comes from the jacocoAnt configuration of a project that has.
+            report.jacocoClasspath = jacocoProjects.first().configurations.getByName('jacocoAnt')
+            report.executionData.from(jacocoProjects.collect { p ->
+                p.fileTree(p.layout.buildDirectory) { include 'jacoco/test.exec' }
+            })
+            report.sourceDirectories.from(jacocoProjects.collect { p ->
+                p.files('src/main/java', 'src/main/groovy').filter { it.exists() }
+            })
+            // The filter runs when the task runs: the class folders do not exist yet at configuration.
+            report.classDirectories.from(jacocoProjects.collect { p ->
+                p.files(['java', 'groovy', 'kotlin'].collect { lang -> "build/classes/${lang}/main" })
+                    .filter { it.exists() }
+            })
+            report.reports.xml.required.set(true)
+            report.reports.html.required.set(false)
+            report.reports.csv.required.set(false)
+            report.reports.xml.outputLocation.set(
+                root.layout.buildDirectory.file('reports/jacoco/repo/jacocoRepoReport.xml'))
+            // A module that ran no test has no exec file, and the report skips it.
+            report.onlyIf { report.executionData.files.any { it.exists() } }
+        }
+    }
+
+    if (testProjects && root.tasks.findByName('testRepoReport') == null) {
+        root.tasks.register('testRepoReport', org.gradle.api.tasks.testing.TestReport) { report ->
+            report.group = 'verification'
+            report.description = 'One HTML test report over the test tasks of every project.'
+            report.destinationDirectory.set(root.layout.buildDirectory.dir('reports/tests/repo'))
+            // Only the task test of each project. Another Test task, such as a
+            // test against a container, stays out of the coverage run.
+            def unitTests = testProjects.collect { it.tasks.named('test') }
+            report.testResults.from(unitTests.collect { t -> t.flatMap { it.binaryResultsDirectory } })
+            // The report runs after the tests of the same build and skips the ones that did not run.
+            report.mustRunAfter(unitTests)
+        }
+    }
+}
