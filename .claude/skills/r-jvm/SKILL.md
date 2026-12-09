@@ -22,7 +22,9 @@ This skill gives the Make targets and the code rules for Java, Groovy, Grails, a
 - In a recipe, `$(GRADLE)` runs the Gradle wrapper in Podman. `make build` runs Gradle.
 - Gradle runs in a container and reaches Podman through `$(GRADLE_PODMAN)`, so the host needs no Java toolchain. A Gradle task that starts containers runs through it, after `make podman-socket`.
 - `make wrapper` writes the Gradle wrapper alone.
-- The targets `wrapper`, `jvm-tooling`, and `podman-socket` are in `jvm.mk` beside this skill. The Makefile includes it after `project.mk` or `sdlc.mk`.
+- The targets `wrapper`, `jvm-tooling`, `podman-socket`, and `gradle-image` are in `jvm.mk` beside this skill. The Makefile includes it after `project.mk` or `sdlc.mk`.
+- `reports.gradle` beside `jvm.mk` adds the tasks `jacocoRepoReport` and `testRepoReport` to every Gradle run. `make coverage` uses them for one module or many, and the project writes no JaCoCo task for it. `references/gradle.md` says how.
+- A project that needs more than the JDK in the Gradle container keeps `gradle/Containerfile`. `jvm.mk` builds and tags that image, and the Makefile uses `$(GRADLE_TOOL_IMAGE)`. The project has no `gradle-image` target of its own.
 - If Maven Central answers HTTP 429, set `MAVEN_MIRROR`. `references/tooling.md` says how.
 - The formatter of Java is google-java-format. The linter of Java is Checkstyle. The linter of Groovy is CodeNarc. `templates/Makefile.gradle` runs only Checkstyle, so a Groovy project sets `LINT_CMD` to add it.
 - Source is in `src/main/java`. Tests are in `src/test/java`.

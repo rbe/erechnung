@@ -5,6 +5,8 @@ This file gives the JVM facts that `r-component-upgrade` needs. It adds no step.
 <rules>
 - The JDK is `JDK_IMAGE` in the Makefile. The Makefile of the pipeline also has `JRE_IMAGE`, and the Containerfile has the same `JRE_IMAGE` default.
 - Gradle is `GRADLE_VERSION` in the Makefile. `GRADLE_IMAGE` reads it. The wrapper in `gradle/wrapper/` is the Gradle that the project runs.
+- A project that builds its own Gradle tool image moves to `jvm.mk` when it upgrades the skills. It deletes its own `gradle-image` target, each `$(THIS_MAKE) gradle-image` call, each `ifeq ($(value TOOLS),host)` block for that image, and its own `GRADLE_IMAGE` line. It keeps the Containerfile at `gradle/Containerfile`, or sets `GRADLE_CONTAINERFILE`. It uses `$(GRADLE_TOOL_IMAGE)` in `GRADLE` and `GRADLE_PODMAN`. It also copies the Gradle blocks of the new `ci.yml` template with `make workflow-sync`.
+- A multi-module project deletes its own JaCoCo aggregate task and its own `COVERAGE_CMD` lines, and takes `COVERAGE_CMD` of `templates/Makefile.gradle`. That command uses `jacocoRepoReport` from `reports.gradle`.
 - A library or a plugin is in the build file. The version catalog holds it when the project has one.
 - To change the Gradle version, set `GRADLE_VERSION` and run `make wrapper`. Commit `gradlew`, `gradlew.bat`, and `gradle/wrapper/`.
 - The tag of `GRADLE_IMAGE` ends in a JDK number, such as `-jdk25`. A change of the JDK major version changes `JDK_IMAGE`, `JRE_IMAGE`, and that tag in the same slice.

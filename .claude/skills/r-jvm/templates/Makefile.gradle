@@ -20,10 +20,13 @@
 #
 # coverage and test-changed fail until the first unit test exists.
 
-# JDK_IMAGE, GRADLE_VERSION, GRADLE_IMAGE, GRADLE_RUN, and PODMAN_SOCKET
-# come from jvm.mk of the r-jvm skill. A project that needs another value
-# sets the variable before the include of jvm.mk.
-GRADLE = $(GRADLE_RUN) $(JDK_IMAGE) ./gradlew --console=plain
+# JDK_IMAGE, GRADLE_VERSION, GRADLE_IMAGE, GRADLE_RUN, GRADLE_TOOL_IMAGE,
+# and PODMAN_SOCKET come from jvm.mk of the r-jvm skill. A project that
+# needs another value sets the variable before the include of jvm.mk.
+# GRADLE_TOOL_IMAGE is JDK_IMAGE. With gradle/Containerfile in the project,
+# it is the image that jvm.mk builds from that file, and GRADLE_RUN builds
+# it on first use.
+GRADLE = $(GRADLE_RUN) $(GRADLE_TOOL_IMAGE) ./gradlew --console=plain
 # A Gradle task that starts containers, such as a Testcontainers test, runs
 # through $(GRADLE_PODMAN). It is $(GRADLE) with the Podman socket of the
 # host and the host network, so the container that runs Gradle starts
@@ -32,7 +35,7 @@ GRADLE = $(GRADLE_RUN) $(JDK_IMAGE) ./gradlew --console=plain
 # socket. A target that uses it runs `make podman-socket` first.
 GRADLE_PODMAN = $(GRADLE_RUN) --network host --security-opt label=disable \
 	-e CONTAINER_HOST=unix:///run/podman/podman.sock -v "$(PODMAN_SOCKET)":/run/podman/podman.sock \
-	$(JDK_IMAGE) ./gradlew --console=plain
+	$(GRADLE_TOOL_IMAGE) ./gradlew --console=plain
 
 SETUP_CMD = $(GRADLE) --version && $(GRADLE) -q dependencies --configuration testRuntimeClasspath > /dev/null
 BUILD_CMD = $(GRADLE) assemble
@@ -41,13 +44,18 @@ INTEGRATION_CMD = true
 FORMAT_CMD = $(GRADLE) spotlessCheck
 FORMAT_FIX_CMD = $(GRADLE) spotlessApply
 LINT_CMD = $(GRADLE) checkstyleMain checkstyleTest
+# jacocoRepoReport and testRepoReport come from reports.gradle of the r-jvm
+# skill. They cover the root project and every module, so one command
+# serves a single-module and a multi-module build.
 COVERAGE_CMD = set -eu; \
-	$(GRADLE) test jacocoTestReport; \
-	$(PYTHON) .claude/skills/r-project-report/scripts/jacoco_cover_map.py; \
-	$(PYTHON) .claude/skills/r-project-report/scripts/jacoco_summary.py; \
-	report=$$(find build -name jacocoTestReport.xml | head -n 1); \
-	test -n "$$report"; \
-	REPORT="$$report" $(DIFF_COVER)
+	$(GRADLE) test jacocoRepoReport testRepoReport; \
+	files=$$(find . \( -path ./apm_modules -o -path ./node_modules -o -path ./.claude \) -prune -o -path '*/build/jacoco/test.exec' -print | sed 's|^\./||' | sort | tr '\n' ' '); \
+	$(PYTHON) .claude/skills/r-project-report/scripts/jacoco_cover_map.py $$files; \
+	report=build/reports/jacoco/repo/jacocoRepoReport.xml; \
+	repo=build/reports/jacoco/repo/jacocoRepo.xml; \
+	$(PYTHON) .claude/skills/r-project-report/scripts/jacoco_repo_paths.py "$$report" "$$repo"; \
+	$(PYTHON) .claude/skills/r-project-report/scripts/jacoco_summary.py "$$repo"; \
+	REPORT="$$repo" $(DIFF_COVER)
 # test-changed.mk passes the tests that the coverage map selects to Gradle.
 TEST_CHANGED_RUNNER = $(GRADLE) test
 TEST_CHANGED_ARG = --tests
