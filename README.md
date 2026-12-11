@@ -50,7 +50,7 @@ The container runs that same JAR on Eclipse Temurin 25 JRE (`docker.io/library/e
 podman run --rm -v "$PWD:/data" ghcr.io/rbe/erechnung:latest --help
 ```
 
-The Writer-template command needs LibreOffice, which is not in the image. Build a local image with `make build` and then `make image`.
+The Writer-template command needs LibreOffice, which is not in the image. Build a local image with `make build` and then `make image`. After `make image`, `make install` writes the launcher `~/.local/bin/erechnung` (`$PREFIX/bin/erechnung` when `PREFIX` is set). The launcher runs `localhost/erechnung:local` when it exists, else `ghcr.io/rbe/erechnung:latest`, with the working directory at `/data`. `make uninstall` removes it.
 
 ## HTTP API
 
