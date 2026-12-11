@@ -23,7 +23,6 @@ PACKAGE ?= $(OWNER)/$(NAME)
 KEEP_VERSIONS ?= 2
 SDLC_JOBS ?= setup build test docs publish-container
 HELP_LEAD ?= E-Rechnung. The Makefile is the interface. A laptop and CI run the same targets.
-CI_IMAGE ?= localhost/$(NAME):ci
 JAR_GLOB ?= build/libs/$(NAME)-*.jar
 # The Gradle version of the wrapper. jvm.mk keeps this value and builds
 # GRADLE_IMAGE from it.
@@ -118,6 +117,12 @@ CONTAINERFILE = build/image-context/Containerfile
 IMAGE_CONTEXT = build/image-context
 IMAGE_BUILD_ARGS = --pull --build-arg "VERSION=$${IMAGE_VERSION:-local}" --build-arg "REVISION=$(or $(GITHUB_SHA),local)"
 SMOKE_ARGS = --help
+# The image is a command line tool and has no native install. make install
+# writes a launcher that runs the image with the working directory at /data,
+# as the README shows. HOST_PORT is empty, so the launcher publishes no port.
+INSTALL_LAUNCHER = 1
+HOST_PORT =
+LAUNCH_ARGS = -v "$$PWD:/data:Z"
 IMAGE_PREPARE = test -f build/dist/$(NAME).jar; \
 	rm -rf build/image-context; \
 	mkdir -p build/image-context; \
