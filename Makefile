@@ -132,16 +132,6 @@ IMAGE_PREPARE = test -f build/dist/$(NAME).jar; \
 	cp Containerfile build/image-context/Containerfile
 PUBLISH_PREPARE = $(THIS_MAKE) --no-print-directory image
 
-# Release: keep when the project publishes a GitHub release with one
-# file as asset. RELEASE_FILE is the built file, and RELEASE_ASSET is
-# its name in the release. $$version is MAJOR.MINOR.PATCH-run. The
-# tested JAR of the JAR block is the default.
-SDLC_JOBS += publish-github
-RELEASE_FILE ?= build/dist/$(NAME).jar
-RELEASE_ASSET ?= build/dist/$(NAME)-$$version.jar
-RELEASE_TITLE ?= E-Rechnung
-# End of Release.
-
 include .claude/skills/r-github-pipeline/sdlc.mk
 include .claude/skills/r-jvm/jvm.mk
 include .claude/skills/r-node/node.mk
@@ -157,26 +147,3 @@ contract-check: ## Check shared/openapi.json against the OrgMe subsystem contrac
 # help-group: Project
 clean: ## Remove build/ and .gradle/
 	rm -rf build .gradle
-
-# Release: keep with the Release block of Part 1.
-.PHONY: publish-github
-
-publish-github: ## Match CI: release MAJOR.MINOR.PATCH-run with the tested file
-	@$(call SDLC_LOG,publish-github,_publish-github)
-
-_publish-github:
-	@set -eu; \
-	test -f $(RELEASE_FILE); \
-	version=$$($(THIS_MAKE) -s --no-print-directory version); \
-	asset=$(RELEASE_ASSET); \
-	cp $(RELEASE_FILE) "$$asset"; \
-	$(THIS_MAKE) --no-print-directory gh-image; \
-	if $(GH) release view "$$version" -R "$(PACKAGE)" >/dev/null 2>&1; then \
-	  $(GH) release upload "$$version" "$$asset" -R "$(PACKAGE)" --clobber; \
-	else \
-	  $(GH) release create "$$version" "$$asset" -R "$(PACKAGE)" --title "$$version" \
-	    --notes "$(RELEASE_TITLE) $$version." --target "$$(git rev-parse HEAD)"; \
-	fi; \
-	mkdir -p build/summaries; \
-	printf '\# publish-github\n\nStatus: released\nRelease: %s\n' "$$version" > build/summaries/publish-github.md
-# End of Release.
