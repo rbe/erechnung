@@ -26,10 +26,16 @@
 # calls $(TOOL_IMAGE_ENSURE) first. This file sets the default build
 # argument --build-arg JDK_IMAGE=$(JDK_IMAGE), so the Containerfile may
 # read ARG JDK_IMAGE. GRADLE_TOOL_IMAGE is the tool image, else JDK_IMAGE.
-# The project uses $(GRADLE_TOOL_IMAGE) in GRADLE and GRADLE_PODMAN, keeps
-# no tool-image target of its own, and needs no ifeq for host mode.
-# $(GRADLE) and $(GRADLE_PODMAN) stay in the Makefile of the project,
-# because each project picks its own Gradle image and its own tasks.
+# GRADLE and GRADLE_PODMAN use $(GRADLE_TOOL_IMAGE). A project keeps no
+# tool-image target of its own and needs no ifeq for host mode.
+#
+# GRADLE runs the Gradle wrapper: $(GRADLE) test. GRADLE_PODMAN runs it
+# for a Gradle task that starts containers, such as Testcontainers: it
+# starts the Podman API socket of this user with make podman-socket, and
+# runs the wrapper with the host network and $(PODMAN_SOCKET_ARGS), so
+# Gradle reaches the published ports of those containers on 127.0.0.1.
+# A project names only its tasks, and sets GRADLE or GRADLE_PODMAN only
+# when it needs another command.
 #
 # A new project, or a project with no wrapper yet, runs
 #   make jvm-tooling
@@ -37,10 +43,6 @@
 # and formats the project. NAME sets the project name in settings.gradle.
 # A file already in the project stays as it is. Commit gradlew,
 # gradlew.bat, and gradle/wrapper/.
-#
-# A Gradle task that starts containers runs through $(GRADLE_PODMAN) and
-# needs the Podman API socket of this user. make podman-socket of
-# r-project-setup starts it, and $(PODMAN_SOCKET_ARGS) mounts it.
 #
 # GNU Make 3.81. See project.mk for the rules of a recipe.
 
@@ -82,6 +84,14 @@ endif
 GRADLE_TOOL_IMAGE ?= $(or $(TOOL_IMAGE),$(JDK_IMAGE))
 GRADLE_RUN ?= $(TOOL_IMAGE_ENSURE) && mkdir -p "$(GRADLE_CACHE)" && podman run --rm $(PODMAN_NET_ARGS) $(MAVEN_MIRROR_ARGS) $(REPORTS_ARGS) -e CI -e GRADLE_USER_HOME=/gradle \
 	-v "$(GRADLE_CACHE)":/gradle:Z -v "$(CURDIR)":/work:Z -w /work $(GRADLE_RUN_ARGS)
+GRADLE_WRAPPER ?= ./gradlew --no-daemon --console=plain
+GRADLE ?= $(GRADLE_RUN) $(GRADLE_TOOL_IMAGE) $(GRADLE_WRAPPER)
+# GRADLE_PODMAN adds the host network, unless PODMAN_NET_ARGS already
+# names a network: Podman refuses a second --network.
+GRADLE_PODMAN_NETWORK = $(if $(findstring --network,$(PODMAN_NET_ARGS)),,--network host)
+GRADLE_PODMAN ?= $(THIS_MAKE) -s --no-print-directory podman-socket >/dev/null && \
+	$(GRADLE_RUN) $(GRADLE_PODMAN_NETWORK) --security-opt label=disable $(PODMAN_SOCKET_ARGS) \
+	$(GRADLE_TOOL_IMAGE) $(GRADLE_WRAPPER)
 # Host mode (TOOLS=host of podman-python.mk): Gradle runs from the JDK on
 # PATH. GRADLE_RUN drops the image name that follows it, so
 # $(GRADLE_RUN) $(JDK_IMAGE) ./gradlew runs ./gradlew. GRADLE_PODMAN
@@ -89,7 +99,7 @@ GRADLE_RUN ?= $(TOOL_IMAGE_ENSURE) && mkdir -p "$(GRADLE_CACHE)" && podman run -
 # engine of the host. These replace the values that the project set.
 ifeq ($(value TOOLS),host)
 GRADLE_RUN = env MAVEN_MIRROR="$(strip $(MAVEN_MIRROR))" sh -c 'shift; exec "$$@" --init-script "$(JVM_MK_DIR)reports.gradle" $(if $(strip $(MAVEN_MIRROR)),--init-script "$(JVM_MK_DIR)maven-mirror.gradle")' gradle-host
-GRADLE_PODMAN = $(GRADLE_RUN) $(JDK_IMAGE) ./gradlew --console=plain
+GRADLE_PODMAN = $(GRADLE_RUN) $(JDK_IMAGE) $(GRADLE_WRAPPER)
 endif
 
 .PHONY: wrapper jvm-tooling

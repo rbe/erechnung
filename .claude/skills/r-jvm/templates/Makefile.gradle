@@ -20,23 +20,15 @@
 #
 # coverage and test-changed fail until the first unit test exists.
 
-# JDK_IMAGE, GRADLE_VERSION, GRADLE_IMAGE, GRADLE_RUN, and
-# GRADLE_TOOL_IMAGE come from jvm.mk of the r-jvm skill. PODMAN_SOCKET and
-# PODMAN_SOCKET_ARGS come from tools.mk of r-project-setup. A project that
-# needs another value sets the variable before the include of jvm.mk.
-# GRADLE_TOOL_IMAGE is JDK_IMAGE. With tools/Containerfile in the project,
-# it is the tool image that tool-image.mk builds from that file, and
-# GRADLE_RUN builds it on first use.
-GRADLE = $(GRADLE_RUN) $(GRADLE_TOOL_IMAGE) ./gradlew --console=plain
-# A Gradle task that starts containers, such as a Testcontainers test, runs
-# through $(GRADLE_PODMAN). It is $(GRADLE) with the Podman socket of the
-# host and the host network, so the container that runs Gradle starts
-# other containers on the host, and the host needs no Java toolchain. The
-# image of that run holds a Podman client, as `CONTAINER_HOST` names the
-# socket. A target that uses it runs `make podman-socket` first.
-GRADLE_PODMAN = $(GRADLE_RUN) --network host --security-opt label=disable \
-	$(PODMAN_SOCKET_ARGS) \
-	$(GRADLE_TOOL_IMAGE) ./gradlew --console=plain
+# JDK_IMAGE, GRADLE_VERSION, GRADLE_IMAGE, GRADLE_RUN, GRADLE_TOOL_IMAGE,
+# GRADLE, and GRADLE_PODMAN come from jvm.mk of the r-jvm skill.
+# PODMAN_SOCKET and PODMAN_SOCKET_ARGS come from tools.mk of
+# r-project-setup. A project that needs another value sets the variable
+# before the include of jvm.mk. $(GRADLE) runs the Gradle wrapper.
+# $(GRADLE_PODMAN) runs it for a task that starts containers, such as a
+# Testcontainers test: it starts the Podman socket and gives the Gradle
+# container that socket and the host network. With tools/Containerfile in
+# the project, both run in the tool image that tool-image.mk builds.
 
 SETUP_CMD = $(GRADLE) --version && $(GRADLE) -q dependencies --configuration testRuntimeClasspath > /dev/null
 BUILD_CMD = $(GRADLE) assemble

@@ -24,7 +24,7 @@ The test task sets `forkEvery = 1`, so each test class has its own JVM and its o
 
 A project that needs more than the JDK in the Gradle container, for example `make`, `git`, or a Podman client, keeps a Containerfile in `tools/Containerfile`. It sets `TOOL_CONTAINERFILE` for another path. `tool-image.mk` of `r-project-setup` then tags the image `localhost/<NAME>-tools:<checksum>`. The checksum covers the Containerfile and `TOOL_IMAGE_BUILD_ARGS`, whose default in a Gradle project is `--build-arg JDK_IMAGE=$(JDK_IMAGE)`. `GRADLE_RUN` builds the image when Podman does not have it. The target `tool-image` does the same step by hand. In host mode, `TOOLS=host`, the step does not run.
 
-`GRADLE` and `GRADLE_PODMAN` of the Makefile name `$(GRADLE_TOOL_IMAGE)`. It is `JDK_IMAGE` when the project has no Containerfile, and then nothing builds. `GRADLE_IMAGE` stays the stock Gradle image that `make wrapper` uses.
+`GRADLE` and `GRADLE_PODMAN` of `jvm.mk` run `GRADLE_WRAPPER` (`./gradlew --no-daemon --console=plain`) in `$(GRADLE_TOOL_IMAGE)`. `GRADLE_PODMAN` adds the host network and `$(PODMAN_SOCKET_ARGS)`, and runs `make podman-socket` first. A project sets them only when it needs another command. It is `JDK_IMAGE` when the project has no Containerfile, and then nothing builds. `GRADLE_IMAGE` stays the stock Gradle image that `make wrapper` uses.
 
 `TOOL_IMAGE_TAR` names a file. `GRADLE_RUN` loads the image from that file when the file exists, and saves the image there after a build. The workflow template caches that file, so `build` and `test` load the image and do not build it again. A pull request from a fork reads the cache without a token. A missing cache only means a build.
 

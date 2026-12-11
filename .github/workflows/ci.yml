@@ -224,8 +224,8 @@ jobs:
       - run: make build
         env:
           DEPS_TOKEN: ${{ secrets.DEPS_TOKEN }}
-      # JAR: keep when publish builds the image from the tested JAR.
-      # Delete it when the Image block stays.
+      # JAR: keep when publish builds the image from the tested build
+      # output in build/dist. Delete it when the Image block stays.
       - uses: actions/upload-artifact@v7
         with:
           name: jar
