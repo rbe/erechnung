@@ -20,7 +20,7 @@ This skill gives the Make targets and the code rules for Java, Groovy, Grails, a
 
 <rules>
 - In a recipe, `$(GRADLE)` runs the Gradle wrapper in Podman. `make build` runs Gradle.
-- Gradle runs in a container and reaches Podman through `$(GRADLE_PODMAN)`, so the host needs no Java toolchain. A Gradle task that starts containers runs through it, after `make podman-socket`. `$(PODMAN_SOCKET_ARGS)` of `r-project-setup` mounts the socket.
+- Gradle runs in a container and reaches Podman through `$(GRADLE_PODMAN)`, so the host needs no Java toolchain. `jvm.mk` defines `$(GRADLE)` and `$(GRADLE_PODMAN)`. A Gradle task that starts containers runs through `$(GRADLE_PODMAN)`, which runs `make podman-socket` first and mounts the socket with `$(PODMAN_SOCKET_ARGS)` of `r-project-setup`. A project names only its tasks.
 - `make wrapper` writes the Gradle wrapper alone.
 - The targets `wrapper` and `jvm-tooling` are in `jvm.mk` beside this skill. The Makefile includes it after `project.mk` or `sdlc.mk`.
 - `reports.gradle` beside `jvm.mk` adds the tasks `jacocoRepoReport` and `testRepoReport` to every Gradle run. `make coverage` uses them for one module or many, and the project writes no JaCoCo task for it. `references/gradle.md` says how.
