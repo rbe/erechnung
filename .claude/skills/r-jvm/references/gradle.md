@@ -22,10 +22,10 @@ The test task sets `forkEvery = 1`, so each test class has its own JVM and its o
 
 ## Gradle tool image
 
-A project that needs more than the JDK in the Gradle container, for example `make`, `git`, or a Podman client, keeps a Containerfile in `gradle/Containerfile`. It sets `GRADLE_CONTAINERFILE` for another path. `jvm.mk` then tags the image `localhost/<NAME>-gradle:<checksum>`. The checksum covers the Containerfile and `GRADLE_IMAGE_BUILD_ARGS`, whose default is `--build-arg JDK_IMAGE=$(JDK_IMAGE)`. `GRADLE_RUN` builds the image when Podman does not have it. The target `gradle-image` does the same step by hand. In host mode, `TOOLS=host`, the step does not run.
+A project that needs more than the JDK in the Gradle container, for example `make`, `git`, or a Podman client, keeps a Containerfile in `tools/Containerfile`. It sets `TOOL_CONTAINERFILE` for another path. `tool-image.mk` of `r-project-setup` then tags the image `localhost/<NAME>-tools:<checksum>`. The checksum covers the Containerfile and `TOOL_IMAGE_BUILD_ARGS`, whose default in a Gradle project is `--build-arg JDK_IMAGE=$(JDK_IMAGE)`. `GRADLE_RUN` builds the image when Podman does not have it. The target `tool-image` does the same step by hand. In host mode, `TOOLS=host`, the step does not run.
 
 `GRADLE` and `GRADLE_PODMAN` of the Makefile name `$(GRADLE_TOOL_IMAGE)`. It is `JDK_IMAGE` when the project has no Containerfile, and then nothing builds. `GRADLE_IMAGE` stays the stock Gradle image that `make wrapper` uses.
 
-`GRADLE_IMAGE_TAR` names a file. `GRADLE_RUN` loads the image from that file when the file exists, and saves the image there after a build. The workflow template caches that file, so `build` and `test` load the image and do not build it again. A pull request from a fork reads the cache without a token. A missing cache only means a build.
+`TOOL_IMAGE_TAR` names a file. `GRADLE_RUN` loads the image from that file when the file exists, and saves the image there after a build. The workflow template caches that file, so `build` and `test` load the image and do not build it again. A pull request from a fork reads the cache without a token. A missing cache only means a build.
 
 `make test-changed` gives the test classes that `changed_tests.py --print` names to Gradle: `TEST_CHANGED_RUNNER = $(GRADLE) test` with `TEST_CHANGED_ARG = --tests`.

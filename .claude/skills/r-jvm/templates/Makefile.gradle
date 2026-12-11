@@ -11,8 +11,8 @@
 # Checkstyle is the linter. JaCoCo feeds diff-cover and the coverage map.
 # A project with no integration entry keeps that command as `true`.
 #
-# The targets wrapper, jvm-tooling, and podman-socket come from jvm.mk
-# of the r-jvm skill. A new project, or a project with no wrapper yet,
+# The targets wrapper and jvm-tooling come from jvm.mk of the r-jvm
+# skill, and podman-socket from tools.mk of r-project-setup. A new project, or a project with no wrapper yet,
 # runs
 #   make jvm-tooling
 # once. jvm.mk has the details. Commit gradlew, gradlew.bat, and
@@ -20,12 +20,13 @@
 #
 # coverage and test-changed fail until the first unit test exists.
 
-# JDK_IMAGE, GRADLE_VERSION, GRADLE_IMAGE, GRADLE_RUN, GRADLE_TOOL_IMAGE,
-# and PODMAN_SOCKET come from jvm.mk of the r-jvm skill. A project that
+# JDK_IMAGE, GRADLE_VERSION, GRADLE_IMAGE, GRADLE_RUN, and
+# GRADLE_TOOL_IMAGE come from jvm.mk of the r-jvm skill. PODMAN_SOCKET and
+# PODMAN_SOCKET_ARGS come from tools.mk of r-project-setup. A project that
 # needs another value sets the variable before the include of jvm.mk.
-# GRADLE_TOOL_IMAGE is JDK_IMAGE. With gradle/Containerfile in the project,
-# it is the image that jvm.mk builds from that file, and GRADLE_RUN builds
-# it on first use.
+# GRADLE_TOOL_IMAGE is JDK_IMAGE. With tools/Containerfile in the project,
+# it is the tool image that tool-image.mk builds from that file, and
+# GRADLE_RUN builds it on first use.
 GRADLE = $(GRADLE_RUN) $(GRADLE_TOOL_IMAGE) ./gradlew --console=plain
 # A Gradle task that starts containers, such as a Testcontainers test, runs
 # through $(GRADLE_PODMAN). It is $(GRADLE) with the Podman socket of the
@@ -34,7 +35,7 @@ GRADLE = $(GRADLE_RUN) $(GRADLE_TOOL_IMAGE) ./gradlew --console=plain
 # image of that run holds a Podman client, as `CONTAINER_HOST` names the
 # socket. A target that uses it runs `make podman-socket` first.
 GRADLE_PODMAN = $(GRADLE_RUN) --network host --security-opt label=disable \
-	-e CONTAINER_HOST=unix:///run/podman/podman.sock -v "$(PODMAN_SOCKET)":/run/podman/podman.sock \
+	$(PODMAN_SOCKET_ARGS) \
 	$(GRADLE_TOOL_IMAGE) ./gradlew --console=plain
 
 SETUP_CMD = $(GRADLE) --version && $(GRADLE) -q dependencies --configuration testRuntimeClasspath > /dev/null
