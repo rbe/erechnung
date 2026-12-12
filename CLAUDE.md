@@ -4,7 +4,7 @@ E-Rechnung creates and checks ZUGFeRD and Factur-X invoices, from the command li
 
 `CLAUDE.md` is the only entry file. The skills are under `.claude/skills/`.
 
-Stages, in order: `r-plan`, `r-develop`, `r-review`, `r-release`. A new or vague request starts at `r-plan`. A request that names a source file, a failing test, or a roadmap defect starts at `r-develop`. Other skills: `r-record`, `r-project-report`, `r-project-setup`, `r-migrate-docs`, `r-github-pipeline`, `r-skills-review`, `r-component-upgrade`, `r-onboard`, `r-system-state-report` (say `state report`), `r-board-merge-report`, `r-board-merge`. Language skills: `r-jvm`, `r-node`, `r-shell`. Subskills `r-plan` asks and `r-review` checks: `r-security`, `r-api-design`, `r-observability`, `r-performance`, `r-privacy`, `r-ux-ui-design`. A project skill is an extra name listed here. There is no project skill.
+Stages, in order: `r-plan`, `r-develop`, `r-review`, `r-release`. A new or vague request starts at `r-plan`. A request that names a source file, a failing test, or a roadmap defect starts at `r-develop`. Other skills: `r-record`, `r-project-report`, `r-project-setup`, `r-github-pipeline`, `r-skills-review`, `r-component-upgrade`, `r-onboard`, `r-system-state-report` (say `state report`), `r-board-merge-report`, `r-board-merge`. Language skills: `r-jvm`, `r-node`, `r-shell`. Subskills `r-plan` asks and `r-review` checks: `r-security`, `r-api-design`, `r-observability`, `r-performance`, `r-privacy`, `r-ux-ui-design`. A project skill is an extra name listed here. There is no project skill.
 
 This project ships as a container image, with a manual publish.
 
