@@ -125,7 +125,9 @@ SMOKE_ARGS = --help
 INSTALL_LAUNCHER = 1
 PORT = 8080
 HOST_PORT =
-LAUNCH_ARGS = -v "$$PWD:/data:Z"
+# The launcher mounts the directory of the caller. :Z would relabel every file
+# below it, which fails in a home directory (~/.Trash on macOS).
+LAUNCH_ARGS = --security-opt label=disable -v "$$PWD:/data"
 IMAGE_PREPARE = test -f build/dist/$(NAME).jar; \
 	rm -rf build/image-context; \
 	mkdir -p build/image-context; \
