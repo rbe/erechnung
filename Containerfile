@@ -12,8 +12,8 @@ LABEL org.opencontainers.image.title="E-Rechnung" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}"
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends fontconfig fonts-dejavu-core \
+RUN apt-get update -qq > /dev/null \
+    && apt-get install -y -qq --no-install-recommends fontconfig fonts-dejavu-core > /dev/null \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /opt/erechnung /data
 
