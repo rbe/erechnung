@@ -6,7 +6,7 @@ Each row is one term that the user and the agents use for one thing. `r-record` 
 | --- | --- | --- |
 | ADR | An architecture decision record: one file that states a rule for every change, with the reason. | `docs/adr/` |
 | application layer | The package `application`, which holds the entry point `Main`, the command line, and the local HTTP API. | `server/src/main/java/eu/artofcoding/erechnung/application` |
-| board | The files that record open work and rules: the roadmap, the ADRs, the history files, the glossary, and `docs/ids.yaml`. | `docs/` |
+| board | The files that record open work and rules: the roadmap, the ADRs, the history files, and the glossary. | `docs/` |
 | Bundesland | The German state of a tenant, which selects the public holidays that move the due date of a payment. | `server/src/main/java/eu/artofcoding/erechnung/domain/data/Bundesland.java` |
 | CI | Continuous integration: the GitHub Actions workflow that runs one Make target for each job. | `.github/workflows/ci.yml` |
 | client | The TypeScript package `@rbe/erechnung-client`, which `publish-client.yml` publishes on a `client-v*` tag. | `client/src/index.ts` |
@@ -30,7 +30,7 @@ Each row is one term that the user and the agents use for one thing. `r-record` 
 | pipeline rules | The document that lists where the pipeline of this repository differs from the pipeline contract. | `docs/pipeline-rules.md` |
 | Podman | The only container engine of this project; Gradle and every Make target run in a Podman container. | `Containerfile` |
 | proposal | A file in `docs/proposals/` that plans work that is not built yet. | `docs/proposals/` |
-| roadmap row | One row of `docs/ROADMAP.md`: a feature, a defect, or a question that is not done. | `docs/ROADMAP.md` |
+| roadmap row | One file of `docs/roadmap/`: a feature, a defect, or a question that is not done. | `docs/roadmap/` |
 | sent mark | The record that the owner sent an invoice to the customer; it makes the invoice number final, so it is never given again and the invoice cannot be deleted. | `server/src/main/java/eu/artofcoding/erechnung/domain/numbering/NumberRange.java` |
 | shadow JAR | The single JAR with all dependencies that the build writes; it is a delivered build and the program of the container image. | `build.gradle.kts` |
 | template fields | The placeholder names of a Writer template, which are the constants of one class. | `server/src/main/java/eu/artofcoding/erechnung/domain/invoice/TemplateFields.java` |
