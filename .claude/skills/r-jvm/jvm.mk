@@ -82,7 +82,7 @@ ifeq ($(strip $(value TOOL_IMAGE_DEFAULT_ARGS)),)
 TOOL_IMAGE_DEFAULT_ARGS = --build-arg JDK_IMAGE=$(JDK_IMAGE)
 endif
 GRADLE_TOOL_IMAGE ?= $(or $(TOOL_IMAGE),$(JDK_IMAGE))
-GRADLE_RUN ?= $(TOOL_IMAGE_ENSURE) && mkdir -p "$(GRADLE_CACHE)" && podman run --rm $(PODMAN_NET_ARGS) $(MAVEN_MIRROR_ARGS) $(REPORTS_ARGS) -e CI -e GRADLE_USER_HOME=/gradle \
+GRADLE_RUN ?= $(TOOL_IMAGE_ENSURE) && mkdir -p "$(GRADLE_CACHE)" && podman run --rm --quiet $(PODMAN_NET_ARGS) $(MAVEN_MIRROR_ARGS) $(REPORTS_ARGS) -e CI -e GRADLE_USER_HOME=/gradle \
 	-v "$(GRADLE_CACHE)":/gradle:Z -v "$(CURDIR)":/work:Z -w /work $(GRADLE_RUN_ARGS)
 GRADLE_WRAPPER ?= ./gradlew --no-daemon --console=plain
 GRADLE ?= $(GRADLE_RUN) $(GRADLE_TOOL_IMAGE) $(GRADLE_WRAPPER)
