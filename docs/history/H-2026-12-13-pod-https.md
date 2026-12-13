@@ -1,7 +1,7 @@
 ---
 id: H-2026-12-13-pod-https
 title: Serve HTTPS only, also in the OrgMe pod
-status: started
+status: closed
 adrs: [ADR-0007, ADR-0010]
 skills: [r-develop, r-jvm, r-record]
 roadmap: []
@@ -24,4 +24,4 @@ proposals: []
 
 ## Release
 
-Not invoked yet.
+The merge of the branch `claude/project-thread-liuxgr` into `master` ships this slice.
