@@ -32,3 +32,6 @@ data/
 apm_modules/
 
 # Generated indexes
+# Test-only certificate fixtures (README.txt beside them); not secrets.
+!server/src/test/resources/test-tls/*.pem
+!server/src/test/resources/test-tls-expired/*.pem

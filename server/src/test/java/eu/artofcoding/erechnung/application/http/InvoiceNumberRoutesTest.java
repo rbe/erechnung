@@ -9,7 +9,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
@@ -174,7 +173,7 @@ class InvoiceNumberRoutesTest {
     @Test
     @DisplayName("without a data folder the number routes answer 404")
     void should_answer_404_when_no_data_folder_is_set() throws Exception {
-        server = InvoiceHttpServer.start("127.0.0.1", 0);
+        server = InvoiceHttpServer.start("127.0.0.1", 0, TestTls.options());
 
         assertEquals(404, send(post("/invoice-numbers", RANGE_ONE)).statusCode());
         assertEquals(404, send(delete("/invoices/1010001")).statusCode());
@@ -185,7 +184,8 @@ class InvoiceNumberRoutesTest {
                 InvoiceHttpServer.start(
                         "127.0.0.1",
                         0,
-                        new InvoiceHttpServer.Options(DataFolder.of(folder, null), null));
+                        new InvoiceHttpServer.Options(
+                                DataFolder.of(folder, null), null, TestTls.server()));
     }
 
     private HttpRequest.Builder post(String path, String body) {
@@ -206,7 +206,7 @@ class InvoiceNumberRoutesTest {
     }
 
     private URI uri(String path) {
-        return URI.create("http://127.0.0.1:" + server.port() + path);
+        return URI.create("https://127.0.0.1:" + server.port() + path);
     }
 
     private static JsonNode json(HttpResponse<String> response) throws Exception {
@@ -214,7 +214,6 @@ class InvoiceNumberRoutesTest {
     }
 
     private static HttpResponse<String> send(HttpRequest.Builder builder) throws Exception {
-        return HttpClient.newHttpClient()
-                .send(builder.build(), HttpResponse.BodyHandlers.ofString());
+        return TestTls.client().send(builder.build(), HttpResponse.BodyHandlers.ofString());
     }
 }
