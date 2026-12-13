@@ -35,3 +35,5 @@ apm_modules/
 # Test-only certificate fixtures (README.txt beside them); not secrets.
 !server/src/test/resources/test-tls/*.pem
 !server/src/test/resources/test-tls-expired/*.pem
+docs/adr/index.toon
+docs/requirements-index.toon
