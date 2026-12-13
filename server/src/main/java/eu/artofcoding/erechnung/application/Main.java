@@ -79,7 +79,7 @@ public class Main implements Callable<Integer> {
         }
         if (selected > 1) {
             report(
-                    "Choose one operation: create (-p), extract (-x), check (-k), PDF/A (-a), Writer template (-w), or HTTP (--serve).");
+                    "Choose one operation: create (-p), extract (-x), check (-k), PDF/A (-a), Writer template (-w), or HTTPS (--serve).");
             return 2;
         }
         if (serveParameters != null) {
@@ -138,19 +138,22 @@ public class Main implements Callable<Integer> {
                         ? SubsystemEnvironment.SUBSYSTEM_PORT
                         : serveParameters.port;
         if (host == null || host.isBlank()) {
-            report("HTTP host is required");
+            report("HTTPS host is required");
             return 2;
         }
         if (port < 0 || port > 65535) {
-            report("HTTP port must be between 0 and 65535");
+            report("HTTPS port must be between 0 and 65535");
             return 2;
         }
         InvoiceHttpServer.Options options;
         try {
             options = environment.serverOptions();
         } catch (IOException | IllegalStateException e) {
-            LOGGER.error("Could not prepare the data folder or the token file", e);
-            report(e.getMessage() == null ? "Could not read the token file" : e.getMessage());
+            LOGGER.error("Could not prepare the data folder, the token file, or the TLS files", e);
+            report(
+                    e.getMessage() == null
+                            ? "Could not read the TLS files or the token file"
+                            : e.getMessage());
             return 1;
         }
         try {
@@ -161,7 +164,7 @@ public class Main implements Callable<Integer> {
             return 1;
         }
         LOGGER.info(
-                "Serving the invoice API at http://{}:{}/, data folder {}, token {}",
+                "Serving the invoice API at https://{}:{}/, data folder {}, token {}",
                 host,
                 server.port(),
                 options.dataFolder() == null ? "none" : options.dataFolder().root(),
@@ -286,14 +289,23 @@ public class Main implements Callable<Integer> {
 
         @Option(
                 names = {"-s", "--serve"},
-                description = "Serve the invoice operations over HTTP",
+                description = "Serve the invoice operations over HTTPS",
                 required = true)
         private boolean serve;
 
-        @Option(names = "--port", description = "HTTP port (default ${DEFAULT-VALUE})")
-        private int port = 8080;
+        // The defaults stand in the annotations: picocli fills an option group
+        // only when --serve is given, so a field initializer shows as null in help.
+        // 8449 is the port of erechnung in references/ports.md of r-github-pipeline.
+        @Option(
+                names = "--port",
+                defaultValue = "8449",
+                description = "HTTPS port (default ${DEFAULT-VALUE})")
+        private int port;
 
-        @Option(names = "--host", description = "Bind address (default ${DEFAULT-VALUE})")
-        private String host = "127.0.0.1";
+        @Option(
+                names = "--host",
+                defaultValue = "127.0.0.1",
+                description = "Bind address (default ${DEFAULT-VALUE})")
+        private String host;
     }
 }

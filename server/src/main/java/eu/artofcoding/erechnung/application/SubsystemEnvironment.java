@@ -2,6 +2,7 @@ package eu.artofcoding.erechnung.application;
 
 import eu.artofcoding.erechnung.application.http.DataFolder;
 import eu.artofcoding.erechnung.application.http.InvoiceHttpServer;
+import eu.artofcoding.erechnung.application.http.TlsCertificate;
 import eu.artofcoding.erechnung.application.http.TokenFile;
 import eu.artofcoding.erechnung.domain.support.Configuration;
 import java.io.IOException;
@@ -33,17 +34,27 @@ record SubsystemEnvironment(Path dataFolder, Path tokenFile) {
     }
 
     /**
-     * Creates the data folder and the token file when they are missing, and points the
-     * configuration at the data folder.
+     * Creates the data folder and the token file when they are missing, points the configuration at
+     * the data folder, and loads the certificate and key from the folder {@code tls} of the data
+     * folder. Without a data folder that folder is {@code tls} in the working directory.
      */
     InvoiceHttpServer.Options serverOptions() throws IOException {
+        return serverOptions(Path.of("").toAbsolutePath());
+    }
+
+    /** Same as {@link #serverOptions()}, with {@code workingFolder} as the working directory. */
+    InvoiceHttpServer.Options serverOptions(Path workingFolder) throws IOException {
         DataFolder folder = null;
         if (dataFolder != null) {
             folder = DataFolder.of(dataFolder, tokenFile);
             Configuration.useDataFolder(folder.root());
         }
         var token = tokenFile == null ? null : TokenFile.loadOrCreate(tokenFile);
-        return new InvoiceHttpServer.Options(folder, token);
+        var tlsFolder =
+                folder == null
+                        ? workingFolder.resolve(DataFolder.TLS_FOLDER)
+                        : folder.root().resolve(DataFolder.TLS_FOLDER);
+        return new InvoiceHttpServer.Options(folder, token, TlsCertificate.load(tlsFolder));
     }
 
     private static Path pathOf(String value) {

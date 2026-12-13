@@ -12,9 +12,12 @@ import java.util.stream.Stream;
 /**
  * The data folder of subsystem mode (docs/adr/ADR-0010.md rules 4 and 5). Every path of a request
  * resolves inside it, every path of an answer is relative to it, and the token file stays out of
- * reach.
+ * reach. The folder {@code tls} holds the private key and stays out of reach too.
  */
 public final class DataFolder {
+
+    /** The folder of the certificate and the private key, below the root. */
+    public static final String TLS_FOLDER = "tls";
 
     private final Path root;
 
@@ -48,7 +51,7 @@ public final class DataFolder {
             throw new RequestFailure(400, "The path must be relative to the data folder.");
         }
         var resolved = inside(root.resolve(path).normalize());
-        if (resolved.equals(tokenFile)) {
+        if (isPrivate(resolved)) {
             throw new RequestFailure(400, "The path is not allowed.");
         }
         return resolved;
@@ -60,7 +63,7 @@ public final class DataFolder {
             refuseSegment(segment);
         }
         var file = inside(root.resolve(name).normalize());
-        if (file.equals(tokenFile)) {
+        if (isPrivate(file)) {
             throw new RequestFailure(404, "No such file.");
         }
         return file;
@@ -77,12 +80,16 @@ public final class DataFolder {
         var found = new ArrayList<Path>();
         try (Stream<Path> walk = Files.walk(root)) {
             walk.filter(p -> Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS))
-                    .filter(p -> !p.equals(tokenFile))
+                    .filter(p -> !isPrivate(p))
                     .filter(this::hasNoDotSegment)
                     .forEach(found::add);
         }
         found.sort(Comparator.comparing(this::relative));
         return found;
+    }
+
+    private boolean isPrivate(Path path) {
+        return path.equals(tokenFile) || path.startsWith(root.resolve(TLS_FOLDER));
     }
 
     private boolean hasNoDotSegment(Path file) {

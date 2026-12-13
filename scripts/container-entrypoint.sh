@@ -10,6 +10,34 @@ if [ -n "${ORGME_SUBSYSTEM_DIR:-}" ] && [ "$*" = "--help" ]; then
   set -- --serve
 fi
 
+# The server listens with HTTPS only (docs/adr/ADR-0010.md rule 4). The certificate is
+# tls/cert.pem and the key is tls/key.pem, in ORGME_SUBSYSTEM_DIR, else in the working
+# directory. When a file is missing or the certificate has expired, write a new
+# self-signed certificate for 127.0.0.1 and localhost. The key gets mode 0600.
+write_certificate() {
+  tls_dir="${ORGME_SUBSYSTEM_DIR:-$PWD}/tls"
+  if [ -f "$tls_dir/cert.pem" ] && [ -f "$tls_dir/key.pem" ] \
+    && openssl x509 -checkend 0 -noout -in "$tls_dir/cert.pem" >/dev/null 2>&1; then
+    return 0
+  fi
+  mkdir -p "$tls_dir"
+  (
+    umask 077
+    openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=localhost" \
+      -addext "subjectAltName=IP:127.0.0.1,DNS:localhost" \
+      -keyout "$tls_dir/key.pem" -out "$tls_dir/cert.pem" >/dev/null 2>&1
+  )
+  chmod 600 "$tls_dir/key.pem"
+  chmod 644 "$tls_dir/cert.pem"
+}
+
+for argument in "$@"; do
+  if [ "$argument" = "--serve" ] || [ "$argument" = "-s" ]; then
+    write_certificate
+    break
+  fi
+done
+
 if [ -x /opt/erechnung/erechnung ]; then
   exec /opt/erechnung/erechnung "$@"
 fi

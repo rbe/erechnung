@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import eu.artofcoding.erechnung.application.http.TestTls;
 import eu.artofcoding.erechnung.domain.support.Configuration;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -23,7 +24,8 @@ class SubsystemEnvironmentTest {
     @DisplayName("without ORGME_SUBSYSTEM_DIR the server keeps paths of the machine and no token")
     void should_keep_the_standalone_mode_when_no_variable_is_set() throws Exception {
         var environment = SubsystemEnvironment.from(Map.of());
-        var options = environment.serverOptions();
+        TestTls.copyInto(folder.resolve("tls"));
+        var options = environment.serverOptions(folder);
 
         assertFalse(environment.subsystemMode());
         assertNull(options.dataFolder());
@@ -34,6 +36,7 @@ class SubsystemEnvironmentTest {
     @DisplayName("subsystem mode creates the data folder and the token file and listens on 8082")
     void should_create_folder_and_token_when_both_variables_are_set() throws Exception {
         var data = folder.resolve("erechnung");
+        TestTls.copyInto(data.resolve("tls"));
         var environment =
                 SubsystemEnvironment.from(
                         Map.of(
@@ -53,6 +56,7 @@ class SubsystemEnvironmentTest {
             "subsystem mode reads erechnung.properties of the data folder and resolves its paths there")
     void should_resolve_configured_paths_in_the_data_folder_when_subsystem_mode_is_on()
             throws Exception {
+        TestTls.copyInto(folder.resolve("tls"));
         Files.writeString(
                 folder.resolve("erechnung.properties"),
                 "erechnung.book.path=mandant.xlsx\nerechnung.outboundInvoice.path=/srv/pdf\n");
@@ -60,5 +64,15 @@ class SubsystemEnvironmentTest {
 
         assertEquals(folder.toRealPath().resolve("mandant.xlsx"), Configuration.bookPath());
         assertEquals(Path.of("/srv/pdf"), Configuration.outboundInvoicePath());
+    }
+
+    @Test
+    @DisplayName("without the TLS files the server does not start")
+    void should_refuse_to_start_when_the_tls_files_are_missing() {
+        var environment =
+                SubsystemEnvironment.from(Map.of("ORGME_SUBSYSTEM_DIR", folder.toString()));
+
+        org.junit.jupiter.api.Assertions.assertThrows(
+                java.io.IOException.class, environment::serverOptions);
     }
 }

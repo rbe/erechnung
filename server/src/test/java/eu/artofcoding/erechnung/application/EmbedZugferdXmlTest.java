@@ -8,11 +8,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.artofcoding.erechnung.application.http.DataFolder;
 import eu.artofcoding.erechnung.application.http.InvoiceHttpServer;
+import eu.artofcoding.erechnung.application.http.TestTls;
 import eu.artofcoding.erechnung.domain.InvoiceException;
 import eu.artofcoding.erechnung.domain.invoice.InvoiceJsonTest;
 import eu.artofcoding.erechnung.domain.support.PdfUtils;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -84,12 +84,13 @@ class EmbedZugferdXmlTest {
         var invoices = Files.createDirectories(tempDir.resolve("invoices"));
         Files.copy(InvoiceJsonTest.sample(), invoices.resolve("1010001.json"));
         pdfA3();
-        var options = new InvoiceHttpServer.Options(DataFolder.of(tempDir, null), null);
+        var options =
+                new InvoiceHttpServer.Options(DataFolder.of(tempDir, null), null, TestTls.server());
         try (var server = InvoiceHttpServer.start("127.0.0.1", 0, options)) {
             var request =
                     HttpRequest.newBuilder(
                                     URI.create(
-                                            "http://127.0.0.1:"
+                                            "https://127.0.0.1:"
                                                     + server.port()
                                                     + "/invoices/embed"))
                             .header("Content-Type", "application/json")
@@ -99,8 +100,7 @@ class EmbedZugferdXmlTest {
                                                     + " \"pdf\": \"odisee.pdf\","
                                                     + " \"output\": \"invoices/1010001.pdf\"}"))
                             .build();
-            var response =
-                    HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+            var response = TestTls.client().send(request, HttpResponse.BodyHandlers.ofString());
 
             assertEquals(200, response.statusCode(), response.body());
             assertEquals("{\"output\":\"invoices/1010001.pdf\"}", response.body());
