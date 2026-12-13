@@ -23,7 +23,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@rbe/orgme-contract": "github:rbe/orgme-contract#v0.2.0",
+    "@rbe/orgme-contract": "github:rbe/orgme-contract#v0.3.0",
     "@rbe/orgme-ui": "github:rbe/orgme-ui#v0.1.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
