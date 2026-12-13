@@ -1,0 +1,27 @@
+---
+id: H-2026-12-13-pod-https
+title: Serve HTTPS only, also in the OrgMe pod
+status: started
+adrs: [ADR-0007, ADR-0010]
+skills: [r-develop, r-jvm, r-record]
+roadmap: []
+proposals: []
+---
+
+# Serve HTTPS only, also in the OrgMe pod
+
+## Plan
+
+`r-plan` was not invoked. The owner decided on 2026-12-13: a container serves HTTPS only, also in the OrgMe pod (contract version 3 of rbe/orgme-contract).
+
+## Develop
+
+`--serve` listens with HTTPS only, on port 8443 or 8082 in subsystem mode. `TlsCertificate` loads `tls/cert.pem` and `tls/key.pem`. The entry point writes a self-signed certificate with `openssl`. `/health` answers contract 3. The file routes hide `tls`.
+
+## Review
+
+Not invoked yet.
+
+## Release
+
+Not invoked yet.

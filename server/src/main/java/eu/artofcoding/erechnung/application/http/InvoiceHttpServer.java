@@ -4,7 +4,8 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpServer;
+import com.sun.net.httpserver.HttpsConfigurator;
+import com.sun.net.httpserver.HttpsServer;
 import eu.artofcoding.erechnung.application.TemplateInvoiceService;
 import eu.artofcoding.erechnung.domain.InvoiceException;
 import eu.artofcoding.erechnung.domain.impl.Domain;
@@ -12,14 +13,16 @@ import eu.artofcoding.erechnung.domain.support.IOUtils;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.file.Path;
+import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
+import javax.net.ssl.SSLContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Serves the five invoice operations over HTTP for callers on this machine (docs/adr/ADR-0007.md).
+ * Serves the five invoice operations over HTTPS for callers on this machine (docs/adr/ADR-0007.md).
  * With a token, every route needs it. With a data folder, every path is relative to that folder and
  * the file routes exist (docs/adr/ADR-0010.md). Each JSON request and each JSON reply of an invoice
  * operation is checked against the OpenAPI document before the caller sees it.
@@ -27,13 +30,15 @@ import org.slf4j.LoggerFactory;
 public final class InvoiceHttpServer implements AutoCloseable {
 
     /** The contract version of rbe/orgme-contract that this server follows. */
-    public static final int CONTRACT_VERSION = 2;
+    public static final int CONTRACT_VERSION = 3;
 
     private static final Logger LOGGER = LoggerFactory.getLogger(InvoiceHttpServer.class);
 
+    private static final long DISCARD_LIMIT_BYTES = 26L * 1024 * 1024;
+
     private static final int MAX_BODY_BYTES = 1_048_576;
 
-    private final HttpServer server;
+    private final HttpsServer server;
 
     private final OpenApiValidator validator;
 
@@ -58,16 +63,23 @@ public final class InvoiceHttpServer implements AutoCloseable {
     /**
      * @param dataFolder the data folder of subsystem mode, or {@code null} for paths of the machine
      * @param token the bearer token, or {@code null} for no token
+     * @param tls the certificate and key of the HTTPS server, never {@code null}
      */
-    public record Options(DataFolder dataFolder, String token) {
+    public record Options(DataFolder dataFolder, String token, SSLContext tls) {
 
-        public static Options none() {
-            return new Options(null, null);
+        public Options {
+            Objects.requireNonNull(
+                    tls, "The server listens with HTTPS only and needs a TLS context");
+        }
+
+        /** No data folder and no token. */
+        public static Options of(SSLContext tls) {
+            return new Options(null, null, tls);
         }
     }
 
     private InvoiceHttpServer(
-            HttpServer server,
+            HttpsServer server,
             OpenApiValidator validator,
             Domain domain,
             TemplateInvoiceService templates,
@@ -87,14 +99,10 @@ public final class InvoiceHttpServer implements AutoCloseable {
     }
 
     /**
-     * Binds {@code host:port} without a token and without a data folder. Port {@code 0} asks the
-     * operating system for a free port. {@link #port()} reports the bound port.
+     * Binds {@code host:port} with HTTPS, and with a token and a data folder when {@code options}
+     * name them. Port {@code 0} asks the operating system for a free port. {@link #port()} reports
+     * the bound port.
      */
-    public static InvoiceHttpServer start(String host, int port) throws IOException {
-        return start(host, port, Options.none());
-    }
-
-    /** Binds {@code host:port} with a token and a data folder when {@code options} name them. */
     public static InvoiceHttpServer start(String host, int port, Options options)
             throws IOException {
         return start(
@@ -114,7 +122,8 @@ public final class InvoiceHttpServer implements AutoCloseable {
             OpenApiValidator validator,
             Options options)
             throws IOException {
-        var http = HttpServer.create(new InetSocketAddress(host, port), 0);
+        var http = HttpsServer.create(new InetSocketAddress(host, port), 0);
+        http.setHttpsConfigurator(new HttpsConfigurator(options.tls()));
         var invoiceServer = new InvoiceHttpServer(http, validator, domain, templates, options);
         http.createContext("/", invoiceServer::handle);
         http.start();
@@ -150,6 +159,9 @@ public final class InvoiceHttpServer implements AutoCloseable {
             route(exchange, path, exchange.getRequestMethod().toUpperCase());
         } catch (RequestFailure e) {
             LOGGER.warn("Rejected {} {}: {}", exchange.getRequestMethod(), path, e.getMessage());
+            if (e.status() == 413) {
+                discardBody(exchange);
+            }
             Replies.error(exchange, e.status(), e.getMessage());
         } catch (IllegalArgumentException | InvoiceException e) {
             // A rejected invoice is the fault of the request. Its text names no path of the
@@ -160,6 +172,23 @@ public final class InvoiceHttpServer implements AutoCloseable {
             // One failed invoice must not take down the process. The answer names no cause.
             LOGGER.error("Invoice operation failed for {}", path, e);
             Replies.error(exchange, 500, Replies.INTERNAL_ERROR);
+        }
+    }
+
+    /**
+     * Reads and drops the rest of a refused upload, at most 26 MB. A TLS client that still sends
+     * when the server answers and closes sees a reset and never reads the 413.
+     */
+    private static void discardBody(HttpExchange exchange) {
+        try (var body = exchange.getRequestBody()) {
+            var buffer = new byte[64 * 1024];
+            long total = 0;
+            int read;
+            while (total <= DISCARD_LIMIT_BYTES && (read = body.read(buffer)) != -1) {
+                total += read;
+            }
+        } catch (IOException e) {
+            LOGGER.debug("The client closed the refused upload", e);
         }
     }
 

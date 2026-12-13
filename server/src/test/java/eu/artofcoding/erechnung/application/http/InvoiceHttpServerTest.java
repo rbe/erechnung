@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
@@ -32,7 +31,7 @@ class InvoiceHttpServerTest {
     @Test
     @DisplayName("check reports an invalid PDF")
     void should_report_an_invalid_pdf_when_check_is_called() throws Exception {
-        server = InvoiceHttpServer.start("127.0.0.1", 0);
+        server = InvoiceHttpServer.start("127.0.0.1", 0, TestTls.options());
         var pdf = Path.of("server/src/test/resources/EmptyPDF.pdf").toAbsolutePath();
         var response = post("/invoices/check", "{\"file\":\"" + pdf + "\"}");
         var body = MAPPER.readTree(response.body());
@@ -48,7 +47,7 @@ class InvoiceHttpServerTest {
     @Test
     @DisplayName("a body the spec does not allow is rejected")
     void should_reject_a_body_the_spec_does_not_allow_when_create_is_called() throws Exception {
-        server = InvoiceHttpServer.start("127.0.0.1", 0);
+        server = InvoiceHttpServer.start("127.0.0.1", 0, TestTls.options());
         var response = post("/invoices", "{}");
         var body = MAPPER.readTree(response.body());
 
@@ -59,7 +58,7 @@ class InvoiceHttpServerTest {
     @Test
     @DisplayName("an unknown path is rejected")
     void should_reject_an_unknown_path_when_the_request_is_posted() throws Exception {
-        server = InvoiceHttpServer.start("127.0.0.1", 0);
+        server = InvoiceHttpServer.start("127.0.0.1", 0, TestTls.options());
         var response = post("/missing", "{}");
 
         assertEquals(404, response.statusCode());
@@ -72,10 +71,10 @@ class InvoiceHttpServerTest {
 
     private HttpResponse<String> post(String path, String json) throws Exception {
         var request =
-                HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port() + path))
+                HttpRequest.newBuilder(URI.create("https://127.0.0.1:" + server.port() + path))
                         .header("Content-Type", "application/json")
                         .POST(HttpRequest.BodyPublishers.ofString(json))
                         .build();
-        return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+        return TestTls.client().send(request, HttpResponse.BodyHandlers.ofString());
     }
 }

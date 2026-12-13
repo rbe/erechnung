@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -38,7 +37,7 @@ class SubsystemModeTest {
     }
 
     @Test
-    @DisplayName("health answers the name, the version, and contract version 2")
+    @DisplayName("health answers the name, the version, and contract version 3")
     void should_answer_name_version_and_contract_when_health_is_called() throws Exception {
         startWithToken();
         var response = send(get("/health").header("Authorization", "Bearer " + TOKEN));
@@ -47,7 +46,7 @@ class SubsystemModeTest {
         assertEquals(200, response.statusCode());
         assertEquals("erechnung", body.get("name").asText());
         assertFalse(body.get("version").asText().isBlank());
-        assertEquals(2, body.get("contract").asInt());
+        assertEquals(3, body.get("contract").asInt());
         assertEquals(List.of(), validator().responseFailures("/health", "get", 200, body));
     }
 
@@ -84,12 +83,30 @@ class SubsystemModeTest {
     }
 
     @Test
+    @DisplayName("the tls folder with the private key is never listed, read, or written")
+    void should_hide_the_tls_folder_when_file_routes_are_called() throws Exception {
+        startWithToken();
+        TestTls.copyInto(folder.resolve("tls"));
+        var listed = MAPPER.readTree(send(authorized(get("/files"))).body());
+        var read = send(authorized(get("/files/tls/key.pem")));
+        var write =
+                send(
+                        authorized(
+                                HttpRequest.newBuilder(uri("/files/tls/key.pem"))
+                                        .PUT(HttpRequest.BodyPublishers.ofString("x"))));
+
+        assertEquals(0, listed.get("files").size());
+        assertEquals(404, read.statusCode());
+        assertEquals(404, write.statusCode());
+    }
+
+    @Test
     @DisplayName("a download answers the bytes of the file")
     void should_answer_the_bytes_when_a_file_is_downloaded() throws Exception {
         startWithToken();
         Files.write(folder.resolve("invoice.pdf"), new byte[] {1, 2, 3});
         var response =
-                HttpClient.newHttpClient()
+                TestTls.client()
                         .send(
                                 authorized(get("/files/invoice.pdf")).build(),
                                 HttpResponse.BodyHandlers.ofByteArray());
@@ -182,7 +199,7 @@ class SubsystemModeTest {
     @Test
     @DisplayName("without a data folder the file routes answer 404")
     void should_answer_404_for_file_routes_when_no_data_folder_is_set() throws Exception {
-        server = InvoiceHttpServer.start("127.0.0.1", 0);
+        server = InvoiceHttpServer.start("127.0.0.1", 0, TestTls.options());
         var response = send(get("/files"));
 
         assertEquals(404, response.statusCode());
@@ -198,7 +215,9 @@ class SubsystemModeTest {
         var token = TokenFile.loadOrCreate(folder.resolve("token"));
         server =
                 InvoiceHttpServer.start(
-                        "127.0.0.1", 0, new InvoiceHttpServer.Options(dataFolder, token));
+                        "127.0.0.1",
+                        0,
+                        new InvoiceHttpServer.Options(dataFolder, token, TestTls.server()));
     }
 
     private static OpenApiValidator validator() {
@@ -206,7 +225,7 @@ class SubsystemModeTest {
     }
 
     private URI uri(String path) {
-        return URI.create("http://127.0.0.1:" + server.port() + path);
+        return URI.create("https://127.0.0.1:" + server.port() + path);
     }
 
     private HttpRequest.Builder get(String path) {
@@ -232,7 +251,6 @@ class SubsystemModeTest {
     }
 
     private static HttpResponse<String> send(HttpRequest.Builder builder) throws Exception {
-        return HttpClient.newHttpClient()
-                .send(builder.build(), HttpResponse.BodyHandlers.ofString());
+        return TestTls.client().send(builder.build(), HttpResponse.BodyHandlers.ofString());
     }
 }
