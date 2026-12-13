@@ -290,10 +290,19 @@ public class Main implements Callable<Integer> {
                 required = true)
         private boolean serve;
 
-        @Option(names = "--port", description = "HTTP port (default ${DEFAULT-VALUE})")
-        private int port = 8080;
+        // The defaults stand in the annotations: picocli fills an option group
+        // only when --serve is given, so a field initializer shows as null in help.
+        // 8449 is the port of erechnung in references/ports.md of r-github-pipeline.
+        @Option(
+                names = "--port",
+                defaultValue = "8449",
+                description = "HTTP port (default ${DEFAULT-VALUE})")
+        private int port;
 
-        @Option(names = "--host", description = "Bind address (default ${DEFAULT-VALUE})")
-        private String host = "127.0.0.1";
+        @Option(
+                names = "--host",
+                defaultValue = "127.0.0.1",
+                description = "Bind address (default ${DEFAULT-VALUE})")
+        private String host;
     }
 }
