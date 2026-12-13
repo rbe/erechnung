@@ -25,7 +25,7 @@ class ServePortTest {
 
         assertEquals(0, code);
         var help = out.toString();
-        assertTrue(help.contains("HTTP port (default 8449)"), help);
+        assertTrue(help.contains("HTTPS port (default 8449)"), help);
         assertFalse(help.contains("default 8080"), help);
         assertFalse(help.contains("default 8443"), help);
         assertTrue(help.contains("Bind address (default 127.0.0.1)"), help);

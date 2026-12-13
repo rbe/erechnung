@@ -16,11 +16,11 @@ proposals: []
 
 ## Develop
 
-`--serve` listens with HTTPS only, on port 8449 (from #86) or 8082 in subsystem mode. `TlsCertificate` loads `tls/cert.pem` and `tls/key.pem`. The entry point writes a self-signed certificate with `openssl`. `/health` answers contract 3. The file routes hide `tls`.
+`--serve` listens with HTTPS only, on port 8449 (from rbe/erechnung#86) or 8082 in subsystem mode. `TlsCertificate` loads `tls/cert.pem` and `tls/key.pem`. The entry point writes a self-signed certificate with `openssl`. `/health` answers contract 3. The file routes hide `tls`.
 
 ## Review
 
-Not invoked yet.
+`TOOLS=host make gates` passed in a cloud session on JDK 21 with a temporary init script, because the host has no JDK 25. Tests start the server with HTTPS and trust only a test certificate. No image was built.
 
 ## Release
 
