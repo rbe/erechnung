@@ -16,7 +16,7 @@ proposals: []
 
 ## Develop
 
-`--serve` listens with HTTPS only, on port 8443 or 8082 in subsystem mode. `TlsCertificate` loads `tls/cert.pem` and `tls/key.pem`. The entry point writes a self-signed certificate with `openssl`. `/health` answers contract 3. The file routes hide `tls`.
+`--serve` listens with HTTPS only, on port 8449 (from #86) or 8082 in subsystem mode. `TlsCertificate` loads `tls/cert.pem` and `tls/key.pem`. The entry point writes a self-signed certificate with `openssl`. `/health` answers contract 3. The file routes hide `tls`.
 
 ## Review
 
