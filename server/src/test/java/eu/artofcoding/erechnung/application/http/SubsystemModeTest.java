@@ -37,7 +37,7 @@ class SubsystemModeTest {
     }
 
     @Test
-    @DisplayName("health answers the name, the version, and contract version 3")
+    @DisplayName("health answers the name, the version, and contract version 4")
     void should_answer_name_version_and_contract_when_health_is_called() throws Exception {
         startWithToken();
         var response = send(get("/health").header("Authorization", "Bearer " + TOKEN));
@@ -46,7 +46,7 @@ class SubsystemModeTest {
         assertEquals(200, response.statusCode());
         assertEquals("erechnung", body.get("name").asText());
         assertFalse(body.get("version").asText().isBlank());
-        assertEquals(3, body.get("contract").asInt());
+        assertEquals(4, body.get("contract").asInt());
         assertEquals(List.of(), validator().responseFailures("/health", "get", 200, body));
     }
 

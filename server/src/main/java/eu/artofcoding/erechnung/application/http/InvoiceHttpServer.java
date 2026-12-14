@@ -30,7 +30,7 @@ import org.slf4j.LoggerFactory;
 public final class InvoiceHttpServer implements AutoCloseable {
 
     /** The contract version of rbe/orgme-contract that this server follows. */
-    public static final int CONTRACT_VERSION = 3;
+    public static final int CONTRACT_VERSION = 4;
 
     private static final Logger LOGGER = LoggerFactory.getLogger(InvoiceHttpServer.class);
 
