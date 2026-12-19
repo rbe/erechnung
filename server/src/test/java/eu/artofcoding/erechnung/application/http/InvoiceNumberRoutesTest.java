@@ -146,6 +146,36 @@ class InvoiceNumberRoutesTest {
     }
 
     @Test
+    @DisplayName("the list holds each given number that was not deleted, with its sent mark")
+    void should_list_given_numbers_with_sent_marks_when_numbers_are_listed() throws Exception {
+        startInSubsystemMode();
+        var empty = send(get("/invoice-numbers"));
+        send(post("/invoice-numbers", "{\"tenant\": 2, \"range\": 30}"));
+        send(post("/invoice-numbers", RANGE_ONE));
+        send(post("/invoice-numbers", RANGE_ONE));
+        send(post("/invoice-numbers", RANGE_ONE));
+        send(post("/invoices/1010003/sent", null));
+        send(delete("/invoices/1010002"));
+
+        var listed = send(get("/invoice-numbers"));
+
+        assertEquals(200, empty.statusCode());
+        assertEquals(0, json(empty).get("numbers").size());
+        assertEquals(200, listed.statusCode());
+        assertEquals(
+                MAPPER.readTree(
+                        "{\"numbers\": ["
+                                + "{\"number\": \"1010001\", \"sent\": false},"
+                                + "{\"number\": \"1010003\", \"sent\": true},"
+                                + "{\"number\": \"2300001\", \"sent\": false}]}"),
+                json(listed));
+        assertEquals(
+                List.of(),
+                OpenApiValidator.load()
+                        .responseFailures("/invoice-numbers", "get", 200, json(listed)));
+    }
+
+    @Test
     @DisplayName("a number that was not given answers 404, a text that is no number answers 400")
     void should_answer_404_or_400_when_the_number_is_unknown_or_malformed() throws Exception {
         startInSubsystemMode();
@@ -176,6 +206,7 @@ class InvoiceNumberRoutesTest {
         server = InvoiceHttpServer.start("127.0.0.1", 0, TestTls.options());
 
         assertEquals(404, send(post("/invoice-numbers", RANGE_ONE)).statusCode());
+        assertEquals(404, send(get("/invoice-numbers")).statusCode());
         assertEquals(404, send(delete("/invoices/1010001")).statusCode());
     }
 

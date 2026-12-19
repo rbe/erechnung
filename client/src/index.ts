@@ -16,6 +16,7 @@ export type EmbedXmlResponse = components["schemas"]["EmbedXmlResponse"];
 export type InvoiceNumberRequest = components["schemas"]["InvoiceNumberRequest"];
 export type InvoiceNumber = components["schemas"]["InvoiceNumber"];
 export type SentMark = components["schemas"]["SentMark"];
+export type InvoiceNumberList = components["schemas"]["InvoiceNumberList"];
 export type ErrorBody =components["schemas"]["Error"];
 
 /**
@@ -86,6 +87,11 @@ export class ErechnungClient {
   /** Marks an invoice as sent. Its number is then final. Subsystem mode only. */
   async markInvoiceSent(number: string): Promise<SentMark> {
     return this.send("POST", "/invoices/{number}/sent", invoicePath(number, "/sent"));
+  }
+
+  /** Lists each given invoice number that was not deleted, with its sent mark. Subsystem mode only. */
+  listInvoiceNumbers(): Promise<InvoiceNumberList> {
+    return this.send("GET", "/invoice-numbers", "/invoice-numbers");
   }
 
   /** Deletes an invoice that was not sent. Subsystem mode only. */

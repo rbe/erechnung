@@ -9,8 +9,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -25,6 +28,8 @@ final class InvoiceNumberStore {
     static final String INVOICE_FOLDER = "invoices";
 
     private static final Logger LOGGER = LoggerFactory.getLogger(InvoiceNumberStore.class);
+
+    private static final Pattern STATE_FILE = Pattern.compile("([1-9][0-9]{2})\\.json");
 
     private final Path root;
 
@@ -73,6 +78,31 @@ final class InvoiceNumberStore {
         LOGGER.info("Deleted invoice {}", number);
     }
 
+    /** Every tenant and range that gave a number, ordered by tenant and range (rule 9). */
+    List<NumberRange> ranges() throws IOException {
+        var folder = root.resolve(STATE_FOLDER);
+        if (!Files.isDirectory(folder)) {
+            return List.of();
+        }
+        var keys = new ArrayList<NumberRangeKey>();
+        try (var files = Files.list(folder)) {
+            files.map(file -> STATE_FILE.matcher(file.getFileName().toString()))
+                    .filter(Matcher::matches)
+                    .forEach(name -> keys.add(rangeKey(name.group(1))));
+        }
+        keys.sort(Comparator.comparing(NumberRangeKey::toString));
+        var ranges = new ArrayList<NumberRange>();
+        lock.lock();
+        try {
+            for (var key : keys) {
+                ranges.add(read(key));
+            }
+        } finally {
+            lock.unlock();
+        }
+        return ranges;
+    }
+
     /** The invoice JSON of {@code number} (docs/adr/ADR-0011.md rule 7). */
     Path invoiceJson(InvoiceNumber number) {
         return root.resolve(INVOICE_FOLDER).resolve(number + ".json");
@@ -114,6 +144,10 @@ final class InvoiceNumberStore {
 
     private Path stateFile(NumberRangeKey key) {
         return root.resolve(STATE_FOLDER).resolve(key + ".json");
+    }
+
+    private static NumberRangeKey rangeKey(String prefix) {
+        return new NumberRangeKey(prefix.charAt(0) - '0', Integer.parseInt(prefix.substring(1)));
     }
 
     private static List<Long> runningNumbers(JsonNode array) {
