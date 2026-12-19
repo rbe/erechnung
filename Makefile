@@ -120,8 +120,8 @@ SMOKE_ARGS = --help
 # The image is a command line tool and has no native install. make install
 # writes a launcher that runs the image with the working directory at /data,
 # as the README shows. HOST_PORT is empty, so the launcher publishes no port.
-# --serve listens on https on 8449, inside and outside, the port of erechnung in
-# references/ports.md of r-github-pipeline. Host ports 8080 and 8443 stay free.
+# --serve listens on https on 8449, inside and outside. docs/pipeline-rules.md
+# names this divergence. Host ports 8080 and 8443 stay free.
 INSTALL_LAUNCHER = 1
 PORT = 8449
 HOST_PORT =
