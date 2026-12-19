@@ -295,7 +295,7 @@ public class Main implements Callable<Integer> {
 
         // The defaults stand in the annotations: picocli fills an option group
         // only when --serve is given, so a field initializer shows as null in help.
-        // 8449 is the port of erechnung in references/ports.md of r-github-pipeline.
+        // 8449 is the host port of erechnung. No other project uses it.
         @Option(
                 names = "--port",
                 defaultValue = "8449",
