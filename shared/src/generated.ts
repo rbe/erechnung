@@ -169,7 +169,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List each given invoice number that was not deleted, with its sent mark. Subsystem mode only. */
+        get: operations["listInvoiceNumbers"];
         put?: never;
         /** Give the next invoice number of a tenant and a number range. Subsystem mode only. */
         post: operations["issueInvoiceNumber"];
@@ -258,6 +259,15 @@ export interface components {
             size: number;
             /** @description Time of the last change, ISO 8601 in UTC. */
             modified: string;
+        };
+        InvoiceNumberList: {
+            numbers: components["schemas"]["IssuedInvoiceNumber"][];
+        };
+        IssuedInvoiceNumber: {
+            /** @description The invoice number MNNZZZZ. */
+            number: string;
+            /** @description True when the owner marked the invoice as sent. The number is then final. */
+            sent: boolean;
         };
         InvoiceNumberRequest: {
             /** @description The tenant M, a digit from 1 to 9. */
@@ -609,6 +619,29 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Unauthorized"];
+            500: components["responses"]["Error"];
+        };
+    };
+    listInvoiceNumbers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The numbers, ordered by tenant, range, and running number. Empty when no number was given. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceNumberList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["Error"];
             500: components["responses"]["Error"];
         };
     };

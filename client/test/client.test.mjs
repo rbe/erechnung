@@ -96,13 +96,16 @@ test("check, extract, pdfa, and the writer template use their operations", async
 });
 
 // id: ADR-0011
-test("invoice numbers, the sent mark, the delete, and embed use their routes", async () => {
+test("invoice numbers, the list, the sent mark, the delete, and embed use their routes", async () => {
   const seen = [];
   const client = new ErechnungClient("http://127.0.0.1:8082", async (url, init) => {
     const path = new URL(url).pathname;
     seen.push(`${init.method} ${path}`);
     if (init.method === "DELETE") {
       return new Response(null, { status: 204 });
+    }
+    if (init.method === "GET") {
+      return new Response(JSON.stringify({ numbers: [{ number: "1010001", sent: true }] }), { status: 200 });
     }
     const body = {
       "/invoice-numbers": [{ number: "1010001" }, 201],
@@ -114,12 +117,14 @@ test("invoice numbers, the sent mark, the delete, and embed use their routes", a
 
   assert.equal((await client.issueInvoiceNumber({ tenant: 1, range: 1 })).number, "1010001");
   assert.equal((await client.markInvoiceSent("1010001")).sent, true);
+  assert.deepEqual((await client.listInvoiceNumbers()).numbers, [{ number: "1010001", sent: true }]);
   assert.equal(await client.deleteInvoice("1010001"), undefined);
   await client.embedXml({ json: "invoices/1010001.json", pdf: "a.pdf", output: "invoices/1010001.pdf" });
 
   assert.deepEqual(seen, [
     "POST /invoice-numbers",
     "POST /invoices/1010001/sent",
+    "GET /invoice-numbers",
     "DELETE /invoices/1010001",
     "POST /invoices/embed",
   ]);

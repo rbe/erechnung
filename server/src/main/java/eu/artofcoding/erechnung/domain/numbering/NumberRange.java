@@ -1,5 +1,6 @@
 package eu.artofcoding.erechnung.domain.numbering;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.SortedSet;
@@ -56,6 +57,22 @@ public final class NumberRange {
 
     public List<Long> deleted() {
         return List.copyOf(deleted);
+    }
+
+    /** The given numbers that were not deleted, in order (docs/adr/ADR-0011.md rule 9). */
+    public List<InvoiceNumber> issued() {
+        var numbers = new ArrayList<InvoiceNumber>();
+        for (var running = 1L; running <= last; running++) {
+            if (!deleted.contains(running)) {
+                numbers.add(new InvoiceNumber(key.tenant(), key.range(), running));
+            }
+        }
+        return numbers;
+    }
+
+    /** Whether {@code number} of this range carries the sent mark. */
+    public boolean isSent(InvoiceNumber number) {
+        return number.key().equals(key) && sent.contains(number.running());
     }
 
     /** The number that {@link #issue()} gives. */

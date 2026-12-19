@@ -11,8 +11,8 @@ import java.io.IOException;
 import java.util.regex.Pattern;
 
 /**
- * {@code POST /invoice-numbers}, {@code POST /invoices/{number}/sent}, and {@code DELETE
- * /invoices/{number}} of subsystem mode (docs/adr/ADR-0011.md rules 2 to 4).
+ * {@code GET} and {@code POST /invoice-numbers}, {@code POST /invoices/{number}/sent}, and {@code
+ * DELETE /invoices/{number}} of subsystem mode (docs/adr/ADR-0011.md rules 2 to 4 and 9).
  */
 final class InvoiceNumberRoutes {
 
@@ -47,6 +47,8 @@ final class InvoiceNumberRoutes {
         try {
             if (NUMBERS.equals(path) && "POST".equals(method)) {
                 issue(exchange);
+            } else if (NUMBERS.equals(path) && "GET".equals(method)) {
+                list(exchange);
             } else if (sent.matches() && "POST".equals(method)) {
                 markSent(exchange, InvoiceNumber.parse(sent.group(1)));
             } else if (invoice.matches() && "DELETE".equals(method)) {
@@ -74,6 +76,19 @@ final class InvoiceNumberRoutes {
                 NUMBERS,
                 201,
                 Replies.MAPPER.createObjectNode().put("number", number.toString()));
+    }
+
+    private void list(HttpExchange exchange) throws IOException {
+        var body = Replies.MAPPER.createObjectNode();
+        var numbers = body.putArray("numbers");
+        for (var range : store.ranges()) {
+            for (var number : range.issued()) {
+                numbers.addObject()
+                        .put("number", number.toString())
+                        .put("sent", range.isSent(number));
+            }
+        }
+        reply(exchange, NUMBERS, 200, body);
     }
 
     private void markSent(HttpExchange exchange, InvoiceNumber number) throws IOException {

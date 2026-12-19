@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "E-Rechnung",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "description": "JSON API for the E-Rechnung command-line operations. Without ORGME_TOKEN_FILE there is no token, and the server listens with HTTPS only on the local machine and reads filesystem paths the caller can already use. With ORGME_TOKEN_FILE every route needs the bearer token. With ORGME_SUBSYSTEM_DIR the server listens with HTTPS on 127.0.0.1:8082, every path is relative to that data folder, and the file routes exist (docs/adr/ADR-0010.md)."
   },
   "servers": [
@@ -354,6 +354,31 @@
       }
     },
     "/invoice-numbers": {
+      "get": {
+        "operationId": "listInvoiceNumbers",
+        "summary": "List each given invoice number that was not deleted, with its sent mark. Subsystem mode only.",
+        "responses": {
+          "200": {
+            "description": "The numbers, ordered by tenant, range, and running number. Empty when no number was given.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceNumberList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
       "post": {
         "operationId": "issueInvoiceNumber",
         "summary": "Give the next invoice number of a tenant and a number range. Subsystem mode only.",
@@ -580,6 +605,40 @@
             "type": "string",
             "minLength": 1,
             "description": "Time of the last change, ISO 8601 in UTC."
+          }
+        }
+      },
+      "InvoiceNumberList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "numbers"
+        ],
+        "properties": {
+          "numbers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IssuedInvoiceNumber"
+            }
+          }
+        }
+      },
+      "IssuedInvoiceNumber": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "number",
+          "sent"
+        ],
+        "properties": {
+          "number": {
+            "type": "string",
+            "minLength": 7,
+            "description": "The invoice number MNNZZZZ."
+          },
+          "sent": {
+            "type": "boolean",
+            "description": "True when the owner marked the invoice as sent. The number is then final."
           }
         }
       },
