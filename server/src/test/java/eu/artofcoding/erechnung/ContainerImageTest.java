@@ -67,7 +67,6 @@ class ContainerImageTest {
       throws IOException {
     var makefile = Files.readString(root().resolve("Makefile"));
     var prepare = variableBody(makefile, "IMAGE_PREPARE");
-    assertTrue(makefile.contains("PUBLISH_PREPARE = $(THIS_MAKE) --no-print-directory image"));
     assertTrue(prepare.contains("Containerfile"));
     assertTrue(prepare.contains("build/dist/$(NAME).jar"));
     assertTrue(prepare.contains("scripts/container-entrypoint.sh"));

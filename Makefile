@@ -21,7 +21,6 @@ NAME ?= erechnung
 OWNER ?= rbe
 PACKAGE ?= $(OWNER)/$(NAME)
 KEEP_VERSIONS ?= 2
-SDLC_JOBS ?= setup build test docs publish-container
 HELP_LEAD ?= E-Rechnung. The Makefile is the interface. A laptop and CI run the same targets.
 JAR_GLOB ?= build/libs/$(NAME)-*.jar
 # The Gradle version of the wrapper. jvm.mk keeps this value and builds
@@ -40,69 +39,34 @@ GRADLE = $(GRADLE_RUN) $(GRADLE_IMAGE) ./gradlew --console=plain
 endif
 
 # The Node run of r-node/node.mk for the UI package erechnung/ui at the top
-# of the repository (docs/adr/ADR-0010.md rule 7). The image default user is
-# root, because npm ci runs apt-get for the git dependencies. DEPS_TOKEN_ENV
-# passes the token. The private git dependencies of package-lock.json are
-# @rbe/orgme-contract and @rbe/orgme-ui. deps-token.mk of r-project-setup
-# reads them with DEPS_TOKEN, and DEPS_GIT_AUTH sends the token to git.
-NODE_USER =
-NODE_RUN_ARGS = $(DEPS_TOKEN_ENV)
-DEPS_REPOS = rbe/orgme-contract rbe/orgme-ui
-NODE_GIT = apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null && git config --global --add safe.directory /work
-NPM_CI = $(NODE) sh -c '$(NODE_GIT) && $(DEPS_GIT_AUTH); npm ci'
-# The jobs after setup unpack the dependencies that setup packed.
-NODE_DEPS = if [ ! -d node_modules ]; then \
-	  if [ -f build/deps/node_modules.tar ]; then tar -xf build/deps/node_modules.tar; \
-	  else $(NPM_CI); fi; \
-	fi
-# Host mode (TOOLS=host of r-project-setup): npm runs from PATH.
-ifeq ($(value TOOLS),host)
-NPM_CI = npm ci
-endif
+# of the repository (docs/adr/ADR-0010.md rule 7). NODE_SETUP installs its
+# packages, and NODE_DEPS unpacks them in the jobs after setup.
 
 # The command variables of the contract. A # inside one is written \#.
 SETUP_CMD = set -eu; \
-	mkdir -p build/logs build/summaries build/deps; \
 	$(GRADLE) --version; \
 	$(GRADLE) resolveDependencies; \
-	if [ ! -d node_modules ]; then $(NPM_CI); fi; \
-	tar -cf build/deps/node_modules.tar node_modules; \
-	printf '\# setup\n\nDependencies resolved into the Gradle cache. Node dependencies packed.\n' > build/summaries/setup.md
+	$(NODE_SETUP)
 BUILD_CMD = set -eu; \
 	$(GRADLE) assemble; \
 	jars=$$(ls $(JAR_GLOB) 2>/dev/null | grep -v -- '-original.jar$$' || true); \
 	test "$$(printf '%s\n' "$$jars" | grep -c .)" -eq 1; \
-	mkdir -p build/dist build/summaries; \
-	cp "$$jars" build/dist/$(NAME).jar; \
-	printf '\# build\n\nJAR build/dist/%s.jar\n' "$(NAME)" > build/summaries/build.md
+	mkdir -p build/dist; \
+	cp "$$jars" build/dist/$(NAME).jar
 # The test task builds the shadow JAR first. PackagingTest checks that JAR.
 # Then Vitest runs the tests of the UI package erechnung/ui.
 TEST_CMD = set -eu; \
 	$(GRADLE) test jacocoTestReport; \
 	$(NODE_DEPS); \
-	$(NODE) npm test; \
-	mkdir -p build/summaries; \
-	printf '\# test\n\nJUnit XML in build/test-results. Coverage in build/reports/jacoco. Vitest for erechnung/ui.\n' > build/summaries/test.md
+	$(NODE) npm test
 FORMAT_CMD = set -eu; $(GRADLE) spotlessCheck; $(NODE_DEPS); $(NODE) npm run --silent format
 FORMAT_FIX_CMD = set -eu; $(GRADLE) spotlessApply; $(NODE_DEPS); $(NODE) npm exec -- prettier --write ui
 LINT_CMD = set -eu; $(GRADLE) checkstyleMain checkstyleTest; $(NODE_DEPS); $(NODE) npm run --silent lint; $(NODE) npm run --silent typecheck
 # No integration entry. The build has no integrationTest task.
 INTEGRATION_CMD = true
-# diff-cover finds Java sources under src/main/java and src/test/java. The
-# Java code of this repository is under server/src, so the diff drops the
-# server/ prefix before diff-cover reads it. The recipe writes the new text
-# into the same file and does not rename a file over it. On a Mac, the
-# Podman machine can keep the old file of a rename, and diff-cover then
-# finds no build/change.diff.
-COVERAGE_CMD = set -eu; \
-	$(GRADLE) test jacocoTestReport; \
-	$(PYTHON) .claude/skills/r-project-report/scripts/jacoco_cover_map.py; \
-	$(PYTHON) .claude/skills/r-project-report/scripts/jacoco_summary.py; \
-	sed 's|server/src/|src/|g' build/change.diff > build/change.diff.tmp; \
-	cat build/change.diff.tmp > build/change.diff; \
-	report=$$(find build -name jacocoTestReport.xml | head -n 1); \
-	test -n "$$report"; \
-	REPORT="$$report" $(DIFF_COVER)
+# GRADLE_COVERAGE of jvm.mk gives diff-cover the report with paths from the
+# root of the repository, such as server/src/main/java.
+COVERAGE_CMD = $(GRADLE_COVERAGE)
 # The tests that cover the diff. make coverage writes the coverage map.
 # The test task sets forkEvery = 1, so each test class has its own entry.
 TEST_CHANGED_RUNNER = $(GRADLE) test
@@ -132,7 +96,6 @@ IMAGE_PREPARE = test -f build/dist/$(NAME).jar; \
 	cp scripts/container-entrypoint.sh build/image-context/entrypoint.sh; \
 	cp .containerignore build/image-context/.containerignore; \
 	cp Containerfile build/image-context/Containerfile
-PUBLISH_PREPARE = $(THIS_MAKE) --no-print-directory image
 
 include .claude/skills/r-github-pipeline/sdlc.mk
 include .claude/skills/r-jvm/jvm.mk

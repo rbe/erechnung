@@ -26,7 +26,7 @@ flowchart LR
   docs --> report
 ```
 
-- `setup` deletes this repository's Actions artifacts that are at least an hour old, then resolves the runtime and test classpaths. `make setup`, `make build`, and `make test` are the Gradle calls.
+- `setup` deletes this repository's Actions artifacts of every finished earlier run, then resolves the runtime and test classpaths. `make setup`, `make build`, and `make test` are the Gradle calls.
 - `build` compiles the sources, writes the shadow JAR, and uploads `build/dist`. It needs `setup`.
 - `test` runs the unit tests and uploads JUnit and JaCoCo output. It needs `setup`, so it runs beside `build` and compiles from the Gradle cache.
 - `docs` renders `docs/` to HTML and uploads `build/docs`. It needs `setup`. That HTML stays out of the JAR and the image.
