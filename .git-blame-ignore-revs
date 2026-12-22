@@ -1,0 +1,5 @@
+# Commits that git blame skips. GitHub reads this file. On a laptop run once:
+# git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Reformat the Java files with the default google-java-format
+361554f47afa8a487e3bb56e5dca31d7f08adcf7
