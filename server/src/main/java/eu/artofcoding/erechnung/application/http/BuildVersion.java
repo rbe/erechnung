@@ -9,22 +9,22 @@ import java.util.Properties;
  */
 final class BuildVersion {
 
-    private static final String RESOURCE = "/erechnung-version.properties";
+  private static final String RESOURCE = "/erechnung-version.properties";
 
-    private BuildVersion() {
-        throw new AssertionError();
-    }
+  private BuildVersion() {
+    throw new AssertionError();
+  }
 
-    static String current() {
-        try (var stream = BuildVersion.class.getResourceAsStream(RESOURCE)) {
-            if (stream == null) {
-                throw new IllegalStateException(RESOURCE + " is missing from the build");
-            }
-            var properties = new Properties();
-            properties.load(stream);
-            return properties.getProperty("version", "").strip();
-        } catch (IOException e) {
-            throw new UncheckedIOException("Could not read " + RESOURCE, e);
-        }
+  static String current() {
+    try (var stream = BuildVersion.class.getResourceAsStream(RESOURCE)) {
+      if (stream == null) {
+        throw new IllegalStateException(RESOURCE + " is missing from the build");
+      }
+      var properties = new Properties();
+      properties.load(stream);
+      return properties.getProperty("version", "").strip();
+    } catch (IOException e) {
+      throw new UncheckedIOException("Could not read " + RESOURCE, e);
     }
+  }
 }

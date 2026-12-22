@@ -24,7 +24,7 @@ indent_size = unset
 indent_style = unset
 indent_size = unset
 
-# google-java-format in the AOSP style owns the layout of a Java file.
+# google-java-format owns the layout of a Java file.
 [*.java]
 indent_style = unset
 indent_size = unset

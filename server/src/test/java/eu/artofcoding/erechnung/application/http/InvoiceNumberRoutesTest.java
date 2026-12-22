@@ -25,226 +25,224 @@ import org.junit.jupiter.api.io.TempDir;
 
 class InvoiceNumberRoutesTest {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+  private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    private static final String RANGE_ONE = "{\"tenant\": 1, \"range\": 1}";
+  private static final String RANGE_ONE = "{\"tenant\": 1, \"range\": 1}";
 
-    @TempDir Path folder;
+  @TempDir Path folder;
 
-    private InvoiceHttpServer server;
+  private InvoiceHttpServer server;
 
-    @AfterEach
-    void stop() {
-        if (server != null) {
-            server.close();
-        }
+  @AfterEach
+  void stop() {
+    if (server != null) {
+      server.close();
+    }
+  }
+
+  @Test
+  @DisplayName("each call gives the next number of the tenant and the range, with 201")
+  void should_give_consecutive_numbers_when_numbers_are_requested() throws Exception {
+    startInSubsystemMode();
+    var first = send(post("/invoice-numbers", RANGE_ONE));
+    var second = send(post("/invoice-numbers", RANGE_ONE));
+    var other = send(post("/invoice-numbers", "{\"tenant\": 2, \"range\": 30}"));
+
+    assertEquals(201, first.statusCode());
+    assertEquals("1010001", json(first).get("number").asText());
+    assertEquals("1010002", json(second).get("number").asText());
+    assertEquals("2300001", json(other).get("number").asText());
+    assertEquals(
+        List.of(),
+        OpenApiValidator.load().responseFailures("/invoice-numbers", "post", 201, json(first)));
+  }
+
+  @Test
+  @DisplayName("parallel calls never get the same number")
+  void should_give_distinct_numbers_when_calls_run_in_parallel() throws Exception {
+    startInSubsystemMode();
+    var calls = new ArrayList<Callable<String>>();
+    for (var i = 0; i < 20; i++) {
+      calls.add(() -> json(send(post("/invoice-numbers", RANGE_ONE))).get("number").asText());
+    }
+    var numbers = new HashSet<String>();
+    try (var pool = Executors.newFixedThreadPool(8)) {
+      for (var future : pool.invokeAll(calls)) {
+        numbers.add(future.get());
+      }
     }
 
-    @Test
-    @DisplayName("each call gives the next number of the tenant and the range, with 201")
-    void should_give_consecutive_numbers_when_numbers_are_requested() throws Exception {
-        startInSubsystemMode();
-        var first = send(post("/invoice-numbers", RANGE_ONE));
-        var second = send(post("/invoice-numbers", RANGE_ONE));
-        var other = send(post("/invoice-numbers", "{\"tenant\": 2, \"range\": 30}"));
+    assertEquals(20, numbers.size());
+    assertTrue(numbers.contains("1010020"));
+  }
 
-        assertEquals(201, first.statusCode());
-        assertEquals("1010001", json(first).get("number").asText());
-        assertEquals("1010002", json(second).get("number").asText());
-        assertEquals("2300001", json(other).get("number").asText());
-        assertEquals(
-                List.of(),
-                OpenApiValidator.load()
-                        .responseFailures("/invoice-numbers", "post", 201, json(first)));
+  @Test
+  @DisplayName("a tenant outside 1 to 9 or a body with an unknown field answers 400")
+  void should_answer_400_when_the_tenant_or_the_body_is_wrong() throws Exception {
+    startInSubsystemMode();
+    var tenant = send(post("/invoice-numbers", "{\"tenant\": 0, \"range\": 1}"));
+    var range = send(post("/invoice-numbers", "{\"tenant\": 1, \"range\": 100}"));
+    var extra = send(post("/invoice-numbers", "{\"tenant\": 1, \"range\": 1, \"x\": 1}"));
+
+    assertEquals(400, tenant.statusCode());
+    assertEquals("The tenant must be a digit from 1 to 9.", json(tenant).get("error").asText());
+    assertEquals(400, range.statusCode());
+    assertEquals(400, extra.statusCode());
+  }
+
+  @Test
+  @DisplayName("a sent mark answers 200 twice, and a delete of the sent number answers 409")
+  void should_keep_a_sent_number_when_it_is_deleted() throws Exception {
+    startInSubsystemMode();
+    send(post("/invoice-numbers", RANGE_ONE));
+    var first = send(post("/invoices/1010001/sent", null));
+    var again = send(post("/invoices/1010001/sent", null));
+    var delete = send(delete("/invoices/1010001"));
+    var next = send(post("/invoice-numbers", RANGE_ONE));
+
+    assertEquals(200, first.statusCode());
+    assertTrue(json(first).get("sent").asBoolean());
+    assertEquals(json(first), json(again));
+    assertEquals(409, delete.statusCode());
+    assertFalse(json(delete).get("error").asText().isBlank());
+    assertEquals("1010002", json(next).get("number").asText());
+  }
+
+  @Test
+  @DisplayName("deleting the last number removes its invoice JSON and gives the number again")
+  void should_give_the_number_again_when_the_last_invoice_is_deleted() throws Exception {
+    startInSubsystemMode();
+    send(post("/invoice-numbers", RANGE_ONE));
+    send(post("/invoice-numbers", RANGE_ONE));
+    var invoice = folder.resolve("invoices/1010002.json");
+    Files.createDirectories(invoice.getParent());
+    Files.writeString(invoice, "{}");
+
+    var deleted = send(delete("/invoices/1010002"));
+    var next = send(post("/invoice-numbers", RANGE_ONE));
+
+    assertEquals(204, deleted.statusCode());
+    assertFalse(Files.exists(invoice));
+    assertEquals("1010002", json(next).get("number").asText());
+  }
+
+  @Test
+  @DisplayName("a deleted number before the last stays a gap and is unknown afterwards")
+  void should_keep_a_gap_when_a_number_before_the_last_is_deleted() throws Exception {
+    startInSubsystemMode();
+    send(post("/invoice-numbers", RANGE_ONE));
+    send(post("/invoice-numbers", RANGE_ONE));
+
+    var deleted = send(delete("/invoices/1010001"));
+    var again = send(delete("/invoices/1010001"));
+    var sent = send(post("/invoices/1010001/sent", null));
+    var next = send(post("/invoice-numbers", RANGE_ONE));
+
+    assertEquals(204, deleted.statusCode());
+    assertEquals(404, again.statusCode());
+    assertEquals(404, sent.statusCode());
+    assertEquals("1010003", json(next).get("number").asText());
+  }
+
+  @Test
+  @DisplayName("the list holds each given number that was not deleted, with its sent mark")
+  void should_list_given_numbers_with_sent_marks_when_numbers_are_listed() throws Exception {
+    startInSubsystemMode();
+    var empty = send(get("/invoice-numbers"));
+    send(post("/invoice-numbers", "{\"tenant\": 2, \"range\": 30}"));
+    send(post("/invoice-numbers", RANGE_ONE));
+    send(post("/invoice-numbers", RANGE_ONE));
+    send(post("/invoice-numbers", RANGE_ONE));
+    send(post("/invoices/1010003/sent", null));
+    send(delete("/invoices/1010002"));
+
+    var listed = send(get("/invoice-numbers"));
+
+    assertEquals(200, empty.statusCode());
+    assertEquals(0, json(empty).get("numbers").size());
+    assertEquals(200, listed.statusCode());
+    assertEquals(
+        MAPPER.readTree(
+            "{\"numbers\": ["
+                + "{\"number\": \"1010001\", \"sent\": false},"
+                + "{\"number\": \"1010003\", \"sent\": true},"
+                + "{\"number\": \"2300001\", \"sent\": false}]}"),
+        json(listed));
+    assertEquals(
+        List.of(),
+        OpenApiValidator.load().responseFailures("/invoice-numbers", "get", 200, json(listed)));
+  }
+
+  @Test
+  @DisplayName("a number that was not given answers 404, a text that is no number answers 400")
+  void should_answer_404_or_400_when_the_number_is_unknown_or_malformed() throws Exception {
+    startInSubsystemMode();
+
+    assertEquals(404, send(post("/invoices/1010001/sent", null)).statusCode());
+    assertEquals(404, send(delete("/invoices/1010001")).statusCode());
+    assertEquals(400, send(delete("/invoices/0010001")).statusCode());
+    assertEquals(400, send(delete("/invoices/10100001")).statusCode());
+  }
+
+  @Test
+  @DisplayName("the state folder is out of reach of the file routes")
+  void should_hide_the_state_when_the_file_routes_are_called() throws Exception {
+    startInSubsystemMode();
+    send(post("/invoice-numbers", RANGE_ONE));
+
+    var list = json(send(get("/files")));
+    var read = send(get("/files/.invoice-numbers/101.json"));
+
+    assertTrue(Files.isRegularFile(folder.resolve(".invoice-numbers/101.json")));
+    assertEquals(0, list.get("files").size());
+    assertEquals(400, read.statusCode());
+  }
+
+  @Test
+  @DisplayName("without a data folder the number routes answer 404")
+  void should_answer_404_when_no_data_folder_is_set() throws Exception {
+    server = InvoiceHttpServer.start("127.0.0.1", 0, TestTls.options());
+
+    assertEquals(404, send(post("/invoice-numbers", RANGE_ONE)).statusCode());
+    assertEquals(404, send(get("/invoice-numbers")).statusCode());
+    assertEquals(404, send(delete("/invoices/1010001")).statusCode());
+  }
+
+  private void startInSubsystemMode() throws Exception {
+    server =
+        InvoiceHttpServer.start(
+            "127.0.0.1",
+            0,
+            new InvoiceHttpServer.Options(DataFolder.of(folder, null), null, TestTls.server()));
+  }
+
+  private HttpRequest.Builder post(String path, String body) {
+    var builder = HttpRequest.newBuilder(uri(path));
+    if (body == null) {
+      return builder.POST(HttpRequest.BodyPublishers.noBody());
     }
+    return builder
+        .header("Content-Type", "application/json")
+        .POST(HttpRequest.BodyPublishers.ofString(body));
+  }
 
-    @Test
-    @DisplayName("parallel calls never get the same number")
-    void should_give_distinct_numbers_when_calls_run_in_parallel() throws Exception {
-        startInSubsystemMode();
-        var calls = new ArrayList<Callable<String>>();
-        for (var i = 0; i < 20; i++) {
-            calls.add(() -> json(send(post("/invoice-numbers", RANGE_ONE))).get("number").asText());
-        }
-        var numbers = new HashSet<String>();
-        try (var pool = Executors.newFixedThreadPool(8)) {
-            for (var future : pool.invokeAll(calls)) {
-                numbers.add(future.get());
-            }
-        }
+  private HttpRequest.Builder delete(String path) {
+    return HttpRequest.newBuilder(uri(path)).DELETE();
+  }
 
-        assertEquals(20, numbers.size());
-        assertTrue(numbers.contains("1010020"));
-    }
+  private HttpRequest.Builder get(String path) {
+    return HttpRequest.newBuilder(uri(path)).GET();
+  }
 
-    @Test
-    @DisplayName("a tenant outside 1 to 9 or a body with an unknown field answers 400")
-    void should_answer_400_when_the_tenant_or_the_body_is_wrong() throws Exception {
-        startInSubsystemMode();
-        var tenant = send(post("/invoice-numbers", "{\"tenant\": 0, \"range\": 1}"));
-        var range = send(post("/invoice-numbers", "{\"tenant\": 1, \"range\": 100}"));
-        var extra = send(post("/invoice-numbers", "{\"tenant\": 1, \"range\": 1, \"x\": 1}"));
+  private URI uri(String path) {
+    return URI.create("https://127.0.0.1:" + server.port() + path);
+  }
 
-        assertEquals(400, tenant.statusCode());
-        assertEquals("The tenant must be a digit from 1 to 9.", json(tenant).get("error").asText());
-        assertEquals(400, range.statusCode());
-        assertEquals(400, extra.statusCode());
-    }
+  private static JsonNode json(HttpResponse<String> response) throws Exception {
+    return MAPPER.readTree(response.body());
+  }
 
-    @Test
-    @DisplayName("a sent mark answers 200 twice, and a delete of the sent number answers 409")
-    void should_keep_a_sent_number_when_it_is_deleted() throws Exception {
-        startInSubsystemMode();
-        send(post("/invoice-numbers", RANGE_ONE));
-        var first = send(post("/invoices/1010001/sent", null));
-        var again = send(post("/invoices/1010001/sent", null));
-        var delete = send(delete("/invoices/1010001"));
-        var next = send(post("/invoice-numbers", RANGE_ONE));
-
-        assertEquals(200, first.statusCode());
-        assertTrue(json(first).get("sent").asBoolean());
-        assertEquals(json(first), json(again));
-        assertEquals(409, delete.statusCode());
-        assertFalse(json(delete).get("error").asText().isBlank());
-        assertEquals("1010002", json(next).get("number").asText());
-    }
-
-    @Test
-    @DisplayName("deleting the last number removes its invoice JSON and gives the number again")
-    void should_give_the_number_again_when_the_last_invoice_is_deleted() throws Exception {
-        startInSubsystemMode();
-        send(post("/invoice-numbers", RANGE_ONE));
-        send(post("/invoice-numbers", RANGE_ONE));
-        var invoice = folder.resolve("invoices/1010002.json");
-        Files.createDirectories(invoice.getParent());
-        Files.writeString(invoice, "{}");
-
-        var deleted = send(delete("/invoices/1010002"));
-        var next = send(post("/invoice-numbers", RANGE_ONE));
-
-        assertEquals(204, deleted.statusCode());
-        assertFalse(Files.exists(invoice));
-        assertEquals("1010002", json(next).get("number").asText());
-    }
-
-    @Test
-    @DisplayName("a deleted number before the last stays a gap and is unknown afterwards")
-    void should_keep_a_gap_when_a_number_before_the_last_is_deleted() throws Exception {
-        startInSubsystemMode();
-        send(post("/invoice-numbers", RANGE_ONE));
-        send(post("/invoice-numbers", RANGE_ONE));
-
-        var deleted = send(delete("/invoices/1010001"));
-        var again = send(delete("/invoices/1010001"));
-        var sent = send(post("/invoices/1010001/sent", null));
-        var next = send(post("/invoice-numbers", RANGE_ONE));
-
-        assertEquals(204, deleted.statusCode());
-        assertEquals(404, again.statusCode());
-        assertEquals(404, sent.statusCode());
-        assertEquals("1010003", json(next).get("number").asText());
-    }
-
-    @Test
-    @DisplayName("the list holds each given number that was not deleted, with its sent mark")
-    void should_list_given_numbers_with_sent_marks_when_numbers_are_listed() throws Exception {
-        startInSubsystemMode();
-        var empty = send(get("/invoice-numbers"));
-        send(post("/invoice-numbers", "{\"tenant\": 2, \"range\": 30}"));
-        send(post("/invoice-numbers", RANGE_ONE));
-        send(post("/invoice-numbers", RANGE_ONE));
-        send(post("/invoice-numbers", RANGE_ONE));
-        send(post("/invoices/1010003/sent", null));
-        send(delete("/invoices/1010002"));
-
-        var listed = send(get("/invoice-numbers"));
-
-        assertEquals(200, empty.statusCode());
-        assertEquals(0, json(empty).get("numbers").size());
-        assertEquals(200, listed.statusCode());
-        assertEquals(
-                MAPPER.readTree(
-                        "{\"numbers\": ["
-                                + "{\"number\": \"1010001\", \"sent\": false},"
-                                + "{\"number\": \"1010003\", \"sent\": true},"
-                                + "{\"number\": \"2300001\", \"sent\": false}]}"),
-                json(listed));
-        assertEquals(
-                List.of(),
-                OpenApiValidator.load()
-                        .responseFailures("/invoice-numbers", "get", 200, json(listed)));
-    }
-
-    @Test
-    @DisplayName("a number that was not given answers 404, a text that is no number answers 400")
-    void should_answer_404_or_400_when_the_number_is_unknown_or_malformed() throws Exception {
-        startInSubsystemMode();
-
-        assertEquals(404, send(post("/invoices/1010001/sent", null)).statusCode());
-        assertEquals(404, send(delete("/invoices/1010001")).statusCode());
-        assertEquals(400, send(delete("/invoices/0010001")).statusCode());
-        assertEquals(400, send(delete("/invoices/10100001")).statusCode());
-    }
-
-    @Test
-    @DisplayName("the state folder is out of reach of the file routes")
-    void should_hide_the_state_when_the_file_routes_are_called() throws Exception {
-        startInSubsystemMode();
-        send(post("/invoice-numbers", RANGE_ONE));
-
-        var list = json(send(get("/files")));
-        var read = send(get("/files/.invoice-numbers/101.json"));
-
-        assertTrue(Files.isRegularFile(folder.resolve(".invoice-numbers/101.json")));
-        assertEquals(0, list.get("files").size());
-        assertEquals(400, read.statusCode());
-    }
-
-    @Test
-    @DisplayName("without a data folder the number routes answer 404")
-    void should_answer_404_when_no_data_folder_is_set() throws Exception {
-        server = InvoiceHttpServer.start("127.0.0.1", 0, TestTls.options());
-
-        assertEquals(404, send(post("/invoice-numbers", RANGE_ONE)).statusCode());
-        assertEquals(404, send(get("/invoice-numbers")).statusCode());
-        assertEquals(404, send(delete("/invoices/1010001")).statusCode());
-    }
-
-    private void startInSubsystemMode() throws Exception {
-        server =
-                InvoiceHttpServer.start(
-                        "127.0.0.1",
-                        0,
-                        new InvoiceHttpServer.Options(
-                                DataFolder.of(folder, null), null, TestTls.server()));
-    }
-
-    private HttpRequest.Builder post(String path, String body) {
-        var builder = HttpRequest.newBuilder(uri(path));
-        if (body == null) {
-            return builder.POST(HttpRequest.BodyPublishers.noBody());
-        }
-        return builder.header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(body));
-    }
-
-    private HttpRequest.Builder delete(String path) {
-        return HttpRequest.newBuilder(uri(path)).DELETE();
-    }
-
-    private HttpRequest.Builder get(String path) {
-        return HttpRequest.newBuilder(uri(path)).GET();
-    }
-
-    private URI uri(String path) {
-        return URI.create("https://127.0.0.1:" + server.port() + path);
-    }
-
-    private static JsonNode json(HttpResponse<String> response) throws Exception {
-        return MAPPER.readTree(response.body());
-    }
-
-    private static HttpResponse<String> send(HttpRequest.Builder builder) throws Exception {
-        return TestTls.client().send(builder.build(), HttpResponse.BodyHandlers.ofString());
-    }
+  private static HttpResponse<String> send(HttpRequest.Builder builder) throws Exception {
+    return TestTls.client().send(builder.build(), HttpResponse.BodyHandlers.ofString());
+  }
 }
