@@ -1,7 +1,7 @@
 ---
 id: H-2026-12-22-java-default-format
 title: The Java files use the default style of google-java-format
-status: started
+status: closed
 adrs: []
 skills: [r-develop, r-review, r-jvm, r-record]
 roadmap: []
@@ -24,4 +24,4 @@ The 98 class files, compiled without debug data, are identical before and after.
 
 ## Release
 
-Not invoked yet.
+The merge of the branch `claude/project-thread-4ocdh8` into `master` ships this slice.
