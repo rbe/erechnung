@@ -21,5 +21,4 @@ The version tag already on the default branch is `v1.0.0`. `make version` turns 
 
 Each entry names the shared rule, what differs, and why.
 
-- Rule: the Java formatter is google-java-format. Here: Spotless runs google-java-format in its AOSP style, with a four-space indent. Why: the code already used a four-space indent, and the AOSP style keeps most lines unchanged.
 - Rule: the first runtime is the image the `Containerfile` builds. Here: that image is `docker.io/library/eclipse-temurin:25-jre`, not a GraalVM native binary. Why: `nativeCompile` needs a GraalVM JDK, a C toolchain, and reachability metadata for Mustang, Apache POI, and the PDF libraries. Toolchain detection stays off so a JAR build does not download GraalVM.

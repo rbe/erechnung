@@ -23,7 +23,7 @@ jacoco {
 }
 
 // Checkstyle is the one linter. google-java-format, through Spotless, is the
-// one formatter. The AOSP style keeps the four-space indent of this code.
+// one formatter.
 checkstyle {
     toolVersion = libs.versions.checkstyle.get()
     configFile = file("config/checkstyle/checkstyle.xml")
@@ -32,7 +32,7 @@ checkstyle {
 spotless {
     java {
         target("server/src/**/*.java")
-        googleJavaFormat().aosp()
+        googleJavaFormat()
     }
 }
 
