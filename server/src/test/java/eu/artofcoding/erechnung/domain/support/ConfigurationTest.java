@@ -19,69 +19,67 @@ import org.junit.jupiter.api.io.TempDir;
 
 class ConfigurationTest {
 
-    @TempDir Path temp;
+  @TempDir Path temp;
 
-    @Test
-    @DisplayName("the Excel book path is the workbook from erechnung.properties")
-    void should_read_the_workbook_when_the_book_path_is_loaded() {
-        assertEquals(Path.of("server/src/test/resources/Book.xlsx"), Configuration.bookPath());
-        assertTrue(Files.isRegularFile(Configuration.bookPath()));
+  @Test
+  @DisplayName("the Excel book path is the workbook from erechnung.properties")
+  void should_read_the_workbook_when_the_book_path_is_loaded() {
+    assertEquals(Path.of("server/src/test/resources/Book.xlsx"), Configuration.bookPath());
+    assertTrue(Files.isRegularFile(Configuration.bookPath()));
+  }
+
+  @Test
+  @DisplayName("the outbound invoice directory comes from erechnung.properties")
+  void should_read_the_invoice_directory_when_the_outbound_path_is_loaded() {
+    assertEquals(
+        Path.of("server/src/test/resources/invoice-pdfs"), Configuration.outboundInvoicePath());
+  }
+
+  @Test
+  @DisplayName("a missing classpath file is not an error when the working-directory file exists")
+  void should_not_log_error_when_classpath_file_is_missing_and_user_file_exists() throws Exception {
+    var user = temp.resolve("erechnung.properties");
+    Files.writeString(user, "erechnung.book.path=book.xlsx\n");
+    var properties = new Properties();
+    var err = new ByteArrayOutputStream();
+    var previous = System.err;
+    System.setErr(new PrintStream(err, true, StandardCharsets.UTF_8));
+    try {
+      Configuration.loadInto(properties, null, user);
+    } finally {
+      System.setErr(previous);
     }
 
-    @Test
-    @DisplayName("the outbound invoice directory comes from erechnung.properties")
-    void should_read_the_invoice_directory_when_the_outbound_path_is_loaded() {
-        assertEquals(
-                Path.of("server/src/test/resources/invoice-pdfs"),
-                Configuration.outboundInvoicePath());
-    }
+    assertEquals("book.xlsx", properties.getProperty("erechnung.book.path"));
+    assertFalse(
+        err.toString(StandardCharsets.UTF_8).contains("ERROR"),
+        err.toString(StandardCharsets.UTF_8));
+  }
 
-    @Test
-    @DisplayName("a missing classpath file is not an error when the working-directory file exists")
-    void should_not_log_error_when_classpath_file_is_missing_and_user_file_exists()
-            throws Exception {
-        var user = temp.resolve("erechnung.properties");
-        Files.writeString(user, "erechnung.book.path=book.xlsx\n");
-        var properties = new Properties();
-        var err = new ByteArrayOutputStream();
-        var previous = System.err;
-        System.setErr(new PrintStream(err, true, StandardCharsets.UTF_8));
-        try {
-            Configuration.loadInto(properties, null, user);
-        } finally {
-            System.setErr(previous);
-        }
+  @Test
+  @DisplayName("the working-directory file overrides the classpath file")
+  void should_override_classpath_properties_when_user_file_is_present() throws Exception {
+    var user = temp.resolve("erechnung.properties");
+    Files.writeString(user, "erechnung.book.path=from-user\n");
+    var classpath =
+        new ByteArrayInputStream(
+            "erechnung.book.path=from-classpath\nerechnung.outboundInvoice.path=pdfs\n"
+                .getBytes(StandardCharsets.UTF_8));
+    var properties = new Properties();
 
-        assertEquals("book.xlsx", properties.getProperty("erechnung.book.path"));
-        assertFalse(
-                err.toString(StandardCharsets.UTF_8).contains("ERROR"),
-                err.toString(StandardCharsets.UTF_8));
-    }
+    Configuration.loadInto(properties, classpath, user);
 
-    @Test
-    @DisplayName("the working-directory file overrides the classpath file")
-    void should_override_classpath_properties_when_user_file_is_present() throws Exception {
-        var user = temp.resolve("erechnung.properties");
-        Files.writeString(user, "erechnung.book.path=from-user\n");
-        var classpath =
-                new ByteArrayInputStream(
-                        "erechnung.book.path=from-classpath\nerechnung.outboundInvoice.path=pdfs\n"
-                                .getBytes(StandardCharsets.UTF_8));
-        var properties = new Properties();
+    assertEquals("from-user", properties.getProperty("erechnung.book.path"));
+    assertEquals("pdfs", properties.getProperty("erechnung.outboundInvoice.path"));
+  }
 
-        Configuration.loadInto(properties, classpath, user);
+  @Test
+  @DisplayName("the classpath default documents the working-directory override and sets no paths")
+  void should_ship_classpath_defaults_when_the_working_directory_file_overrides_them()
+      throws Exception {
+    var text = Files.readString(Path.of("server/src/main/resources/erechnung.properties"));
 
-        assertEquals("from-user", properties.getProperty("erechnung.book.path"));
-        assertEquals("pdfs", properties.getProperty("erechnung.outboundInvoice.path"));
-    }
-
-    @Test
-    @DisplayName("the classpath default documents the working-directory override and sets no paths")
-    void should_ship_classpath_defaults_when_the_working_directory_file_overrides_them()
-            throws Exception {
-        var text = Files.readString(Path.of("server/src/main/resources/erechnung.properties"));
-
-        assertTrue(text.contains("working directory"));
-        assertTrue(text.lines().noneMatch(line -> line.startsWith("erechnung.")));
-    }
+    assertTrue(text.contains("working directory"));
+    assertTrue(text.lines().noneMatch(line -> line.startsWith("erechnung.")));
+  }
 }

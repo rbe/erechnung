@@ -10,5 +10,5 @@ import java.nio.file.Path;
 @FunctionalInterface
 public interface OdtToPdfConverter {
 
-    void convert(Path odt, Path targetPdf);
+  void convert(Path odt, Path targetPdf);
 }

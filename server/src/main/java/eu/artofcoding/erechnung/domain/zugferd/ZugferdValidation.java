@@ -13,41 +13,41 @@ import org.slf4j.LoggerFactory;
  */
 public final class ZugferdValidation {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(ZugferdValidation.class);
+  private static final Logger LOGGER = LoggerFactory.getLogger(ZugferdValidation.class);
 
-    private static final int MESSAGE_LIMIT = 2000;
+  private static final int MESSAGE_LIMIT = 2000;
 
-    private ZugferdValidation() {
-        throw new AssertionError();
+  private ZugferdValidation() {
+    throw new AssertionError();
+  }
+
+  public static void assertValid(Path document) {
+    if (document == null || !Files.isRegularFile(document)) {
+      throw new InvoiceException("ZUGFeRD document not found: " + document);
     }
-
-    public static void assertValid(Path document) {
-        if (document == null || !Files.isRegularFile(document)) {
-            throw new InvoiceException("ZUGFeRD document not found: " + document);
-        }
-        var validator = new ZUGFeRDValidator();
-        String report;
-        try {
-            report = validator.validate(document.toAbsolutePath().toString());
-        } catch (RuntimeException e) {
-            throw new InvoiceException("ZUGFeRD validation could not be run for " + document, e);
-        }
-        if (!validator.wasCompletelyValid()) {
-            LOGGER.error("ZUGFeRD validation failed for {}: {}", document, report);
-            throw new InvoiceException(
-                    "ZUGFeRD validation failed for " + document + ": " + summarize(report));
-        }
-        LOGGER.info("ZUGFeRD validation succeeded for {}", document);
+    var validator = new ZUGFeRDValidator();
+    String report;
+    try {
+      report = validator.validate(document.toAbsolutePath().toString());
+    } catch (RuntimeException e) {
+      throw new InvoiceException("ZUGFeRD validation could not be run for " + document, e);
     }
-
-    private static String summarize(String report) {
-        if (report == null || report.isBlank()) {
-            return "validator returned an empty report";
-        }
-        var compact = report.replaceAll("\\s+", " ").trim();
-        if (compact.length() <= MESSAGE_LIMIT) {
-            return compact;
-        }
-        return compact.substring(0, MESSAGE_LIMIT) + "...";
+    if (!validator.wasCompletelyValid()) {
+      LOGGER.error("ZUGFeRD validation failed for {}: {}", document, report);
+      throw new InvoiceException(
+          "ZUGFeRD validation failed for " + document + ": " + summarize(report));
     }
+    LOGGER.info("ZUGFeRD validation succeeded for {}", document);
+  }
+
+  private static String summarize(String report) {
+    if (report == null || report.isBlank()) {
+      return "validator returned an empty report";
+    }
+    var compact = report.replaceAll("\\s+", " ").trim();
+    if (compact.length() <= MESSAGE_LIMIT) {
+      return compact;
+    }
+    return compact.substring(0, MESSAGE_LIMIT) + "...";
+  }
 }

@@ -6,16 +6,16 @@ package eu.artofcoding.erechnung.application.http;
  */
 final class RequestFailure extends RuntimeException {
 
-    private static final long serialVersionUID = 1L;
+  private static final long serialVersionUID = 1L;
 
-    private final int status;
+  private final int status;
 
-    RequestFailure(int status, String message) {
-        super(message);
-        this.status = status;
-    }
+  RequestFailure(int status, String message) {
+    super(message);
+    this.status = status;
+  }
 
-    int status() {
-        return status;
-    }
+  int status() {
+    return status;
+  }
 }

@@ -16,24 +16,24 @@ import org.junit.jupiter.api.io.TempDir;
 
 class ZugferdValidationTest {
 
-    @TempDir Path tempDir;
+  @TempDir Path tempDir;
 
-    @Test
-    @DisplayName("rejects a PDF that has no ZUGFeRD XML")
-    void should_reject_when_pdf_has_no_invoice_xml() throws Exception {
-        var pdf = Path.of(getClass().getResource("/EmptyPDF.pdf").toURI());
+  @Test
+  @DisplayName("rejects a PDF that has no ZUGFeRD XML")
+  void should_reject_when_pdf_has_no_invoice_xml() throws Exception {
+    var pdf = Path.of(getClass().getResource("/EmptyPDF.pdf").toURI());
 
-        var error = assertThrows(InvoiceException.class, () -> ZugferdValidation.assertValid(pdf));
+    var error = assertThrows(InvoiceException.class, () -> ZugferdValidation.assertValid(pdf));
 
-        assertTrue(error.getMessage().contains("validation failed"));
-    }
+    assertTrue(error.getMessage().contains("validation failed"));
+  }
 
-    @Test
-    @DisplayName("accepts the Factur-X XML generated from the sample invoice")
-    void should_accept_when_xml_matches_en16931() throws Exception {
-        var xml = tempDir.resolve("invoice.xml");
-        Files.write(xml, TemplateZugferdExporter.xml(InvoiceJson.read(InvoiceJsonTest.sample())));
+  @Test
+  @DisplayName("accepts the Factur-X XML generated from the sample invoice")
+  void should_accept_when_xml_matches_en16931() throws Exception {
+    var xml = tempDir.resolve("invoice.xml");
+    Files.write(xml, TemplateZugferdExporter.xml(InvoiceJson.read(InvoiceJsonTest.sample())));
 
-        ZugferdValidation.assertValid(xml);
-    }
+    ZugferdValidation.assertValid(xml);
+  }
 }
