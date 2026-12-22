@@ -17,8 +17,8 @@ The version tag already on the default branch is `v1.0.0`. `make version` turns 
 
 `cleanup-actions-artifacts` is the first `make` step in `setup`, before any upload. It deletes this repository's artifacts that are at least an hour old, including leftover `gradle-user-home` and `build-output` artifacts. The job's `GITHUB_TOKEN` has `actions: write`.
 
+The runtime image is `docker.io/library/eclipse-temurin:25-jre`, not a GraalVM native binary. `nativeCompile` needs a GraalVM JDK, a C toolchain, and reachability metadata for Mustang, Apache POI, and the PDF libraries. Toolchain detection stays off, so a JAR build does not download GraalVM.
+
 ## Divergences
 
-Each entry names the shared rule, what differs, and why.
-
-- Rule: the first runtime is the image the `Containerfile` builds. Here: that image is `docker.io/library/eclipse-temurin:25-jre`, not a GraalVM native binary. Why: `nativeCompile` needs a GraalVM JDK, a C toolchain, and reachability metadata for Mustang, Apache POI, and the PDF libraries. Toolchain detection stays off so a JAR build does not download GraalVM.
+None.
