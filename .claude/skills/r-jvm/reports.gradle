@@ -7,6 +7,18 @@
 //   testRepoReport    one HTML test report over every project with a test task:
 //                     build/reports/tests/repo
 // A task of the same name in the build files stays as it is.
+// With the project property testChanged (gradle -PtestChanged test --tests X),
+// a Test task that holds none of the chosen tests passes. So a build with
+// several modules runs only the modules that hold a chosen class. Without
+// the property, a --tests name that matches no test fails.
+if (gradle.startParameter.projectProperties.containsKey('testChanged')) {
+    // The graph holds the tasks that run, so no other task is created.
+    gradle.taskGraph.whenReady { graph ->
+        graph.allTasks.findAll { it instanceof org.gradle.api.tasks.testing.Test }.each {
+            it.filter.failOnNoMatchingTests = false
+        }
+    }
+}
 gradle.projectsEvaluated {
     def root = gradle.rootProject
     def hasTests = { p -> p.tasks.findByName('test') != null }
