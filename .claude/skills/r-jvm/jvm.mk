@@ -102,6 +102,20 @@ GRADLE_RUN = env MAVEN_MIRROR="$(strip $(MAVEN_MIRROR))" sh -c 'shift; exec "$$@
 GRADLE_PODMAN = $(GRADLE_RUN) $(JDK_IMAGE) $(GRADLE_WRAPPER)
 endif
 
+# The recipe of COVERAGE_CMD. jacocoRepoReport and testRepoReport come
+# from reports.gradle beside this file. They cover the root project and
+# every module, so one command serves a single-module and a multi-module
+# build. A project with another recipe sets COVERAGE_CMD to it.
+GRADLE_COVERAGE ?= set -eu; \
+	$(GRADLE) test jacocoRepoReport testRepoReport; \
+	files=$$(find . \( -path ./apm_modules -o -path ./node_modules -o -path ./.claude \) -prune -o -path '*/build/jacoco/test.exec' -print | sed 's|^\./||' | sort | tr '\n' ' '); \
+	$(PYTHON) .claude/skills/r-project-report/scripts/jacoco_cover_map.py $$files; \
+	report=build/reports/jacoco/repo/jacocoRepoReport.xml; \
+	repo=build/reports/jacoco/repo/jacocoRepo.xml; \
+	$(PYTHON) .claude/skills/r-project-report/scripts/jacoco_repo_paths.py "$$report" "$$repo"; \
+	$(PYTHON) .claude/skills/r-project-report/scripts/jacoco_summary.py "$$repo"; \
+	REPORT="$$repo" $(DIFF_COVER)
+
 .PHONY: wrapper jvm-tooling
 
 # help-group: Tools

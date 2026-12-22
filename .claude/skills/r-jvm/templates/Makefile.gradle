@@ -37,20 +37,10 @@ INTEGRATION_CMD = true
 FORMAT_CMD = $(GRADLE) spotlessCheck
 FORMAT_FIX_CMD = $(GRADLE) spotlessApply
 LINT_CMD = $(GRADLE) checkstyleMain checkstyleTest
-# jacocoRepoReport and testRepoReport come from reports.gradle of the r-jvm
-# skill. They cover the root project and every module, so one command
-# serves a single-module and a multi-module build.
-COVERAGE_CMD = set -eu; \
-	$(GRADLE) test jacocoRepoReport testRepoReport; \
-	files=$$(find . \( -path ./apm_modules -o -path ./node_modules -o -path ./.claude \) -prune -o -path '*/build/jacoco/test.exec' -print | sed 's|^\./||' | sort | tr '\n' ' '); \
-	$(PYTHON) .claude/skills/r-project-report/scripts/jacoco_cover_map.py $$files; \
-	report=build/reports/jacoco/repo/jacocoRepoReport.xml; \
-	repo=build/reports/jacoco/repo/jacocoRepo.xml; \
-	$(PYTHON) .claude/skills/r-project-report/scripts/jacoco_repo_paths.py "$$report" "$$repo"; \
-	$(PYTHON) .claude/skills/r-project-report/scripts/jacoco_summary.py "$$repo"; \
-	REPORT="$$repo" $(DIFF_COVER)
+COVERAGE_CMD = $(GRADLE_COVERAGE)
 # test-changed.mk passes the tests that the coverage map selects to Gradle.
-TEST_CHANGED_RUNNER = $(GRADLE) test
+# -PtestChanged lets a module with none of these tests pass (reports.gradle).
+TEST_CHANGED_RUNNER = $(GRADLE) -PtestChanged test
 TEST_CHANGED_ARG = --tests
 
 include .claude/skills/r-project-setup/project.mk
