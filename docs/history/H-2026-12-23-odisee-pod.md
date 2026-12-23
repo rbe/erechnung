@@ -1,7 +1,7 @@
 ---
 id: H-2026-12-23-odisee-pod
 title: make run starts a pod with the HTTP API and Odisee
-status: started
+status: closed
 adrs: [ADR-2026-12-23-fj8]
 skills: [r-plan, r-develop, r-jvm, r-shell, r-review, r-security, r-privacy, r-api-design, r-observability, r-record]
 roadmap: []
@@ -26,4 +26,4 @@ Not run: Odisee of today, because its published image is too old. `make pod-test
 
 ## Release
 
-Not invoked yet.
+The merge of the branch `feature/project-thread-frq42c` into `master` ships this slice.
