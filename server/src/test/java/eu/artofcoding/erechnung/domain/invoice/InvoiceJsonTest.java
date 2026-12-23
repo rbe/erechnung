@@ -3,6 +3,7 @@ package eu.artofcoding.erechnung.domain.invoice;
 // id: ADR-0009
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -51,6 +52,15 @@ public class InvoiceJsonTest {
     var error = assertThrows(InvoiceException.class, () -> InvoiceJson.read(json));
 
     assertTrue(error.getMessage().contains("do not match"));
+  }
+
+  @Test
+  @DisplayName("a file that is no JSON is refused without a word of its content")
+  void should_name_only_the_place_when_the_text_is_no_json() {
+    var failure = assertThrows(InvoiceException.class, () -> InvoiceJson.read("a1b2c3secret"));
+
+    assertTrue(failure.getMessage().startsWith("Invoice JSON is not valid at line 1, column "));
+    assertFalse(failure.getMessage().contains("a1b2c3secret"));
   }
 
   @Test

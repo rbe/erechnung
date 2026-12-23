@@ -1,6 +1,7 @@
 package eu.artofcoding.erechnung;
 
 // id: ADR-0010
+// id: ADR-2026-12-23-fj8
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -11,6 +12,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -39,11 +41,36 @@ class ContainerEntrypointTest {
     assertEquals("invoice.pdf", lastArgument(data.toString(), "-k", "invoice.pdf"));
   }
 
-  /** Runs the entry point with a stub {@code java} that prints its arguments. */
+  @Test
+  @DisplayName("make run sets PORT, and the default command then serves the API on that port")
+  void should_serve_on_the_port_when_port_is_set() throws Exception {
+    assertEquals("--serve --host 0.0.0.0 --port 8443", arguments(Map.of("PORT", "8443"), "--help"));
+  }
+
+  @Test
+  @DisplayName("in the OrgMe pod PORT changes nothing")
+  void should_keep_the_subsystem_command_when_port_is_set_too() throws Exception {
+    assertEquals(
+        "--serve",
+        arguments(Map.of("PORT", "8443", "ORGME_SUBSYSTEM_DIR", data.toString()), "--help"));
+  }
+
+  @Test
+  @DisplayName("an explicit command runs unchanged when PORT is set")
+  void should_keep_an_explicit_command_when_port_is_set() throws Exception {
+    assertEquals("-k invoice.pdf", arguments(Map.of("PORT", "8443"), "-k", "invoice.pdf"));
+  }
+
   private String lastArgument(String dataFolder, String... args) throws Exception {
+    var words = arguments(Map.of("ORGME_SUBSYSTEM_DIR", dataFolder), args).split(" ");
+    return words[words.length - 1];
+  }
+
+  /** Runs the entry point with a stub {@code java} that prints the arguments of the program. */
+  private String arguments(Map<String, String> environment, String... args) throws Exception {
     var java = bin.resolve("java");
     Files.writeString(
-        java, "#!/bin/sh\nfor a in \"$@\"; do last=\"$a\"; done\nprintf '%s' \"$last\"\n");
+        java, "#!/bin/sh\nwhile [ \"$1\" != -jar ]; do shift; done\nshift 2\nprintf '%s' \"$*\"\n");
     Files.setPosixFilePermissions(java, PosixFilePermissions.fromString("rwx------"));
     var openssl = bin.resolve("openssl");
     Files.writeString(
@@ -57,7 +84,9 @@ class ContainerEntrypointTest {
     command.addAll(List.of(args));
     var builder = new ProcessBuilder(command);
     builder.environment().put("PATH", bin + ":/usr/bin:/bin");
-    builder.environment().put("ORGME_SUBSYSTEM_DIR", dataFolder);
+    builder.directory(data.toFile());
+    builder.environment().keySet().removeAll(List.of("PORT", "ORGME_SUBSYSTEM_DIR"));
+    builder.environment().putAll(environment);
     var process = builder.start();
     var output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
     assertTrue(process.waitFor() == 0, "entry point exits with 0");

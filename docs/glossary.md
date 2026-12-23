@@ -22,9 +22,10 @@ Each row is one term that the user and the agents use for one thing. `r-record` 
 | inbound invoice | An invoice that this project reads from a file, so that it can extract or check it. | `server/src/main/java/eu/artofcoding/erechnung/domain/zugferd/InboundInvoice.java` |
 | invoice number | The number `MNNZZZZ` of one invoice in subsystem mode: tenant `M` from 1 to 9, number range `NN`, and a running number of at least four digits. | `server/src/main/java/eu/artofcoding/erechnung/domain/numbering/InvoiceNumber.java` |
 | InvoiceException | The unchecked exception that code throws for a recoverable domain failure. | `server/src/main/java/eu/artofcoding/erechnung/domain/InvoiceException.java` |
-| LibreOffice | The office program that converts a filled Writer template to PDF; the container image does not hold it. | `server/src/main/java/eu/artofcoding/erechnung/application/template/LibreOfficeConverter.java` |
+| LibreOffice | The office program that converts a filled Writer template to PDF; the container image does not hold it, and Odisee replaces it in the pod of `make run`. | `server/src/main/java/eu/artofcoding/erechnung/application/template/LibreOfficeConverter.java` |
 | Mustang | The library `org.mustangproject` that writes, reads, and validates ZUGFeRD and Factur-X invoices. | `gradle/libs.versions.toml` |
 | number range | The Nummernkreis of a tenant: the `Nummernkreise` column of the tenant workbook, and `NN` of an invoice number in subsystem mode. | `server/src/main/java/eu/artofcoding/erechnung/domain/data/ExcelLookup.java` |
+| Odisee | The document service `rbe/odisee26`, whose image makes the PDF of a filled Writer template in the pod of `make run`. | `server/src/main/java/eu/artofcoding/erechnung/application/template/OdiseeConverter.java` |
 | outbound invoice | An invoice that this project creates from the cells of the tenant workbook. | `server/src/main/java/eu/artofcoding/erechnung/domain/zugferd/OutboundInvoice.java` |
 | PDF/A check | The check command `-k`, which validates the PDF archive format and the EN 16931 schematron and exits with code 1 for an invalid file. | `server/src/main/java/eu/artofcoding/erechnung/domain/zugferd/ZugferdValidation.java` |
 | pipeline rules | The document that lists where the pipeline of this repository differs from the pipeline contract. | `docs/pipeline-rules.md` |

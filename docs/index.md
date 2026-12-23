@@ -46,11 +46,13 @@ The container runs that same JAR on Eclipse Temurin 25 JRE (`docker.io/library/e
 podman run --rm -v "$PWD:/data" ghcr.io/rbe/erechnung:latest --help
 ```
 
-The Writer-template command needs LibreOffice, which is not in the image. Build a local image with `make build` and then `make image`.
+The Writer-template command needs LibreOffice, which is not in the image. The HTTP API of `make run` uses Odisee instead. Build a local image with `make build` and then `make image`.
 
 ## HTTP API
 
-The jar can serve the same five operations over HTTPS. Without `ORGME_TOKEN_FILE` there is no authentication. It binds to `127.0.0.1:8449` unless you pass `--host` or `--port`. No other project uses port 8449. Host ports 8080 and 8443 stay free for other projects. The contract is `shared/openapi.json`. Callers send JSON and pass filesystem paths on this machine. The server listens with HTTPS only. It reads the certificate `tls/cert.pem` and the key `tls/key.pem` from the working directory. The image entry point writes a new self-signed certificate for `127.0.0.1` and `localhost` when a file is missing or the certificate has expired. Under OrgMe, `ORGME_SUBSYSTEM_DIR` and `ORGME_TOKEN_FILE` switch on the data folder, HTTPS on port 8082 with the certificate in `tls/` of the data folder, the bearer token, and the file routes, and the UI package `erechnung/ui` shows the files ([ADR-0010](adr/ADR-0010.md)).
+The jar can serve the same five operations over HTTPS. Without `ORGME_TOKEN_FILE` there is no authentication. It binds to `127.0.0.1:8449` unless you pass `--host` or `--port`. No other project uses port 8449. Host ports 8080 and 8443 stay free for other projects. The contract is `shared/openapi.json`. Callers send JSON and pass filesystem paths on the machine or in the container that runs the server. The server listens with HTTPS only. It reads the certificate `tls/cert.pem` and the key `tls/key.pem` from the working directory. The image entry point writes a new self-signed certificate for `127.0.0.1` and `localhost` when a file is missing or the certificate has expired. Under OrgMe, `ORGME_SUBSYSTEM_DIR` and `ORGME_TOKEN_FILE` switch on the data folder, HTTPS on port 8082 with the certificate in `tls/` of the data folder, the bearer token, and the file routes, and the UI package `erechnung/ui` shows the files ([ADR-0010](adr/ADR-0010.md)).
+
+`make run` serves the API from the image at `https://127.0.0.1:8449`, in a pod with Odisee. The files are in the folder `data/`, or in the folder that `DATA_DIR` names. The README shows an example, and [ADR-2026-12-23-fj8](adr/ADR-2026-12-23-fj8.md) has the rules. The JAR serves the API without a container:
 
 ```bash
 java -jar build/libs/erechnung-1.0.0.jar --serve
