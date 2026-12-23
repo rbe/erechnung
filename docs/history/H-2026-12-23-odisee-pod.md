@@ -12,7 +12,7 @@ proposals: []
 
 ## Plan
 
-The owner chose on 2026-12-23: E-Rechnung starts a pod with the existing image of Odisee. [ADR-2026-12-23-fj8](../adr/ADR-2026-12-23-fj8.md) has the rules. Boundary: only `OdiseeConverter` calls Odisee, behind `OdtToPdfConverter`. Out of scope: the OrgMe pod and the launcher.
+The owner chose on 2026-12-23 that E-Rechnung starts a pod with the existing image of Odisee. Boundary: only `OdiseeConverter` calls Odisee, behind `OdtToPdfConverter`. The rules are in [ADR-2026-12-23-fj8](../adr/ADR-2026-12-23-fj8.md).
 
 ## Develop
 
@@ -20,7 +20,9 @@ The owner chose on 2026-12-23: E-Rechnung starts a pod with the existing image o
 
 ## Review
 
-Not invoked yet.
+`make gates` passed. security: a JSON error quoted the file, fixed. [W-2026-12-23-g26](../roadmap/W-2026-12-23-g26.md) waits. privacy: filled templates left the shared volume. api-design: the contract names Odisee. observability: a wrong `ODISEE_URL` gives one message. performance: answers have a limit. ux-ui-design: no screen.
+
+Not run: Odisee of today, because its published image is too old. `make pod-test` passed with a stand-in for its HTTP routes and the LibreOffice of the published image.
 
 ## Release
 

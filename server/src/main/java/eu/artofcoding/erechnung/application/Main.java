@@ -153,7 +153,7 @@ public class Main implements Callable<Integer> {
     }
     try {
       server = InvoiceHttpServer.start(host, port, options);
-    } catch (IOException e) {
+    } catch (IOException | InvoiceException e) {
       LOGGER.error("Could not serve the invoice API on {}:{}", host, port, e);
       report(e.getMessage() == null ? "Could not serve the invoice API" : e.getMessage());
       return 1;

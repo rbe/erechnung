@@ -13,7 +13,7 @@ public final class PdfConverters {
   /** The address of Odisee with its context path. */
   static final String ODISEE_URL = "ODISEE_URL";
 
-  /** The folder with the token and the certificate of Odisee. */
+  /** The folder with the files {@code token} and {@code cert.pem} of Odisee. */
   static final String ODISEE_DIR = "ODISEE_DIR";
 
   private PdfConverters() {

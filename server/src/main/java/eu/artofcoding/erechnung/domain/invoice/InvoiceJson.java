@@ -52,7 +52,14 @@ public final class InvoiceJson {
     } catch (InvoiceException e) {
       throw e;
     } catch (JsonProcessingException e) {
-      throw new InvoiceException("Invoice JSON is not valid: " + e.getOriginalMessage(), e);
+      // The text of the parser quotes the file, which can be any file that the server reads.
+      var location = e.getLocation();
+      throw new InvoiceException(
+          "Invoice JSON is not valid at line "
+              + location.getLineNr()
+              + ", column "
+              + location.getColumnNr(),
+          e);
     }
   }
 

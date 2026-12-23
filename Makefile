@@ -107,16 +107,17 @@ RUN_BIND = 127.0.0.1
 DATA_DIR = data
 ODISEE_IMAGE ?= localhost/odisee26:local
 # Odisee writes its token and its certificate to this volume, and E-Rechnung reads
-# them there. The volume is in memory, so nothing of it stays after make stop.
+# them there. The data folder /odisee of Odisee holds the filled templates, and only
+# Odisee sees it. Both are in memory, so nothing of them stays after make stop.
 ODISEE_VOLUME = $(POD)-odisee
 RUN_PREPARE = mkdir -p "$(DATA_DIR)"; data_dir=$$(cd "$(DATA_DIR)" && pwd); \
-	podman volume create --ignore --opt type=tmpfs --opt device=tmpfs --opt o=mode=1777,size=16m "$(ODISEE_VOLUME)" >/dev/null; \
+	podman volume create --ignore --opt type=tmpfs --opt device=tmpfs --opt o=mode=1777,size=1m "$(ODISEE_VOLUME)" >/dev/null; \
 	podman image exists "$(ODISEE_IMAGE)" || printf '%s\n' "The image $(ODISEE_IMAGE) is missing, so POST /invoices/from-template does not work. Run make build and make image in the checkout of odisee26." >&2
 RUN_ARGS = -v "$$data_dir:/data:Z" -v "$(ODISEE_VOLUME):/odisee:ro,z" \
 	-e ODISEE_URL=https://127.0.0.1:8080/odisee -e ODISEE_DIR=/odisee
 POD_MEMBERS_CMD = printf '%s\n' "odisee26 $(ODISEE_IMAGE)"
-POD_MEMBER_ARGS = -v "$(ODISEE_VOLUME):/odisee:z" \
-	-e ORGME_SUBSYSTEM_DIR=/odisee -e ORGME_TOKEN_FILE=/odisee/token
+POD_MEMBER_ARGS = --tmpfs /odisee:rw,mode=1777,size=1g -v "$(ODISEE_VOLUME):/odisee/tls:z" \
+	-e ORGME_SUBSYSTEM_DIR=/odisee -e ORGME_TOKEN_FILE=/odisee/tls/token
 
 include .claude/skills/r-github-pipeline/sdlc.mk
 include .claude/skills/r-jvm/jvm.mk

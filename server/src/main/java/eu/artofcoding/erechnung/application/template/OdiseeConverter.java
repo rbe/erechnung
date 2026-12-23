@@ -7,7 +7,6 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
-import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
@@ -18,6 +17,7 @@ import java.security.KeyStore;
 import java.security.cert.CertificateFactory;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.UUID;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManagerFactory;
 import org.slf4j.Logger;
@@ -25,12 +25,13 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Converts a filled Writer document to PDF/A-3 with a running Odisee (rbe/odisee26,
- * docs/adr/ADR-2026-12-23-fj8.md). It stores the document as the newest revision of one template
- * and asks for the PDF of that template without any instruction, because the placeholders are
- * filled already.
+ * docs/adr/ADR-2026-12-23-fj8.md). It stores the document as a template and asks for the PDF of
+ * that template without any instruction, because the placeholders are filled already. Each
+ * conversion uses a template name of its own, so two conversions at the same time never mix their
+ * invoices.
  *
  * <p>The folder holds what Odisee writes at its start: the bearer token in {@code token} and the
- * certificate in {@code tls/cert.pem}. Both are read for each conversion, because Odisee can start
+ * certificate in {@code cert.pem}. Both are read for each conversion, because Odisee can start
  * after this process. Only that certificate is trusted.
  */
 public final class OdiseeConverter implements OdtToPdfConverter {
@@ -39,17 +40,16 @@ public final class OdiseeConverter implements OdtToPdfConverter {
 
   static final String TOKEN_FILE = "token";
 
-  static final String CERTIFICATE_FILE = "tls/cert.pem";
+  static final String CERTIFICATE_FILE = "cert.pem";
 
-  static final String TEMPLATE_NAME = "erechnung";
+  static final String TEMPLATE_PREFIX = "erechnung-";
 
-  static final String GENERATE_REQUEST =
+  private static final String GENERATE_REQUEST =
       """
       {"request":{"name":"%1$s","template":{"name":"%1$s","outputFormat":"pdf",\
       "revision":"LATEST"},"instructions":[],"output":{"format":{"type":"pdf",\
       "options":[{"name":"pdf-version","value":"3"}]}}}}\
-      """
-          .formatted(TEMPLATE_NAME);
+      """;
 
   private static final byte[] PDF_SIGNATURE = "%PDF-".getBytes(StandardCharsets.US_ASCII);
 
@@ -59,6 +59,8 @@ public final class OdiseeConverter implements OdtToPdfConverter {
 
   private static final int LOG_LIMIT = 2_000;
 
+  private static final int MAX_ANSWER_BYTES = 50 * 1024 * 1024;
+
   private final String url;
 
   private final Path folder;
@@ -66,14 +68,14 @@ public final class OdiseeConverter implements OdtToPdfConverter {
   /**
    * @param url the address of Odisee with its context path, such as {@code
    *     https://127.0.0.1:8080/odisee}
-   * @param folder the data folder of Odisee, with the token and the certificate
+   * @param folder the folder with the token and the certificate of Odisee
    */
   public OdiseeConverter(String url, Path folder) {
     if (url == null || !url.startsWith("https://")) {
       throw new InvoiceException("The address of Odisee must start with https://");
     }
     if (folder == null) {
-      throw new InvoiceException("The data folder of Odisee is required");
+      throw new InvoiceException("The folder with the token of Odisee is required (ODISEE_DIR)");
     }
     this.url = url.replaceAll("/+$", "");
     this.folder = folder;
@@ -83,10 +85,11 @@ public final class OdiseeConverter implements OdtToPdfConverter {
   public void convert(Path odt, Path targetPdf) {
     LOGGER.info("Converting Writer document to PDF/A-3 with Odisee at {}", url);
     var template = WriterTemplate.bytesOf(odt);
+    var name = TEMPLATE_PREFIX + UUID.randomUUID();
     var token = token();
     try (var client = client()) {
-      send(client, token, "/template/" + TEMPLATE_NAME, "application/octet-stream", template, 201);
-      var request = GENERATE_REQUEST.getBytes(StandardCharsets.UTF_8);
+      send(client, token, "/template/" + name, "application/octet-stream", template, 201);
+      var request = GENERATE_REQUEST.formatted(name).getBytes(StandardCharsets.UTF_8);
       var pdf = send(client, token, "/document/generate", "application/json", request, 200);
       Files.write(targetPdf, requirePdf(pdf));
     } catch (HttpTimeoutException e) {
@@ -110,23 +113,27 @@ public final class OdiseeConverter implements OdtToPdfConverter {
             .header("Content-Type", type)
             .POST(BodyPublishers.ofByteArray(body))
             .build();
-    var response = client.send(request, BodyHandlers.ofByteArray());
-    if (response.statusCode() != expectedStatus) {
-      throw refused(path, response);
+    var response = client.send(request, BodyHandlers.ofInputStream());
+    try (var answer = response.body()) {
+      var bytes = answer.readNBytes(MAX_ANSWER_BYTES + 1);
+      if (response.statusCode() != expectedStatus) {
+        throw refused(path, response.statusCode(), bytes);
+      }
+      if (bytes.length > MAX_ANSWER_BYTES) {
+        throw new InvoiceException("The PDF of Odisee is larger than 50 MiB");
+      }
+      return bytes;
     }
-    return response.body();
   }
 
   /** The log keeps the text of Odisee. The message names only the route and the status. */
-  private static InvoiceException refused(String path, HttpResponse<byte[]> response) {
-    var body = response.body();
+  private static InvoiceException refused(String path, int status, byte[] body) {
     LOGGER.warn(
         "Odisee answered {} for {}: {}",
-        response.statusCode(),
+        status,
         path,
         new String(body, 0, Math.min(body.length, LOG_LIMIT), StandardCharsets.UTF_8));
-    return new InvoiceException(
-        "Odisee answered " + path + " with the status " + response.statusCode());
+    return new InvoiceException("Odisee answered " + path + " with the status " + status);
   }
 
   private static byte[] requirePdf(byte[] answer) {

@@ -69,9 +69,9 @@ curl -k https://127.0.0.1:8449/invoices/from-template -H "Content-Type: applicat
   -d '{"json": "invoice.json", "template": "invoice-template.odt", "output": "invoice.pdf"}'
 ```
 
-The PDF is then `data/invoice.pdf`. Odisee keeps the filled template in its container until `make stop`. `make pod-test` makes and checks this invoice in a pod of its own.
+The PDF is then `data/invoice.pdf`. Odisee keeps each filled template in memory until `make stop`. `make pod-test` makes and checks this invoice in a pod of its own.
 
-The JAR serves the API without a container too. It then needs LibreOffice on the machine, or `ODISEE_URL` and `ODISEE_DIR` of a running Odisee. The certificate must be in `tls/`:
+The JAR serves the API without a container too. It then needs LibreOffice on the machine for `POST /invoices/from-template`. The certificate must be in `tls/`:
 
 ```bash
 java -jar build/libs/erechnung-1.0.0.jar --serve

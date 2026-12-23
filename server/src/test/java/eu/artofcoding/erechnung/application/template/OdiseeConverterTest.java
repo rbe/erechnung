@@ -4,6 +4,7 @@ package eu.artofcoding.erechnung.application.template;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -58,11 +59,11 @@ class OdiseeConverterTest {
     odt = tempDir.resolve("filled.odt");
     pdf = tempDir.resolve("visual.pdf");
     SampleOdt.write(odt);
-    TestTls.copyInto(tempDir.resolve("tls"));
+    TestTls.copyInto(tempDir);
     Files.writeString(tempDir.resolve("token"), TOKEN + "\n");
     odisee = HttpsServer.create(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 0);
     odisee.setHttpsConfigurator(new HttpsConfigurator(TestTls.server()));
-    answer("/odisee/template/erechnung", () -> templateStatus, () -> "{}".getBytes());
+    answer("/odisee/template/erechnung-", () -> templateStatus, () -> "{}".getBytes());
     answer("/odisee/document/generate", () -> generateStatus, () -> generated);
     odisee.start();
   }
@@ -79,7 +80,7 @@ class OdiseeConverterTest {
 
     assertEquals("%PDF-1.7 test", Files.readString(pdf));
     assertEquals(
-        List.of("/odisee/template/erechnung", "/odisee/document/generate"),
+        List.of("/odisee/template/" + generatedTemplate(1), "/odisee/document/generate"),
         calls.stream().map(Call::path).toList());
   }
 
@@ -119,11 +120,20 @@ class OdiseeConverterTest {
 
     var request = new ObjectMapper().readTree(calls.getLast().body()).path("request");
     assertEquals("LATEST", request.at("/template/revision").asText());
-    assertEquals("erechnung", request.at("/template/name").asText());
     assertEquals(0, request.path("instructions").size());
     assertEquals("pdf", request.at("/output/format/type").asText());
     assertEquals("pdf-version", request.at("/output/format/options/0/name").asText());
     assertEquals("3", request.at("/output/format/options/0/value").asText());
+  }
+
+  @Test
+  @DisplayName("each conversion uses a template of its own, so invoices never mix")
+  void should_use_another_template_when_it_converts_again() throws Exception {
+    converter().convert(odt, pdf);
+    converter().convert(odt, pdf);
+
+    assertNotEquals(generatedTemplate(1), generatedTemplate(3));
+    assertEquals("/odisee/template/" + generatedTemplate(3), calls.get(2).path());
   }
 
   @Test
@@ -186,7 +196,7 @@ class OdiseeConverterTest {
   void should_send_nothing_when_the_certificate_is_not_the_one_of_odisee() throws Exception {
     Files.copy(
         TestTls.folder().resolveSibling("test-tls-expired").resolve("cert.pem"),
-        tempDir.resolve("tls/cert.pem"),
+        tempDir.resolve("cert.pem"),
         java.nio.file.StandardCopyOption.REPLACE_EXISTING);
 
     assertThrows(InvoiceException.class, () -> converter().convert(odt, pdf));
@@ -199,6 +209,14 @@ class OdiseeConverterTest {
   void should_reject_when_the_address_is_plain_http() {
     assertThrows(
         InvoiceException.class, () -> new OdiseeConverter("http://127.0.0.1:8080", tempDir));
+  }
+
+  /** The template name in the body of the call with this index. */
+  private String generatedTemplate(int call) throws IOException {
+    return new ObjectMapper()
+        .readTree(calls.get(call).body())
+        .at("/request/template/name")
+        .asText();
   }
 
   private OdiseeConverter converter() {
