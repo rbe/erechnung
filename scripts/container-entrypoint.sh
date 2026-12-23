@@ -10,6 +10,12 @@ if [ -n "${ORGME_SUBSYSTEM_DIR:-}" ] && [ "$*" = "--help" ]; then
   set -- --serve
 fi
 
+# make run and make pod-test set PORT. The image then serves the API on that port of its
+# container (docs/adr/ADR-2026-12-23-fj8.md). The pod publishes it on 127.0.0.1 of the host only.
+if [ -n "${PORT:-}" ] && [ "$*" = "--help" ]; then
+  set -- --serve --host 0.0.0.0 --port "$PORT"
+fi
+
 # The server listens with HTTPS only (docs/adr/ADR-0010.md rule 4). The certificate is
 # tls/cert.pem and the key is tls/key.pem, in ORGME_SUBSYSTEM_DIR, else in the working
 # directory. When a file is missing or the certificate has expired, write a new

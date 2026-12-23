@@ -46,11 +46,32 @@ The container runs that same JAR on Eclipse Temurin 25 JRE (`docker.io/library/e
 podman run --rm -v "$PWD:/data" ghcr.io/rbe/erechnung:latest --help
 ```
 
-The Writer-template command needs LibreOffice, which is not in the image. Build a local image with `make build` and then `make image`. After `make image`, `make install` writes the launcher `~/.local/bin/erechnung` (`$PREFIX/bin/erechnung` when `PREFIX` is set). The launcher runs `localhost/erechnung:local` when it exists, else `ghcr.io/rbe/erechnung:latest`, with the working directory at `/data`. `make uninstall` removes it.
+The Writer-template command needs LibreOffice, which is not in the image. The HTTP API of `make run` uses Odisee instead, as the next section shows. Build a local image with `make build` and then `make image`. After `make image`, `make install` writes the launcher `~/.local/bin/erechnung` (`$PREFIX/bin/erechnung` when `PREFIX` is set). The launcher runs `localhost/erechnung:local` when it exists, else `ghcr.io/rbe/erechnung:latest`, with the working directory at `/data`. `make uninstall` removes it.
 
 ## HTTP API
 
-The jar can serve the same five operations over HTTPS. Without `ORGME_TOKEN_FILE` there is no authentication. It binds to `127.0.0.1:8449` unless you pass `--host` or `--port`. Port 8449 is the host port of erechnung, the default of `--port`; host ports 8080 and 8443 stay free for other projects. The contract is `shared/openapi.json`. Callers send JSON and pass filesystem paths on this machine. The server listens with HTTPS only. It reads the certificate `tls/cert.pem` and the key `tls/key.pem` from the working directory. The image entry point writes a new self-signed certificate for `127.0.0.1` and `localhost` when a file is missing or the certificate has expired. Under OrgMe, `ORGME_SUBSYSTEM_DIR` and `ORGME_TOKEN_FILE` switch on the data folder, HTTPS on port 8082 with the certificate in `tls/` of the data folder, the bearer token, and the file routes, and the UI package `erechnung/ui` shows the files (ADR-0010).
+The jar can serve the same five operations over HTTPS. Without `ORGME_TOKEN_FILE` there is no authentication. It binds to `127.0.0.1:8449` unless you pass `--host` or `--port`. Port 8449 is the host port of erechnung, the default of `--port`; host ports 8080 and 8443 stay free for other projects. The contract is `shared/openapi.json`. Callers send JSON and pass filesystem paths on the machine or in the container that runs the server. The server listens with HTTPS only. It reads the certificate `tls/cert.pem` and the key `tls/key.pem` from the working directory. The image entry point writes a new self-signed certificate for `127.0.0.1` and `localhost` when a file is missing or the certificate has expired. Under OrgMe, `ORGME_SUBSYSTEM_DIR` and `ORGME_TOKEN_FILE` switch on the data folder, HTTPS on port 8082 with the certificate in `tls/` of the data folder, the bearer token, and the file routes, and the UI package `erechnung/ui` shows the files (ADR-0010).
+
+`make run` serves the API from the image. The host needs only Make and Podman. It starts the pod `erechnung-pod` with the API at `https://127.0.0.1:8449` and with Odisee, which makes the PDF of `POST /invoices/from-template` ([ADR-2026-12-23-fj8](docs/adr/ADR-2026-12-23-fj8.md)). It uses the image `localhost/odisee26:local`, which `make build` and `make image` in the checkout of `rbe/odisee26` build. `ODISEE_IMAGE` names another image. The image `ghcr.io/rbe/odisee26:latest` of 2026-11-14 is too old for this pod.
+
+```bash
+make build
+make run                                   # the files are in the folder data/
+make run DATA_DIR="$HOME/Documents/Invoices"   # or in a folder of yours
+make stop
+```
+
+Copy the invoice JSON and the Writer template into the data folder, and name them relative to it. Odisee can need about a minute to start:
+
+```bash
+cp examples/invoice.json examples/invoice-template.odt data/
+curl -k https://127.0.0.1:8449/invoices/from-template -H "Content-Type: application/json" \
+  -d '{"json": "invoice.json", "template": "invoice-template.odt", "output": "invoice.pdf"}'
+```
+
+The PDF is then `data/invoice.pdf`. Odisee keeps the filled template in its container until `make stop`. `make pod-test` makes and checks this invoice in a pod of its own.
+
+The JAR serves the API without a container too. It then needs LibreOffice on the machine, or `ODISEE_URL` and `ODISEE_DIR` of a running Odisee. The certificate must be in `tls/`:
 
 ```bash
 java -jar build/libs/erechnung-1.0.0.jar --serve

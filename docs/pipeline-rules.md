@@ -9,6 +9,7 @@ The rules of the pipeline stand once, in the skills `r-project-setup` (the Make 
 | Image | `ghcr.io/rbe/erechnung` |
 | Package | `rbe/erechnung` |
 | Default branch | `master` |
+| Host port | 8449, bound only by `make run` on `127.0.0.1`. The launcher of `make install` is a command-line tool and binds no port |
 | Toolchain | Gradle 9.8.1 in Podman (`docker.io/library/gradle:9.8.1-jdk25`), Java 25; the host needs no JDK. Runtime image `docker.io/library/eclipse-temurin:25-jre` |
 
 `make setup`, `make build`, and `make test` are the Gradle calls. The workflow checks out, uploads and downloads artifacts, and calls `make`. `make login` reads `REGISTRY_USER` and `REGISTRY_TOKEN` and runs `podman login ghcr.io`. `build` stages the shadow JAR at `build/dist/erechnung.jar`. `test` needs `setup`, so it runs beside `build`. The JAR Gradle writes remains `build/libs/erechnung-1.0.0.jar`. The workflow does not set `VERSION`, so the run number does not rename the JAR.

@@ -346,7 +346,7 @@ public final class OdtTemplateFiller {
         || (codePoint >= 0x10000 && codePoint <= 0x10FFFF);
   }
 
-  private static void writeEntry(ZipOutputStream zos, String name, byte[] data, boolean stored)
+  static void writeEntry(ZipOutputStream zos, String name, byte[] data, boolean stored)
       throws IOException {
     var out = new ZipEntry(name);
     if (stored) {

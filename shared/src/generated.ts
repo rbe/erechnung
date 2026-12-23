@@ -234,7 +234,7 @@ export interface paths {
         put?: never;
         /**
          * Fill a Writer template, embed Factur-X XML, and validate the PDF.
-         * @description Same operation as `erechnung -w -j invoice.json -d template.odt -u invoice.pdf`. The server needs LibreOffice.
+         * @description Same operation as `erechnung -w -j invoice.json -d template.odt -u invoice.pdf`. The server needs LibreOffice, or Odisee when `ODISEE_URL` is set.
          */
         post: operations["createFromTemplate"];
         delete?: never;

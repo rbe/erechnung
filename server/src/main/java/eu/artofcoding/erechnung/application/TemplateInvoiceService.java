@@ -1,8 +1,8 @@
 package eu.artofcoding.erechnung.application;
 
-import eu.artofcoding.erechnung.application.template.LibreOfficeConverter;
 import eu.artofcoding.erechnung.application.template.OdtTemplateFiller;
 import eu.artofcoding.erechnung.application.template.OdtToPdfConverter;
+import eu.artofcoding.erechnung.application.template.PdfConverters;
 import eu.artofcoding.erechnung.domain.InvoiceException;
 import eu.artofcoding.erechnung.domain.invoice.InvoiceDescription;
 import eu.artofcoding.erechnung.domain.invoice.InvoiceJson;
@@ -19,8 +19,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * One-shot creation of a validated ZUGFeRD PDF: fill a Writer template from JSON, convert it with
- * LibreOffice, embed Factur-X XML from the same JSON, and validate the result. The Excel command in
- * {@link eu.artofcoding.erechnung.domain.impl.Domain} is unchanged.
+ * LibreOffice or Odisee, embed Factur-X XML from the same JSON, and validate the result. The Excel
+ * command in {@link eu.artofcoding.erechnung.domain.impl.Domain} is unchanged.
  */
 public final class TemplateInvoiceService {
 
@@ -28,8 +28,9 @@ public final class TemplateInvoiceService {
 
   private final OdtToPdfConverter converter;
 
+  /** Converts with the program that the environment of this process names. */
   public TemplateInvoiceService() {
-    this(new LibreOfficeConverter());
+    this(PdfConverters.from(System.getenv()));
   }
 
   public TemplateInvoiceService(OdtToPdfConverter converter) {

@@ -84,6 +84,7 @@ SMOKE_ARGS = --help
 # The image is a command line tool and has no native install. make install
 # writes a launcher that runs the image with the working directory at /data,
 # as the README shows. HOST_PORT is empty, so the launcher publishes no port.
+# Only make run binds a port of the host. It sets HOST_PORT for itself, below.
 INSTALL_LAUNCHER = 1
 HOST_PORT =
 # The launcher mounts the directory of the caller. :Z would relabel every file
@@ -97,11 +98,41 @@ IMAGE_PREPARE = test -f build/dist/$(NAME).jar; \
 	cp .containerignore build/image-context/.containerignore; \
 	cp Containerfile build/image-context/Containerfile
 
+# make run starts the pod erechnung-pod (docs/adr/ADR-2026-12-23-fj8.md). It holds
+# the HTTP API and Odisee, which makes the PDF of POST /invoices/from-template. The
+# image of Odisee is only used here: make image in the checkout of odisee26 builds it.
+# DATA_DIR is the folder of the host that the API sees as its working directory /data.
+RUN_IMAGE = 1
+RUN_BIND = 127.0.0.1
+DATA_DIR = data
+ODISEE_IMAGE ?= localhost/odisee26:local
+# Odisee writes its token and its certificate to this volume, and E-Rechnung reads
+# them there. The volume is in memory, so nothing of it stays after make stop.
+ODISEE_VOLUME = $(POD)-odisee
+RUN_PREPARE = mkdir -p "$(DATA_DIR)"; data_dir=$$(cd "$(DATA_DIR)" && pwd); \
+	podman volume create --ignore --opt type=tmpfs --opt device=tmpfs --opt o=mode=1777,size=16m "$(ODISEE_VOLUME)" >/dev/null; \
+	podman image exists "$(ODISEE_IMAGE)" || printf '%s\n' "The image $(ODISEE_IMAGE) is missing, so POST /invoices/from-template does not work. Run make build and make image in the checkout of odisee26." >&2
+RUN_ARGS = -v "$$data_dir:/data:Z" -v "$(ODISEE_VOLUME):/odisee:ro,z" \
+	-e ODISEE_URL=https://127.0.0.1:8080/odisee -e ODISEE_DIR=/odisee
+POD_MEMBERS_CMD = printf '%s\n' "odisee26 $(ODISEE_IMAGE)"
+POD_MEMBER_ARGS = -v "$(ODISEE_VOLUME):/odisee:z" \
+	-e ORGME_SUBSYSTEM_DIR=/odisee -e ORGME_TOKEN_FILE=/odisee/token
+
 include .claude/skills/r-github-pipeline/sdlc.mk
 include .claude/skills/r-jvm/jvm.mk
 include .claude/skills/r-node/node.mk
 
 # Project targets.
+
+run check-host-port: HOST_PORT = 8449
+
+# make pod-test makes one invoice with Odisee. It needs the image of Odisee, which CI
+# does not have. So POD_TEST_CMD stands after the include, and make integration does
+# not run it.
+POD_TEST_IMAGE = $(CURL_IMAGE)
+POD_TEST_ARGS = --user 0:0
+POD_TEST_CMD = sh scripts/pod-test.sh
+_container-pod-test: DATA_DIR = build/pod-test
 
 .PHONY: clean contract-check
 
