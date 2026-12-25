@@ -135,11 +135,26 @@ POD_TEST_ARGS = --user 0:0
 POD_TEST_CMD = sh scripts/pod-test.sh
 _container-pod-test: DATA_DIR = build/pod-test
 
-.PHONY: clean contract-check
+.PHONY: clean contract-check demo-data _demo-data
 
 # help-group: Project
 contract-check: ## Check shared/openapi.json against the OrgMe subsystem contract
 	@set -eu; $(NODE_DEPS); $(NODE) npm run --silent contract-check
+
+# make demo-data writes invented invoices into the demo folder DEMO_DIR
+# (docs/adr/ADR-0010.md). make demo-data of rbe/finanzdesk calls this target with
+# its own DEMO_DIR. The folder is /demo in Podman and has its own path in host mode.
+DEMO_DIR ?= build/demo
+DEMO_PATH = $(abspath $(DEMO_DIR))
+DEMO_TARGET = $(if $(filter host,$(value TOOLS)),$(DEMO_PATH),/demo)
+_demo-data: GRADLE_RUN_ARGS += -v "$(DEMO_PATH)":/demo:Z
+_demo-data:
+	@mkdir -p "$(DEMO_PATH)"
+	@$(GRADLE) --quiet demoData --args="$(DEMO_TARGET)"
+
+# help-group: Project
+demo-data: ## Write invented invoices to DEMO_DIR (default build/demo), for a test without your own data
+	@$(THIS_MAKE) --no-print-directory _demo-data
 
 # help-group: Project
 clean: ## Remove build/ and .gradle/

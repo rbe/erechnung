@@ -71,6 +71,8 @@ curl -k https://127.0.0.1:8449/invoices/from-template -H "Content-Type: applicat
 
 The PDF is then `data/invoice.pdf`. Odisee keeps each filled template in memory until `make stop`. `make pod-test` makes and checks this invoice in a pod of its own.
 
+`make demo-data` writes invented invoices and two PDF files to check to `build/demo`, for a test without your own data. `make demo-data` of `rbe/finanzdesk` calls it for the demo data of OrgMe.
+
 The JAR serves the API without a container too. It then needs LibreOffice on the machine for `POST /invoices/from-template`. The certificate must be in `tls/`:
 
 ```bash

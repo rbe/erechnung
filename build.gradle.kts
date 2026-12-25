@@ -132,6 +132,16 @@ tasks {
         finalizedBy(named("jacocoTestReport"))
     }
 
+    // make demo-data calls it with the demo folder as the argument.
+    register<JavaExec>("demoData") {
+        group = "application"
+        description = "Write the invented invoices of the demo data."
+        classpath = sourceSets["test"].runtimeClasspath
+        mainClass.set("eu.artofcoding.erechnung.application.http.DemoData")
+        // Only a problem is printed, not each step of the PDF programs.
+        systemProperty("org.slf4j.simpleLogger.defaultLogLevel", "error")
+    }
+
     processResources {
         from("shared/openapi.json")
         // GET /health answers the version of the JAR (docs/adr/ADR-0010.md rule 1).
