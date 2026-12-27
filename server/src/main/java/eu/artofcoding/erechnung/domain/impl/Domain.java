@@ -50,7 +50,7 @@ public final class Domain {
     OutboundInvoice.requireMatchingCustomer(invoiceId, customerId);
     var invoicePdf = outboundInvoicePdfPath(tenantId, invoiceId);
     if (!Files.isRegularFile(invoicePdf)) {
-      throw new IllegalArgumentException("Invoice PDF not found: " + invoicePdf);
+      throw new IllegalArgumentException("Invoice PDF not found: " + invoicePdf.getFileName());
     }
     var pdfA = PdfUtils.ensurePdfA(invoicePdf);
     var targetPdf = IOUtils.changeExtension(invoicePdf, "zugferd.pdf");

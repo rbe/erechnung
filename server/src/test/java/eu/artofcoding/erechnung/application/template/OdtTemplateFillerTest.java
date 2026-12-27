@@ -16,6 +16,7 @@ import eu.artofcoding.erechnung.domain.invoice.InvoiceJsonTest;
 import eu.artofcoding.erechnung.domain.invoice.InvoiceLine;
 import eu.artofcoding.erechnung.domain.invoice.Seller;
 import eu.artofcoding.erechnung.domain.invoice.TemplateFields;
+import java.io.RandomAccessFile;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -25,6 +26,7 @@ import java.util.List;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -539,6 +541,53 @@ class OdtTemplateFillerTest {
             OdtTemplateFiller.fill(template, InvoiceJson.read(InvoiceJsonTest.sample()), template));
 
     assertArrayEquals(before, Files.readAllBytes(template));
+  }
+
+  @Test
+  @DisplayName("a template that unpacks to more than 100 MB is refused and nothing is written")
+  void should_reject_when_the_template_unpacks_above_the_limit() throws Exception {
+    var template = tempDir.resolve("bomb.odt");
+    var filled = tempDir.resolve("filled.odt");
+    try (var zos = new ZipOutputStream(Files.newOutputStream(template))) {
+      var block = new byte[1024 * 1024];
+      for (var name : List.of("content.xml", "Pictures/large.bin")) {
+        zos.putNextEntry(new ZipEntry(name));
+        for (var i = 0; i < 51; i++) {
+          zos.write(block);
+        }
+        zos.closeEntry();
+      }
+    }
+
+    var error =
+        assertThrows(
+            InvoiceException.class,
+            () ->
+                OdtTemplateFiller.fill(
+                    template, InvoiceJson.read(InvoiceJsonTest.sample()), filled));
+
+    assertEquals("Writer template unpacks to more than 100 MB", error.getMessage());
+    assertFalse(Files.exists(filled));
+  }
+
+  @Test
+  @DisplayName("a template file above 25 MB is refused before it is read")
+  void should_reject_when_the_template_file_is_above_the_limit() throws Exception {
+    var template = tempDir.resolve("large.odt");
+    try (var file = new RandomAccessFile(template.toFile(), "rw")) {
+      file.setLength(25L * 1024 * 1024 + 1);
+    }
+
+    var error =
+        assertThrows(
+            InvoiceException.class,
+            () ->
+                OdtTemplateFiller.fill(
+                    template,
+                    InvoiceJson.read(InvoiceJsonTest.sample()),
+                    tempDir.resolve("filled.odt")));
+
+    assertEquals("Writer template is larger than 25 MB", error.getMessage());
   }
 
   private static Stream<Integer> xmlControlCharacters() {

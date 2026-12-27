@@ -19,6 +19,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class LibreOfficeConverterTest {
 
@@ -83,6 +85,26 @@ class LibreOfficeConverterTest {
                     .convert(odt, tempDir.resolve("out.pdf")));
 
     assertTrue(error.getMessage().contains("exit 1"), error.getMessage());
+  }
+
+  @ParameterizedTest(name = "exit {0}")
+  @ValueSource(ints = {0, 1})
+  @DisplayName("the LibreOffice output stays out of the message")
+  void should_keep_the_output_out_of_the_message_when_conversion_fails(int exit) throws Exception {
+    var odt = tempDir.resolve("invoice.odt");
+    var script = tempDir.resolve("noisy.sh");
+    SampleOdt.write(odt);
+    Files.writeString(script, "#!/bin/sh\necho /home/somebody/private\nexit " + exit + "\n");
+    script.toFile().setExecutable(true);
+
+    var error =
+        assertThrows(
+            InvoiceException.class,
+            () ->
+                new LibreOfficeConverter(script.toString())
+                    .convert(odt, tempDir.resolve("out.pdf")));
+
+    assertFalse(error.getMessage().contains("/home/somebody"), error.getMessage());
   }
 
   @Test

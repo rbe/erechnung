@@ -72,7 +72,7 @@ public final class PdfUtils {
    */
   public static Path ensurePdfA(Path pdf) {
     if (!Files.isRegularFile(pdf)) {
-      throw new IllegalArgumentException("PDF not found: " + pdf);
+      throw new IllegalArgumentException("PDF not found: " + pdf.getFileName());
     }
     var existing = validate(pdf);
     if (existing != null
@@ -104,7 +104,7 @@ public final class PdfUtils {
    */
   public static void convertToPdfA(Path source, Path target) {
     if (!Files.isRegularFile(source)) {
-      throw new IllegalArgumentException("PDF not found: " + source);
+      throw new IllegalArgumentException("PDF not found: " + source.getFileName());
     }
     Path staged = null;
     try {

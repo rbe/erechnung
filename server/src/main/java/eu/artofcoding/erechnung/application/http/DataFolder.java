@@ -42,15 +42,19 @@ public final class DataFolder {
     return root;
   }
 
+  private static final String SETTINGS_FILE = "erechnung.properties";
+
   /**
-   * Resolves a path of an invoice request. An absolute path or one that leaves the folder is a 400.
+   * Resolves a path of an invoice request. An absolute path, one that leaves the folder, a dot
+   * name, or the settings file is a 400, so no operation writes over the number state or the
+   * settings.
    */
   Path resolveRequestPath(String path) {
     if (Path.of(path).isAbsolute()) {
       throw new RequestFailure(400, "The path must be relative to the data folder.");
     }
     var resolved = inside(root.resolve(path).normalize());
-    if (isPrivate(resolved)) {
+    if (isPrivate(resolved) || !hasNoDotSegment(resolved) || namesSettings(resolved)) {
       throw new RequestFailure(400, "The path is not allowed.");
     }
     return resolved;
@@ -98,6 +102,16 @@ public final class DataFolder {
       }
     }
     return true;
+  }
+
+  private boolean namesSettings(Path file) {
+    for (var segment : root.relativize(file)) {
+      // Ignoring case covers a data folder on a file system that ignores it.
+      if (segment.toString().equalsIgnoreCase(SETTINGS_FILE)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private Path inside(Path candidate) {

@@ -22,20 +22,24 @@ public final class ZugferdValidation {
   }
 
   public static void assertValid(Path document) {
-    if (document == null || !Files.isRegularFile(document)) {
-      throw new InvoiceException("ZUGFeRD document not found: " + document);
+    if (document == null) {
+      throw new InvoiceException("ZUGFeRD document is required");
+    }
+    if (!Files.isRegularFile(document)) {
+      throw new InvoiceException("ZUGFeRD document not found: " + document.getFileName());
     }
     var validator = new ZUGFeRDValidator();
     String report;
     try {
       report = validator.validate(document.toAbsolutePath().toString());
     } catch (RuntimeException e) {
-      throw new InvoiceException("ZUGFeRD validation could not be run for " + document, e);
+      throw new InvoiceException(
+          "ZUGFeRD validation could not be run for " + document.getFileName(), e);
     }
     if (!validator.wasCompletelyValid()) {
       LOGGER.error("ZUGFeRD validation failed for {}: {}", document, report);
       throw new InvoiceException(
-          "ZUGFeRD validation failed for " + document + ": " + summarize(report));
+          "ZUGFeRD validation failed for " + document.getFileName() + ": " + summarize(report));
     }
     LOGGER.info("ZUGFeRD validation succeeded for {}", document);
   }

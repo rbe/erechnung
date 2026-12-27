@@ -72,7 +72,7 @@ public final class InboundInvoice {
 
   private void requireReadablePdf() {
     if (!Files.isRegularFile(invoicePdf)) {
-      throw new IllegalArgumentException("Invoice PDF not found: " + invoicePdf);
+      throw new IllegalArgumentException("Invoice PDF not found: " + invoicePdf.getFileName());
     }
   }
 
