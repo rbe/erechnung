@@ -86,9 +86,7 @@ GRADLE_RUN ?= $(TOOL_IMAGE_ENSURE) && mkdir -p "$(GRADLE_CACHE)" && podman run -
 	-v "$(GRADLE_CACHE)":/gradle:Z -v "$(CURDIR)":/work:Z -w /work $(GRADLE_RUN_ARGS)
 GRADLE_WRAPPER ?= ./gradlew --no-daemon --console=plain
 GRADLE ?= $(GRADLE_RUN) $(GRADLE_TOOL_IMAGE) $(GRADLE_WRAPPER)
-# GRADLE_PODMAN adds the host network, unless PODMAN_NET_ARGS already
-# names a network: Podman refuses a second --network.
-GRADLE_PODMAN_NETWORK = $(if $(findstring --network,$(PODMAN_NET_ARGS)),,--network host)
+GRADLE_PODMAN_NETWORK = $(PODMAN_HOST_NETWORK)
 GRADLE_PODMAN ?= $(THIS_MAKE) -s --no-print-directory podman-socket >/dev/null && \
 	$(GRADLE_RUN) $(GRADLE_PODMAN_NETWORK) --security-opt label=disable $(PODMAN_SOCKET_ARGS) \
 	$(GRADLE_TOOL_IMAGE) $(GRADLE_WRAPPER)
