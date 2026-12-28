@@ -59,7 +59,8 @@ public final class LibreOfficeConverter implements OdtToPdfConverter {
   @Override
   public void convert(Path odt, Path targetPdf) {
     if (odt == null || !Files.isRegularFile(odt)) {
-      throw new InvoiceException("Filled Writer document not found: " + odt);
+      throw new InvoiceException(
+          "Filled Writer document not found: " + (odt == null ? null : odt.getFileName()));
     }
     if (targetPdf == null) {
       throw new InvoiceException("Visual PDF path is required");
@@ -113,12 +114,15 @@ public final class LibreOfficeConverter implements OdtToPdfConverter {
       }
       var output = readLog(logFile);
       if (process.exitValue() != 0) {
+        // The output names folders of the machine. The log keeps it, the message does not.
+        LOGGER.warn("LibreOffice exit {}: {}", process.exitValue(), output);
         throw new InvoiceException(
-            "LibreOffice conversion failed (exit " + process.exitValue() + "): " + output);
+            "LibreOffice conversion failed (exit " + process.exitValue() + ")");
       }
       var produced = outDir.resolve(basename(odt) + ".pdf");
       if (!Files.isRegularFile(produced)) {
-        throw new InvoiceException("LibreOffice did not produce a PDF. Output: " + output);
+        LOGGER.warn("LibreOffice did not produce a PDF. Output: {}", output);
+        throw new InvoiceException("LibreOffice did not produce a PDF");
       }
       var parent = targetPdf.getParent();
       if (parent != null) {
@@ -143,7 +147,7 @@ public final class LibreOfficeConverter implements OdtToPdfConverter {
   static String resolveDefault(String env, String path) {
     if (env != null && !env.isBlank()) {
       if (!isRunnableFile(Path.of(env))) {
-        throw new InvoiceException("SOFFICE is not an executable: " + env);
+        throw new InvoiceException("SOFFICE is not an executable: " + Path.of(env).getFileName());
       }
       return env;
     }

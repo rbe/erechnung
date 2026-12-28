@@ -33,13 +33,16 @@ public final class InvoiceJson {
   }
 
   public static InvoiceDescription read(Path path) {
-    if (path == null || !Files.isRegularFile(path)) {
-      throw new InvoiceException("Invoice JSON not found: " + path);
+    if (path == null) {
+      throw new InvoiceException("Invoice JSON path is required");
+    }
+    if (!Files.isRegularFile(path)) {
+      throw new InvoiceException("Invoice JSON not found: " + path.getFileName());
     }
     try {
       return read(Files.readString(path));
     } catch (IOException e) {
-      throw new InvoiceException("Could not read invoice JSON: " + path, e);
+      throw new InvoiceException("Could not read invoice JSON: " + path.getFileName(), e);
     }
   }
 

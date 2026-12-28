@@ -22,6 +22,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class InvoiceNumberRoutesTest {
 
@@ -206,6 +208,48 @@ class InvoiceNumberRoutesTest {
     assertEquals(404, send(post("/invoice-numbers", RANGE_ONE)).statusCode());
     assertEquals(404, send(get("/invoice-numbers")).statusCode());
     assertEquals(404, send(delete("/invoices/1010001")).statusCode());
+  }
+
+  @ParameterizedTest(name = "state [{0}]")
+  @ValueSource(
+      strings = {
+        "",
+        "{}",
+        "[]",
+        "{\"last\": 3",
+        "{\"last\": \"x\", \"sent\": [], \"deleted\": []}",
+        "{\"last\": -1, \"sent\": [], \"deleted\": []}",
+        "{\"last\": 2.5, \"sent\": [], \"deleted\": []}",
+        "{\"last\": 3, \"deleted\": []}",
+        "{\"last\": 3, \"sent\": [], \"deleted\": {}}",
+        "{\"last\": 3, \"sent\": [\"1\"], \"deleted\": []}",
+        "{\"last\": 3, \"sent\": [4], \"deleted\": []}"
+      })
+  @DisplayName("a damaged number state gives no number and stays as it is")
+  void should_give_no_number_when_the_state_file_is_damaged(String damaged) throws Exception {
+    startInSubsystemMode();
+    var state = folder.resolve(".invoice-numbers/101.json");
+    Files.createDirectories(state.getParent());
+    Files.writeString(state, damaged);
+
+    var issued = send(post("/invoice-numbers", RANGE_ONE));
+    var listed = send(get("/invoice-numbers"));
+
+    assertEquals(500, issued.statusCode(), issued.body());
+    assertEquals(500, listed.statusCode(), listed.body());
+    assertEquals(damaged, Files.readString(state));
+  }
+
+  @Test
+  @DisplayName("the state of a range whose only number was deleted is read again")
+  void should_give_the_first_number_again_when_the_stored_last_is_zero() throws Exception {
+    startInSubsystemMode();
+    send(post("/invoice-numbers", RANGE_ONE));
+    send(delete("/invoices/1010001"));
+
+    var next = send(post("/invoice-numbers", RANGE_ONE));
+
+    assertEquals("1010001", json(next).get("number").asText());
   }
 
   private void startInSubsystemMode() throws Exception {

@@ -26,6 +26,12 @@ import java.util.zip.ZipOutputStream;
  */
 public final class OdtTemplateFiller {
 
+  /** The largest template file that is read. It is the upload limit of the file routes. */
+  private static final long MAX_TEMPLATE_BYTES = 25L * 1024 * 1024;
+
+  /** The most bytes that all entries of one template unpack to. */
+  private static final int MAX_UNPACKED_BYTES = 100 * 1024 * 1024;
+
   private static final String LINE_PLACEHOLDER_PREFIX = "${line.";
 
   private static final String LINE_ROW_ERROR =
@@ -49,7 +55,8 @@ public final class OdtTemplateFiller {
    */
   public static void fill(Path template, InvoiceDescription invoice, Path target) {
     if (template == null || !Files.isRegularFile(template)) {
-      throw new InvoiceException("Writer template not found: " + template);
+      throw new InvoiceException(
+          "Writer template not found: " + (template == null ? null : template.getFileName()));
     }
     if (invoice == null) {
       throw new InvoiceException("Invoice description is required");
@@ -62,13 +69,21 @@ public final class OdtTemplateFiller {
     try {
       // The target may be the template. Finish the archive in memory so the
       // source is not truncated before it has been read.
+      if (Files.size(template) > MAX_TEMPLATE_BYTES) {
+        throw new InvoiceException("Writer template is larger than 25 MB");
+      }
       var source = Files.readAllBytes(template);
+      var remaining = MAX_UNPACKED_BYTES;
       var buffer = new ByteArrayOutputStream();
       try (var zis = new ZipInputStream(new ByteArrayInputStream(source));
           var zos = new ZipOutputStream(buffer)) {
         ZipEntry entry;
         while ((entry = zis.getNextEntry()) != null) {
-          var data = zis.readAllBytes();
+          var data = zis.readNBytes(remaining + 1);
+          if (data.length > remaining) {
+            throw new InvoiceException("Writer template unpacks to more than 100 MB");
+          }
+          remaining -= data.length;
           var stored = "mimetype".equals(entry.getName()) || entry.getMethod() == ZipEntry.STORED;
           if (isTemplateXml(entry.getName())) {
             if ("content.xml".equals(entry.getName())) {
@@ -84,12 +99,13 @@ public final class OdtTemplateFiller {
       }
       filled = buffer.toByteArray();
     } catch (ZipException e) {
-      throw new InvoiceException("Writer template is not a valid ODT file: " + template, e);
+      throw new InvoiceException(
+          "Writer template is not a valid ODT file: " + template.getFileName(), e);
     } catch (IOException e) {
-      throw new InvoiceException("Could not fill Writer template " + template, e);
+      throw new InvoiceException("Could not fill Writer template " + template.getFileName(), e);
     }
     if (!sawContent) {
-      throw new InvoiceException("Writer template has no content.xml: " + template);
+      throw new InvoiceException("Writer template has no content.xml: " + template.getFileName());
     }
     try {
       var parent = target.getParent();
@@ -98,7 +114,7 @@ public final class OdtTemplateFiller {
       }
       Files.write(target, filled);
     } catch (IOException e) {
-      throw new InvoiceException("Could not fill Writer template " + template, e);
+      throw new InvoiceException("Could not fill Writer template " + template.getFileName(), e);
     }
   }
 

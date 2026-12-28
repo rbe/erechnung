@@ -47,7 +47,7 @@ public final class TemplateInvoiceService {
   public void createValidatedZugferdPdf(Path json, Path template, Path output) {
     LOGGER.info("Creating validated ZUGFeRD PDF from {} and {}", json, template);
     if (template == null || !Files.isRegularFile(template)) {
-      throw new InvoiceException("Writer template not found: " + template);
+      throw new InvoiceException("Writer template not found: " + fileName(template));
     }
     requireOutputFile(output);
     var invoice = InvoiceJson.read(json);
@@ -62,7 +62,7 @@ public final class TemplateInvoiceService {
       pdfA = PdfUtils.ensurePdfA(visual);
       writeValidated(invoice, pdfA, output);
     } catch (IOException e) {
-      throw new InvoiceException("Could not create ZUGFeRD PDF " + output, e);
+      throw new InvoiceException("Could not create ZUGFeRD PDF " + fileName(output), e);
     } finally {
       deleteQuietly(filled);
       deleteQuietly(visual);
@@ -80,7 +80,7 @@ public final class TemplateInvoiceService {
   public void embedValidatedZugferdXml(Path json, Path pdf, Path output) {
     LOGGER.info("Adding ZUGFeRD XML from {} to {}", json, pdf);
     if (pdf == null || !Files.isRegularFile(pdf)) {
-      throw new InvoiceException("PDF not found: " + pdf);
+      throw new InvoiceException("PDF not found: " + fileName(pdf));
     }
     requireOutputFile(output);
     var invoice = InvoiceJson.read(json);
@@ -90,8 +90,13 @@ public final class TemplateInvoiceService {
     try {
       writeValidated(invoice, pdf, output);
     } catch (IOException e) {
-      throw new InvoiceException("Could not add ZUGFeRD XML to " + output, e);
+      throw new InvoiceException("Could not add ZUGFeRD XML to " + fileName(output), e);
     }
+  }
+
+  /** An error text goes into a 400 answer, so it names no folder of the machine. */
+  private static Path fileName(Path path) {
+    return path == null ? null : path.getFileName();
   }
 
   private static void requireOutputFile(Path output) {
@@ -99,7 +104,7 @@ public final class TemplateInvoiceService {
       throw new InvoiceException("Output PDF path is required");
     }
     if (Files.isDirectory(output)) {
-      throw new InvoiceException("Output PDF path is a directory: " + output);
+      throw new InvoiceException("Output PDF path is a directory: " + fileName(output));
     }
   }
 

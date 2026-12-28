@@ -2,6 +2,7 @@ package eu.artofcoding.erechnung.domain.zugferd;
 
 // id: ADR-0002
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -26,6 +27,7 @@ class ZugferdValidationTest {
     var error = assertThrows(InvoiceException.class, () -> ZugferdValidation.assertValid(pdf));
 
     assertTrue(error.getMessage().contains("validation failed"));
+    assertFalse(error.getMessage().contains(pdf.getParent().toString()), error.getMessage());
   }
 
   @Test

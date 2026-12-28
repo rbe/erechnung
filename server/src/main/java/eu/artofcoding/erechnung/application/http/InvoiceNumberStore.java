@@ -1,13 +1,16 @@
 package eu.artofcoding.erechnung.application.http;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import eu.artofcoding.erechnung.domain.numbering.InvoiceNumber;
 import eu.artofcoding.erechnung.domain.numbering.NumberRange;
 import eu.artofcoding.erechnung.domain.numbering.NumberRangeKey;
 import java.io.IOException;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -111,15 +114,32 @@ final class InvoiceNumberStore {
 
   private NumberRange read(NumberRangeKey key) throws IOException {
     var file = stateFile(key);
-    if (!Files.isRegularFile(file)) {
+    // Only a missing file means that no number was given. A damaged one must not start again.
+    if (Files.notExists(file)) {
       return NumberRange.empty(key);
     }
-    var state = Replies.MAPPER.readTree(file.toFile());
+    JsonNode state;
+    try {
+      state = Replies.MAPPER.readTree(file.toFile());
+    } catch (JsonProcessingException e) {
+      throw damaged(key, e);
+    }
+    var last = state.path("last");
+    if (!last.isIntegralNumber() || !last.canConvertToLong() || last.asLong() < 0) {
+      throw damaged(key, null);
+    }
     return NumberRange.of(
         key,
-        state.path("last").asLong(),
-        runningNumbers(state.path("sent")),
-        runningNumbers(state.path("deleted")));
+        last.asLong(),
+        runningNumbers(key, state.path("sent"), last.asLong()),
+        runningNumbers(key, state.path("deleted"), last.asLong()));
+  }
+
+  private static IOException damaged(NumberRangeKey key, Exception cause) {
+    return new IOException(
+        "The number state %s/%s.json is damaged. Restore it before a number is given."
+            .formatted(STATE_FOLDER, key),
+        cause);
   }
 
   private void write(NumberRange range) throws IOException {
@@ -133,6 +153,10 @@ final class InvoiceNumberStore {
     var staging = Files.createTempFile(file.getParent(), ".state-", ".part");
     try {
       Replies.MAPPER.writeValue(staging.toFile(), state);
+      // Without this a power loss after the move can leave an empty state file.
+      try (var channel = FileChannel.open(staging, StandardOpenOption.WRITE)) {
+        channel.force(true);
+      }
       Files.move(
           staging, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     } finally {
@@ -148,9 +172,21 @@ final class InvoiceNumberStore {
     return new NumberRangeKey(prefix.charAt(0) - '0', Integer.parseInt(prefix.substring(1)));
   }
 
-  private static List<Long> runningNumbers(JsonNode array) {
+  private static List<Long> runningNumbers(NumberRangeKey key, JsonNode array, long last)
+      throws IOException {
+    if (!array.isArray()) {
+      throw damaged(key, null);
+    }
     var numbers = new ArrayList<Long>();
-    array.forEach(node -> numbers.add(node.asLong()));
+    for (var node : array) {
+      if (!node.isIntegralNumber()
+          || !node.canConvertToLong()
+          || node.asLong() < 1
+          || node.asLong() > last) {
+        throw damaged(key, null);
+      }
+      numbers.add(node.asLong());
+    }
     return numbers;
   }
 }

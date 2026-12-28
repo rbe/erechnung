@@ -18,6 +18,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class SubsystemModeTest {
 
@@ -168,6 +171,54 @@ class SubsystemModeTest {
     assertFalse(MAPPER.readTree(relative.body()).get("valid").asBoolean());
     assertEquals(400, absolute.statusCode());
     assertEquals(400, outside.statusCode());
+  }
+
+  @ParameterizedTest(name = "output {0}")
+  @ValueSource(
+      strings = {
+        ".invoice-numbers/101.json",
+        "invoices/.hidden.pdf",
+        "a/../.invoice-numbers/101.json",
+        "erechnung.properties",
+        "Erechnung.Properties"
+      })
+  @DisplayName("an operation cannot write over the number state or the settings")
+  void should_refuse_the_path_when_an_operation_targets_a_private_file(String target)
+      throws Exception {
+    startWithToken();
+    Files.copy(Path.of("server/src/test/resources/EmptyPDF.pdf"), folder.resolve("empty.pdf"));
+
+    var response =
+        send(
+            postJson("/invoices/pdfa", "{\"source\":\"empty.pdf\",\"target\":\"" + target + "\"}"));
+
+    assertEquals(400, response.statusCode());
+    assertEquals(
+        "The path is not allowed.", MAPPER.readTree(response.body()).get("error").asText());
+    assertFalse(Files.exists(folder.resolve(target).normalize()));
+  }
+
+  @ParameterizedTest(name = "{0} {1}")
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "/invoices/check|{\"file\":\"missing.pdf\"}",
+        "/invoices/extract|{\"file\":\"missing.pdf\"}",
+        "/invoices/pdfa|{\"source\":\"missing.pdf\"}",
+        "/invoices/embed|{\"json\":\"a.json\",\"pdf\":\"missing.pdf\",\"output\":\"b.pdf\"}",
+        "/invoices/from-template|{\"json\":\"a.json\",\"template\":\"missing.odt\",\"output\":\"b.pdf\"}",
+        "/invoices/from-template|{\"json\":\"missing.json\",\"template\":\"a.odt\",\"output\":\"b.pdf\"}"
+      })
+  @DisplayName("a 400 answer names no folder of the machine")
+  void should_name_only_the_file_when_an_operation_is_rejected(String route, String body)
+      throws Exception {
+    startWithToken();
+    Files.writeString(folder.resolve("a.odt"), "not an archive");
+
+    var response = send(postJson(route, body));
+
+    assertEquals(400, response.statusCode(), response.body());
+    assertFalse(response.body().contains(folder.getFileName().toString()), response.body());
   }
 
   @Test
