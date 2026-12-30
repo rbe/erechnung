@@ -68,12 +68,18 @@ final class InvoiceNumberStore {
     LOGGER.info("Marked invoice {} as sent", number);
   }
 
-  /** Deletes the invoice JSON of {@code number} and frees the number when it is the last. */
+  /**
+   * Deletes the invoice JSON and the PDFs of {@code number} and frees the number when it is the
+   * last.
+   */
   void delete(InvoiceNumber number) throws IOException {
     lock.lock();
     try {
       var range = read(number.key()).delete(number);
       Files.deleteIfExists(invoiceJson(number));
+      // The number can be given again. A PDF that stays would then show the deleted invoice.
+      Files.deleteIfExists(invoicePdf(number));
+      Files.deleteIfExists(visualPdf(number));
       write(range);
     } finally {
       lock.unlock();
@@ -107,9 +113,29 @@ final class InvoiceNumberStore {
     return ranges;
   }
 
+  /** The numbers of {@code key}, which can have given none. */
+  NumberRange range(NumberRangeKey key) throws IOException {
+    lock.lock();
+    try {
+      return read(key);
+    } finally {
+      lock.unlock();
+    }
+  }
+
   /** The invoice JSON of {@code number} (docs/adr/ADR-0011.md rule 7). */
   Path invoiceJson(InvoiceNumber number) {
     return root.resolve(INVOICE_FOLDER).resolve(number + ".json");
+  }
+
+  /** The PDF of {@code number} that the caller of the XML route wrote (rbe/finanzdesk). */
+  Path invoicePdf(InvoiceNumber number) {
+    return root.resolve(INVOICE_FOLDER).resolve(number + ".pdf");
+  }
+
+  /** The PDF of {@code number} before the XML was added, as rbe/finanzdesk names it. */
+  Path visualPdf(InvoiceNumber number) {
+    return root.resolve(INVOICE_FOLDER).resolve(number + ".odisee.pdf");
   }
 
   private NumberRange read(NumberRangeKey key) throws IOException {

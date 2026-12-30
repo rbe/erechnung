@@ -81,7 +81,9 @@ java -jar build/libs/erechnung-1.0.0.jar --serve
 
 `POST /invoices` creates a ZUGFeRD PDF (`-p`). `POST /invoices/extract` extracts XML (`-x`). `POST /invoices/check` checks PDF/A-3 and EN 16931 (`-k`). `POST /invoices/pdfa` converts to PDF/A-3B (`-a`). `POST /invoices/from-template` fills a Writer template (`-w`). `POST /invoices/embed` adds the XML of an invoice JSON to a PDF/A-3 file that another program made, such as `rbe/odisee26`.
 
-In subsystem mode, `POST /invoice-numbers` gives the next invoice number `MNNZZZZ` of a tenant `M` and a number range `NN`. `POST /invoices/{number}/sent` makes the number final. `DELETE /invoices/{number}` deletes an invoice that was not sent, and frees its number when it is the last of its range (ADR-0011).
+In subsystem mode, `POST /invoice-numbers` gives the next invoice number `MNNZZZZ` of a tenant `M` and a number range `NN`. `POST /invoices/{number}/sent` makes the number final. `DELETE /invoices/{number}` deletes an invoice that was not sent, and frees its number when it is the last of its range (ADR-0011). `GET /invoices` lists the invoices, and `GET /invoices/{number}` reads one.
+
+Inside OrgMe, the assistant can list and read invoices, delete a draft, and check a PDF. This works only after you turn on the switch „Werkzeuge von erechnung“ in OrgMe under Einstellungen. No tool marks an invoice as sent (ADR-2026-12-30-7fx).
 
 ## TypeScript client
 

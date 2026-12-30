@@ -97,6 +97,11 @@ function schemaFailures(schema, value, pointer) {
         failures.push(`${pointer} must be an integer`);
       }
       break;
+    case "number":
+      if (typeof value !== "number" || !Number.isFinite(value)) {
+        failures.push(`${pointer} must be a number`);
+      }
+      break;
     case "array":
       if (!Array.isArray(value)) {
         failures.push(`${pointer} must be an array`);

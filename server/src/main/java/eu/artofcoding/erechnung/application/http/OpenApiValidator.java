@@ -2,6 +2,7 @@ package eu.artofcoding.erechnung.application.http;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -13,7 +14,7 @@ import java.util.Set;
 /**
  * Checks JSON bodies against {@code shared/openapi.json}.
  *
- * <p>The supported schema subset is objects, strings, booleans, and integers, plus {@code
+ * <p>The supported schema subset is objects, strings, booleans, integers, and numbers, plus {@code
  * required}, {@code properties}, {@code additionalProperties}, {@code minLength}, and internal
  * {@code $ref}. {@code shared/src/validate.mjs} implements the same subset. A keyword outside that
  * subset is a broken contract, not a failed request.
@@ -100,6 +101,52 @@ public final class OpenApiValidator {
     return !spec.path("paths").path(path).path("post").isMissingNode();
   }
 
+  /**
+   * @return the arguments of an operation as one JSON Schema: its parameters and the fields of its
+   *     body, without a reference into the document
+   */
+  ObjectNode argumentSchema(String path, String method) {
+    var operation = operation(path, method);
+    var schema = MAPPER.createObjectNode().put("type", "object");
+    var properties = schema.putObject("properties");
+    var required = schema.putArray("required");
+    var ofThePath = spec.path("paths").path(path).path("parameters");
+    for (var parameters : List.of(ofThePath, operation.path("parameters"))) {
+      for (var parameter : parameters) {
+        var name = parameter.get("name").asText();
+        properties.set(name, parameterSchema(parameter));
+        if (parameter.path("required").asBoolean()) {
+          required.add(name);
+        }
+      }
+    }
+    var body =
+        inlined(
+            operation.path("requestBody").path("content").path("application/json").path("schema"));
+    body.path("properties")
+        .fields()
+        .forEachRemaining(f -> properties.set(f.getKey(), f.getValue()));
+    body.path("required").forEach(required::add);
+    return schema;
+  }
+
+  private ObjectNode parameterSchema(JsonNode parameter) {
+    var schema = ((ObjectNode) inlined(parameter.get("schema")));
+    if (parameter.has("description")) {
+      schema.set("description", parameter.get("description"));
+    }
+    return schema;
+  }
+
+  /** A copy of {@code schema} with each reference replaced. */
+  private JsonNode inlined(JsonNode schema) {
+    var resolved = resolve(schema).deepCopy();
+    if (resolved instanceof ObjectNode object) {
+      object.fields().forEachRemaining(field -> field.setValue(inlined(field.getValue())));
+    }
+    return resolved;
+  }
+
   private JsonNode operation(String path, String method) {
     var operation = spec.path("paths").path(path).path(method.toLowerCase());
     if (operation.isMissingNode()) {
@@ -124,6 +171,11 @@ public final class OpenApiValidator {
       case "integer" -> {
         if (value == null || !value.isIntegralNumber()) {
           failures.add(pointer + " must be an integer");
+        }
+      }
+      case "number" -> {
+        if (value == null || !value.isNumber()) {
+          failures.add(pointer + " must be a number");
         }
       }
       case "array" -> validateArray(resolved, value, pointer, failures);

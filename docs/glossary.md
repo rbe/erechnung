@@ -6,6 +6,7 @@ Each row is one term that the user and the agents use for one thing. `r-record` 
 | --- | --- | --- |
 | ADR | An architecture decision record: one file that states a rule for every change, with the reason. | `docs/adr/` |
 | application layer | The package `application`, which holds the entry point `Main`, the command line, and the local HTTP API. | `server/src/main/java/eu/artofcoding/erechnung/application` |
+| assistant tool | One function of E-Rechnung that the assistant of OrgMe can call. | `server/src/main/java/eu/artofcoding/erechnung/application/http/AssistantTools.java` |
 | board | The files that record open work and rules: the roadmap, the ADRs, the history files, and the glossary. | `docs/` |
 | Bundesland | The German state of a tenant, which selects the public holidays that move the due date of a payment. | `server/src/main/java/eu/artofcoding/erechnung/domain/data/Bundesland.java` |
 | CI | Continuous integration: the GitHub Actions workflow that runs one Make target for each job. | `.github/workflows/ci.yml` |
