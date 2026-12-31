@@ -15,7 +15,7 @@
 # client/ and shared/.
 #
 # The published version is the nearest strict vMAJOR.MINOR.PATCH tag, without
-# the v, plus GITHUB_RUN_NUMBER. The repository tag is v1.0.0.
+# the v, plus GITHUB_RUN_NUMBER.
 
 NAME ?= erechnung
 OWNER ?= rbe
@@ -114,6 +114,10 @@ RUN_ARGS = -v "$$data_dir:/data:Z" -v "$(ODISEE_VOLUME):/odisee:ro,z" \
 POD_MEMBERS_CMD = printf '%s\n' "odisee26 $(ODISEE_IMAGE)"
 POD_MEMBER_ARGS = --tmpfs /odisee:rw,mode=1777,size=1g -v "$(ODISEE_VOLUME):/odisee/tls:z" \
 	-e ORGME_SUBSYSTEM_DIR=/odisee -e ORGME_TOKEN_FILE=/odisee/tls/token
+
+# After a push to the default branch passed, the CI job release-tag tags the
+# version of this file, if it is higher than the newest v* tag.
+TAG_VERSION_FILE = package.json
 
 include .claude/skills/r-github-pipeline/sdlc.mk
 include .claude/skills/r-jvm/jvm.mk

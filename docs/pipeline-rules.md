@@ -14,7 +14,7 @@ The rules of the pipeline stand once, in the skills `r-project-setup` (the Make 
 
 `make setup`, `make build`, and `make test` are the Gradle calls. The workflow checks out, uploads and downloads artifacts, and calls `make`. `make login` reads `REGISTRY_USER` and `REGISTRY_TOKEN` and runs `podman login ghcr.io`. `build` stages the shadow JAR at `build/dist/erechnung.jar`. `test` needs `setup`, so it runs beside `build`. The Gradle task `distJar` copies it there from `build/libs`, which also keeps the JARs of earlier versions. The workflow does not set `VERSION`, so the run number does not rename the JAR.
 
-The version tag already on the default branch is `v1.0.0`. `make version` turns that tag and `GITHUB_RUN_NUMBER` into `1.0.0-<run>`. Publishing does not create a git tag and does not publish an image named `v1.0.0`.
+`TAG_VERSION_FILE` names `package.json`. After a merge to the default branch that raises the version there, the CI job `release-tag` creates the tag `vX.Y.Z`. The tag starts no workflow. `build.gradle.kts` and `shared/openapi.json` repeat the version, so a change raises all three files. `make version` turns the nearest tag and `GITHUB_RUN_NUMBER` into `X.Y.Z-<run>`. Publishing does not create a git tag and does not publish an image named `vX.Y.Z`.
 
 `cleanup-actions-artifacts` is the first `make` step in `setup`, before any upload. It deletes the artifacts of every finished earlier run of this repository. The job's `GITHUB_TOKEN` has `actions: write`.
 
