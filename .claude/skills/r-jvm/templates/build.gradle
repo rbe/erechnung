@@ -48,6 +48,19 @@ spotless {
 //     }
 // }
 
+// The image holds the one JAR in build/dist. Gradle copies the JAR of the
+// current version there, because build/libs also keeps the JARs of earlier
+// versions. Sync removes every other file from build/dist. A project that
+// packs its JAR with another task, such as bootJar or shadowJar, names
+// that task in place of jar.
+tasks.register('distJar', Sync) {
+    group = 'build'
+    description = 'Copy the JAR of the current version to build/dist.'
+    from tasks.named('jar')
+    into layout.buildDirectory.dir('dist')
+    rename { "${project.name}.jar" }
+}
+
 test {
     useJUnitPlatform()
     forkEvery = 1
