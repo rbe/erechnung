@@ -35,4 +35,18 @@ Missed check: `make images` was tested without erechnung, and no test built a se
 
 ## Review
 
-Not invoked yet.
+All six gates passed in Podman. `integration` has no test in this project. 1 test is skipped, as before.
+- security: no secret in the diff, no listener, no input.
+- privacy: no personal data.
+- ux-ui-design: no screen.
+- api-design: no route.
+- observability: the step that failed without a message is gone.
+- performance: `make test` now also makes the copy of the JAR.
+- method rule, names, pattern: kept.
+- Finding, fixed: the `test` task did not declare the Makefile and the JAR as inputs, so Gradle could skip the new test.
+- Finding, fixed: `README.md`, `docs/index.md`, and `docs/pipeline-rules.md` named `build/libs/erechnung-1.0.0.jar`, which does not exist.
+- Left alone: the template of `r-github-pipeline` in RalfSkills has the old recipe.
+- plan: proven: `make build` passes after a change of the version, by a build as 1.5.0, a build as 1.5.1, and then `make build` as 1.5.0 with both JARs in `build/libs`.
+- plan: proven: the image gets the JAR of the current version, by `should_hold_current_version_when_jar_is_copied_to_dist`.
+regression: `should_not_search_build_libs_when_makefile_builds_the_jar` failed on the old Makefile.
+Not run: `make images` on a Mac with this change.
