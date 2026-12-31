@@ -83,7 +83,7 @@ java -jar build/libs/erechnung-1.0.0.jar --serve
 
 In subsystem mode, `POST /invoice-numbers` gives the next invoice number `MNNZZZZ` of a tenant `M` and a number range `NN`. `POST /invoices/{number}/sent` makes the number final. `DELETE /invoices/{number}` deletes an invoice that was not sent, and frees its number when it is the last of its range (ADR-0011). `GET /invoices` lists the invoices, and `GET /invoices/{number}` reads one.
 
-Inside OrgMe, the assistant can list and read invoices, delete a draft, and check a PDF. This works only after you turn on the switch „Werkzeuge von erechnung“ in OrgMe under Einstellungen. No tool marks an invoice as sent (ADR-2026-12-30-7fx).
+Inside OrgMe, the assistant can list and read invoices, delete a draft, and check a PDF. This works only after you turn on the switch „Werkzeuge von erechnung“ in OrgMe under Einstellungen. OrgMe itself writes drafts and marks an invoice as sent (ADR-2026-12-30-7fx).
 
 ## TypeScript client
 
