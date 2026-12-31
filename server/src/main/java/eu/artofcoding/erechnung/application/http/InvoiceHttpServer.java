@@ -24,8 +24,9 @@ import org.slf4j.LoggerFactory;
 /**
  * Serves the five invoice operations over HTTPS for callers on this machine (docs/adr/ADR-0007.md).
  * With a token, every route needs it. With a data folder, every path is relative to that folder and
- * the file routes exist (docs/adr/ADR-0010.md). Each JSON request and each JSON reply of an invoice
- * operation is checked against the OpenAPI document before the caller sees it.
+ * the file routes and the invoice list exist (docs/adr/ADR-0010.md). Each JSON request and each
+ * JSON reply of an invoice operation is checked against the OpenAPI document before the caller sees
+ * it.
  */
 public final class InvoiceHttpServer implements AutoCloseable {
 
@@ -53,6 +54,10 @@ public final class InvoiceHttpServer implements AutoCloseable {
   private final FileRoutes files;
 
   private final InvoiceNumberRoutes numbers;
+
+  private final StoredInvoiceRoutes invoices;
+
+  private final ObjectNode tools;
 
   private final ReentrantLock operations = new ReentrantLock();
 
@@ -90,10 +95,11 @@ public final class InvoiceHttpServer implements AutoCloseable {
     this.options = options;
     this.bearer = options.token() == null ? null : new BearerToken(options.token());
     this.files = options.dataFolder() == null ? null : new FileRoutes(options.dataFolder());
-    this.numbers =
-        options.dataFolder() == null
-            ? null
-            : new InvoiceNumberRoutes(new InvoiceNumberStore(options.dataFolder()), validator);
+    var store = options.dataFolder() == null ? null : new InvoiceNumberStore(options.dataFolder());
+    this.numbers = store == null ? null : new InvoiceNumberRoutes(store, validator);
+    this.invoices =
+        store == null ? null : new StoredInvoiceRoutes(options.dataFolder(), store, validator);
+    this.tools = AssistantTools.list(validator);
   }
 
   /**
@@ -187,8 +193,12 @@ public final class InvoiceHttpServer implements AutoCloseable {
   private void route(HttpExchange exchange, String path, String method) throws IOException {
     if ("/health".equals(path) && "GET".equals(method)) {
       Replies.json(exchange, 200, health());
+    } else if ("/tools".equals(path) && "GET".equals(method)) {
+      Replies.json(exchange, 200, tools);
     } else if (files != null && FileRoutes.matches(path)) {
       files.handle(exchange, path, method);
+    } else if (invoices != null && "GET".equals(method) && StoredInvoiceRoutes.matches(path)) {
+      invoices.handle(exchange, path);
     } else if (numbers != null && InvoiceNumberRoutes.matches(path)) {
       numbers.handle(exchange, path, method);
     } else if (validator.hasPost(path) && "POST".equals(method)) {
@@ -203,7 +213,8 @@ public final class InvoiceHttpServer implements AutoCloseable {
         .createObjectNode()
         .put("name", "erechnung")
         .put("version", BuildVersion.current())
-        .put("contract", CONTRACT_VERSION);
+        .put("contract", CONTRACT_VERSION)
+        .put("tools", true);
   }
 
   private void invoiceOperation(HttpExchange exchange, String path) throws IOException {

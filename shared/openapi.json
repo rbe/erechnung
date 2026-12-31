@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "E-Rechnung",
-    "version": "1.3.1",
+    "version": "1.4.0",
     "description": "JSON API for the E-Rechnung command-line operations. Without ORGME_TOKEN_FILE there is no token, and the server listens with HTTPS only on the local machine and reads filesystem paths the caller can already use. With ORGME_TOKEN_FILE every route needs the bearer token. With ORGME_SUBSYSTEM_DIR the server listens with HTTPS on 127.0.0.1:8082, every path is relative to that data folder, and the file routes exist (docs/adr/ADR-0010.md)."
   },
   "servers": [
@@ -36,6 +36,30 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/tools": {
+      "get": {
+        "operationId": "listTools",
+        "summary": "The tools for the assistant of OrgMe (rule 17 of the contract).",
+        "responses": {
+          "200": {
+            "description": "The tools.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
           }
         }
       }
@@ -164,6 +188,52 @@
       }
     },
     "/invoices": {
+      "get": {
+        "operationId": "listInvoices",
+        "summary": "List the invoices, newest number first. Subsystem mode only.",
+        "parameters": [
+          {
+            "name": "text",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only invoices with this text in the number, the buyer, or a line."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "The value of next of the answer before."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The invoices that fit one answer. One without a readable invoice JSON has only its number and its sent mark.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
       "post": {
         "operationId": "createZugferdPdf",
         "summary": "Embed an EN 16931 ZUGFeRD invoice into the visual PDF for an invoice id.",
@@ -418,7 +488,75 @@
         }
       }
     },
+    "/pdfs": {
+      "get": {
+        "operationId": "listPdfs",
+        "summary": "List the PDF files that are not outgoing invoices. Subsystem mode only.",
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "The value of next of the answer before."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The names that fit one answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PdfList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/invoices/{number}": {
+      "get": {
+        "operationId": "readInvoice",
+        "summary": "Read one invoice with its buyer, lines, and totals. Subsystem mode only.",
+        "responses": {
+          "200": {
+            "description": "The invoice.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredInvoice"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
       "parameters": [
         {
           "name": "number",
@@ -572,7 +710,7 @@
       "Health": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["name", "version", "contract"],
+        "required": ["name", "version", "contract", "tools"],
         "properties": {
           "name": {
             "type": "string",
@@ -584,6 +722,10 @@
           },
           "contract": {
             "type": "integer"
+          },
+          "tools": {
+            "type": "boolean",
+            "description": "Always true: GET /tools lists the tools for the assistant of OrgMe."
           }
         }
       },
@@ -611,9 +753,7 @@
       "InvoiceNumberList": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "numbers"
-        ],
+        "required": ["numbers"],
         "properties": {
           "numbers": {
             "type": "array",
@@ -626,10 +766,7 @@
       "IssuedInvoiceNumber": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "number",
-          "sent"
-        ],
+        "required": ["number", "sent"],
         "properties": {
           "number": {
             "type": "string",
@@ -881,6 +1018,152 @@
           "error": {
             "type": "string",
             "minLength": 1
+          }
+        }
+      },
+      "InvoiceList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["total", "invoices"],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "description": "How many invoices fit the filter."
+          },
+          "next": {
+            "type": "integer",
+            "description": "The offset of the next part. Missing at the end."
+          },
+          "invoices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceSummary"
+            }
+          }
+        }
+      },
+      "InvoiceSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["number", "sent"],
+        "properties": {
+          "number": {
+            "type": "string",
+            "description": "The invoice number MNNZZZZ."
+          },
+          "sent": {
+            "type": "boolean",
+            "description": "False for a draft."
+          },
+          "buyer": {
+            "type": "string",
+            "description": "The name of the buyer."
+          },
+          "issueDate": {
+            "type": "string"
+          },
+          "dueDate": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "gross": {
+            "type": "number",
+            "description": "The gross amount."
+          }
+        }
+      },
+      "PdfList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["total", "pdfs"],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "description": "How many PDF files there are."
+          },
+          "next": {
+            "type": "integer",
+            "description": "The offset of the next part. Missing at the end."
+          },
+          "pdfs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "StoredInvoice": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["number", "sent", "invoice"],
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "sent": {
+            "type": "boolean"
+          },
+          "pdf": {
+            "type": "string",
+            "description": "The PDF in the data folder. Missing when it was not made, or when it is older than the invoice JSON."
+          },
+          "invoice": {
+            "type": "object",
+            "description": "The invoice JSON of docs/adr/ADR-0009.md without the bank and tax numbers of the seller."
+          }
+        }
+      },
+      "ToolList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tools"],
+        "properties": {
+          "tools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tool"
+            }
+          }
+        }
+      },
+      "Tool": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "description",
+          "input",
+          "method",
+          "path",
+          "kind",
+          "external"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "input": {
+            "type": "object",
+            "description": "JSON Schema of the arguments."
+          },
+          "method": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "read, write, or delete."
+          },
+          "external": {
+            "type": "boolean"
           }
         }
       }

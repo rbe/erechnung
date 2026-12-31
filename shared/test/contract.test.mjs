@@ -58,6 +58,18 @@ test("an error answer has the error body of the OrgMe contract", () => {
   assert.ok(responseFailures("/invoices/check", "post", 400, { message: "old shape" }).length > 0);
 });
 
+// id: ADR-2026-12-30-7fx
+test("the invoice list matches the OpenAPI document", () => {
+  const listed = {
+    total: 2,
+    next: 1,
+    invoices: [{ number: "1010002", sent: false, buyer: "Muster GmbH", gross: 119.5 }],
+  };
+  assert.deepEqual(responseFailures("/invoices", "get", 200, listed), []);
+  listed.invoices[0].gross = "119.5";
+  assert.ok(responseFailures("/invoices", "get", 200, listed).length > 0);
+});
+
 // id: ADR-0011
 test("the sent mark and the delete of an invoice match the OpenAPI document", () => {
   const mark = { number: "1010001", sent: true };

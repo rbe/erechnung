@@ -5,6 +5,7 @@ package eu.artofcoding.erechnung.application.http;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.URI;
@@ -50,6 +51,7 @@ class SubsystemModeTest {
     assertEquals("erechnung", body.get("name").asText());
     assertFalse(body.get("version").asText().isBlank());
     assertEquals(4, body.get("contract").asInt());
+    assertTrue(body.get("tools").asBoolean());
     assertEquals(List.of(), validator().responseFailures("/health", "get", 200, body));
   }
 

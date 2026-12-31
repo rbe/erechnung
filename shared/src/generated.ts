@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The tools for the assistant of OrgMe (rule 17 of the contract). */
+        get: operations["listTools"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/files": {
         parameters: {
             query?: never;
@@ -69,7 +86,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List the invoices, newest number first. Subsystem mode only. */
+        get: operations["listInvoices"];
         put?: never;
         /**
          * Embed an EN 16931 ZUGFeRD invoice into the visual PDF for an invoice id.
@@ -180,6 +198,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pdfs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the PDF files that are not outgoing invoices. Subsystem mode only. */
+        get: operations["listPdfs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/invoices/{number}": {
         parameters: {
             query?: never;
@@ -190,7 +225,8 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
+        /** Read one invoice with its buyer, lines, and totals. Subsystem mode only. */
+        get: operations["readInvoice"];
         put?: never;
         post?: never;
         /**
@@ -251,6 +287,8 @@ export interface components {
             name: string;
             version: string;
             contract: number;
+            /** @description Always true: GET /tools lists the tools for the assistant of OrgMe. */
+            tools: boolean;
         };
         FileEntry: {
             /** @description Path relative to the data folder, with /. */
@@ -347,6 +385,55 @@ export interface components {
         Error: {
             error: string;
         };
+        InvoiceList: {
+            /** @description How many invoices fit the filter. */
+            total: number;
+            /** @description The offset of the next part. Missing at the end. */
+            next?: number;
+            invoices: components["schemas"]["InvoiceSummary"][];
+        };
+        InvoiceSummary: {
+            /** @description The invoice number MNNZZZZ. */
+            number: string;
+            /** @description False for a draft. */
+            sent: boolean;
+            /** @description The name of the buyer. */
+            buyer?: string;
+            issueDate?: string;
+            dueDate?: string;
+            currency?: string;
+            /** @description The gross amount. */
+            gross?: number;
+        };
+        PdfList: {
+            /** @description How many PDF files there are. */
+            total: number;
+            /** @description The offset of the next part. Missing at the end. */
+            next?: number;
+            pdfs: string[];
+        };
+        StoredInvoice: {
+            number: string;
+            sent: boolean;
+            /** @description The PDF in the data folder. Missing when it was not made, or when it is older than the invoice JSON. */
+            pdf?: string;
+            /** @description The invoice JSON of docs/adr/ADR-0009.md without the bank and tax numbers of the seller. */
+            invoice: Record<string, never>;
+        };
+        ToolList: {
+            tools: components["schemas"]["Tool"][];
+        };
+        Tool: {
+            name: string;
+            description: string;
+            /** @description JSON Schema of the arguments. */
+            input: Record<string, never>;
+            method: string;
+            path: string;
+            /** @description read, write, or delete. */
+            kind: string;
+            external: boolean;
+        };
     };
     responses: {
         /** @description The operation was rejected or failed. */
@@ -394,6 +481,28 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    listTools: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tools. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["Error"];
         };
     };
     listFiles: {
@@ -484,6 +593,35 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["Error"];
             413: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    listInvoices: {
+        parameters: {
+            query?: {
+                /** @description Only invoices with this text in the number, the buyer, or a line. */
+                text?: string;
+                /** @description The value of next of the answer before. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invoices that fit one answer. One without a readable invoice JSON has only its number and its sent mark. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["Error"];
             500: components["responses"]["Error"];
         };
     };
@@ -665,6 +803,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceNumber"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    listPdfs: {
+        parameters: {
+            query?: {
+                /** @description The value of next of the answer before. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The names that fit one answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PdfList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    readInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The invoice number MNNZZZZ. */
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invoice. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoredInvoice"];
                 };
             };
             400: components["responses"]["Error"];
