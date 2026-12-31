@@ -22,7 +22,6 @@ OWNER ?= rbe
 PACKAGE ?= $(OWNER)/$(NAME)
 KEEP_VERSIONS ?= 2
 HELP_LEAD ?= E-Rechnung. The Makefile is the interface. A laptop and CI run the same targets.
-JAR_GLOB ?= build/libs/$(NAME)-*.jar
 # The Gradle version of the wrapper. jvm.mk keeps this value and builds
 # GRADLE_IMAGE from it.
 GRADLE_VERSION ?= 9.8.1
@@ -47,12 +46,9 @@ SETUP_CMD = set -eu; \
 	$(GRADLE) --version; \
 	$(GRADLE) resolveDependencies; \
 	$(NODE_SETUP)
-BUILD_CMD = set -eu; \
-	$(GRADLE) assemble; \
-	jars=$$(ls $(JAR_GLOB) 2>/dev/null | grep -v -- '-original.jar$$' || true); \
-	test "$$(printf '%s\n' "$$jars" | grep -c .)" -eq 1; \
-	mkdir -p build/dist; \
-	cp "$$jars" build/dist/$(NAME).jar
+# The task distJar copies the JAR of the current version to build/dist, which the image
+# takes. build/libs is no source, because it also keeps the JARs of earlier versions.
+BUILD_CMD = $(GRADLE) assemble
 # The test task builds the shadow JAR first. PackagingTest checks that JAR.
 # Then Vitest runs the tests of the UI package erechnung/ui.
 TEST_CMD = set -eu; \

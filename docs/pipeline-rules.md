@@ -12,7 +12,7 @@ The rules of the pipeline stand once, in the skills `r-project-setup` (the Make 
 | Host port | 8449, bound only by `make run` on `127.0.0.1`. The launcher of `make install` is a command-line tool and binds no port |
 | Toolchain | Gradle 9.8.1 in Podman (`docker.io/library/gradle:9.8.1-jdk25`), Java 25; the host needs no JDK. Runtime image `docker.io/library/eclipse-temurin:25-jre` |
 
-`make setup`, `make build`, and `make test` are the Gradle calls. The workflow checks out, uploads and downloads artifacts, and calls `make`. `make login` reads `REGISTRY_USER` and `REGISTRY_TOKEN` and runs `podman login ghcr.io`. `build` stages the shadow JAR at `build/dist/erechnung.jar`. `test` needs `setup`, so it runs beside `build`. The JAR Gradle writes remains `build/libs/erechnung-1.0.0.jar`. The workflow does not set `VERSION`, so the run number does not rename the JAR.
+`make setup`, `make build`, and `make test` are the Gradle calls. The workflow checks out, uploads and downloads artifacts, and calls `make`. `make login` reads `REGISTRY_USER` and `REGISTRY_TOKEN` and runs `podman login ghcr.io`. `build` stages the shadow JAR at `build/dist/erechnung.jar`. `test` needs `setup`, so it runs beside `build`. The Gradle task `distJar` copies it there from `build/libs`, which also keeps the JARs of earlier versions. The workflow does not set `VERSION`, so the run number does not rename the JAR.
 
 The version tag already on the default branch is `v1.0.0`. `make version` turns that tag and `GITHUB_RUN_NUMBER` into `1.0.0-<run>`. Publishing does not create a git tag and does not publish an image named `v1.0.0`.
 

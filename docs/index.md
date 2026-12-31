@@ -4,7 +4,7 @@ E-Rechnung creates and checks ZUGFeRD and Factur-X invoices. The delivered build
 
 ## Setup
 
-The host needs Make, Git, and Podman. Gradle runs in Podman in the image `docker.io/library/gradle:9.8.1-jdk25`. In a checkout, `make` lists the targets. `make ci` resolves dependencies, compiles the sources, checks EditorConfig, the format, and the lint rules, runs the unit tests and the coverage of the change, renders the docs, and writes `build/report/index.md`. It does not publish. The Makefile runs Gradle 9.8.1, the version of the wrapper, in that image. `make build` writes the runnable JAR `build/libs/erechnung-1.0.0.jar` and stages it at `build/dist/erechnung.jar`. The JAR version stays `1.0.0`. The published image tag uses the nearest git tag, `v1.0.0`, with the leading `v` removed, plus the GitHub run number, such as `1.0.0-42`. `make docs` runs Python in Podman and writes HTML under `build/docs`.
+The host needs Make, Git, and Podman. Gradle runs in Podman in the image `docker.io/library/gradle:9.8.1-jdk25`. In a checkout, `make` lists the targets. `make ci` resolves dependencies, compiles the sources, checks EditorConfig, the format, and the lint rules, runs the unit tests and the coverage of the change, renders the docs, and writes `build/report/index.md`. It does not publish. The Makefile runs Gradle 9.8.1, the version of the wrapper, in that image. `make build` writes the runnable JAR `build/dist/erechnung.jar`. The version of the JAR stands in `build.gradle.kts`. The published image tag uses the nearest git tag, `v1.0.0`, with the leading `v` removed, plus the GitHub run number, such as `1.0.0-42`. `make docs` runs Python in Podman and writes HTML under `build/docs`.
 
 `make image` needs Podman. It builds the image from the JAR in `build/dist` and does not push. `make publish-container` builds that same image and pushes it.
 
@@ -38,7 +38,7 @@ After `make publish-container` succeeds on the default branch, `make cleanup-con
 
 ## Run
 
-`java -jar build/libs/erechnung-1.0.0.jar --help` lists every command.
+`java -jar build/dist/erechnung.jar --help` lists every command.
 
 The container runs that same JAR on Eclipse Temurin 25 JRE (`docker.io/library/eclipse-temurin:25-jre`). Its image command is `--help`, so `podman run` with no extra arguments prints help and exits 0. A bare `java -jar` run does not print help: it writes `No operation selected. Run with --help.` to the error stream and exits with code 2. Mount the working directory at `/data`:
 
@@ -55,7 +55,7 @@ The jar can serve the same five operations over HTTPS. Without `ORGME_TOKEN_FILE
 `make run` serves the API from the image at `https://127.0.0.1:8449`, in a pod with Odisee. The files are in the folder `data/`, or in the folder that `DATA_DIR` names. The README shows an example, and [ADR-2026-12-23-fj8](adr/ADR-2026-12-23-fj8.md) has the rules. The JAR serves the API without a container:
 
 ```bash
-java -jar build/libs/erechnung-1.0.0.jar --serve
+java -jar build/dist/erechnung.jar --serve
 ```
 
 `POST /invoices` creates a ZUGFeRD PDF (`-p`). `POST /invoices/extract` extracts XML (`-x`). `POST /invoices/check` checks PDF/A-3 and EN 16931 (`-k`). `POST /invoices/pdfa` converts to PDF/A-3B (`-a`). `POST /invoices/from-template` fills a Writer template (`-w`). `POST /invoices/embed` adds the XML of an invoice JSON to a PDF/A-3 file that another program made, such as `rbe/odisee26`.
