@@ -129,6 +129,7 @@ tasks {
         // build in CI, so the test task builds that JAR itself. make test and a CI
         // run that skips the build job still have the JAR.
         dependsOn(named("distJar"))
+        inputs.files(named("distJar"), "Makefile")
         systemProperty("erechnung.version", project.version.toString())
         finalizedBy(named("jacocoTestReport"))
     }
