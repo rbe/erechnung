@@ -10,8 +10,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Properties;
 import java.util.jar.JarFile;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -94,6 +94,29 @@ class PackagingTest {
     }
   }
 
+  @Test
+  @DisplayName("the JAR for the image has the version of this build")
+  void should_hold_current_version_when_jar_is_copied_to_dist() throws IOException {
+    try (var archive = new JarFile(shadowJar().toFile());
+        var in = archive.getInputStream(archive.getEntry("erechnung-version.properties"))) {
+      var properties = new Properties();
+      properties.load(in);
+      assertEquals(System.getProperty("erechnung.version"), properties.getProperty("version"));
+    }
+  }
+
+  @Test
+  @DisplayName("make build leaves the choice of the JAR to Gradle")
+  void should_not_search_build_libs_when_makefile_builds_the_jar() throws IOException {
+    // build/libs keeps the JARs of earlier versions, so a search there finds more than one.
+    var recipes =
+        Files.readAllLines(root().resolve("Makefile")).stream()
+            .filter(line -> !line.startsWith("#"))
+            .toList();
+    assertTrue(recipes.contains("BUILD_CMD = $(GRADLE) assemble"));
+    assertEquals(List.of(), recipes.stream().filter(line -> line.contains("build/libs")).toList());
+  }
+
   private static boolean isInstructionOrDocs(String name) {
     return name.equals("AGENTS.md")
         || name.equals("CLAUDE.md")
@@ -107,22 +130,8 @@ class PackagingTest {
         || name.equals(".env");
   }
 
-  private static Path shadowJar() throws IOException {
-    var libs = root().resolve("build/libs");
-    if (!Files.isDirectory(libs)) {
-      return libs.resolve("erechnung-missing.jar");
-    }
-    try (Stream<Path> files = Files.list(libs)) {
-      return files
-          .filter(path -> {
-            var name = path.getFileName().toString();
-            return name.startsWith("erechnung-")
-                && name.endsWith(".jar")
-                && !name.contains("-original");
-          })
-          .findFirst()
-          .orElse(libs.resolve("erechnung-missing.jar"));
-    }
+  private static Path shadowJar() {
+    return root().resolve("build/dist/erechnung.jar");
   }
 
   private static Path root() {

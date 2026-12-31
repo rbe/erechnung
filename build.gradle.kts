@@ -125,10 +125,11 @@ tasks {
         useJUnitPlatform()
         // Each test class has its own JVM, so make test-changed can select by coverage.
         forkEvery = 1
-        // PackagingTest reads the packed shadow JAR. test runs beside build in CI,
-        // so the test task builds that JAR itself. make test and a CI run that
-        // skips the build job still have the JAR.
-        dependsOn(named("shadowJar"))
+        // PackagingTest reads the packed shadow JAR in build/dist. test runs beside
+        // build in CI, so the test task builds that JAR itself. make test and a CI
+        // run that skips the build job still have the JAR.
+        dependsOn(named("distJar"))
+        systemProperty("erechnung.version", project.version.toString())
         finalizedBy(named("jacocoTestReport"))
     }
 
@@ -174,8 +175,18 @@ tasks {
         archiveClassifier.set("original")
     }
 
+    // The image holds build/dist/erechnung.jar (docs/adr/ADR-0008.md). Gradle copies the
+    // JAR of this version, because build/libs also keeps the JARs of earlier versions.
+    register<Copy>("distJar") {
+        group = "build"
+        description = "Copy the shadow JAR of this version to build/dist/erechnung.jar."
+        from(named<ShadowJar>("shadowJar"))
+        into(layout.buildDirectory.dir("dist"))
+        rename { "erechnung.jar" }
+    }
+
     named("assemble") {
-        dependsOn(named("shadowJar"))
+        dependsOn(named("distJar"))
     }
 }
 
