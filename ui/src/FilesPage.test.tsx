@@ -32,9 +32,9 @@ function stubFetch(handler: (url: string, init?: RequestInit) => Response | Prom
   )
 }
 
-async function render(apiBase = '/api/erechnung') {
+async function render(apiBase = '/api/erechnung', language?: 'de' | 'en') {
   await act(async () => {
-    root.render(<FilesPage apiBase={apiBase} />)
+    root.render(<FilesPage apiBase={apiBase} language={language} />)
   })
 }
 
@@ -176,5 +176,17 @@ describe('files page', () => {
     stubFetch(() => json({ files: [] }))
     await render()
     expect(text()).toContain('Der Ordner enthält noch keine Datei')
+  })
+
+  it('follows the language of the shell and shows no switch then', async () => {
+    stubFetch(() => json(FILES))
+    await render('/api/erechnung', 'de')
+    expect(text()).toContain('Dateien')
+    expect(text()).toContain('01.12.2026')
+    expect(button('EN')).toBeUndefined()
+    await render('/api/erechnung', 'en')
+    expect(text()).toContain('Files')
+    expect(text()).toContain('1 Dec 2026')
+    expect(calls).toHaveLength(1)
   })
 })

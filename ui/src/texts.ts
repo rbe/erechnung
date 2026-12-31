@@ -1,7 +1,11 @@
-export type Language = 'de' | 'en'
+import type { SubsystemLanguage } from '@rbe/orgme-contract'
+
+export type Language = SubsystemLanguage
 
 /** Every visible text of the page, one object per language. */
 export type Texts = {
+  /** How this language writes a date and a number. */
+  locale: string
   title: string
   language: string
   loading: string
@@ -30,7 +34,8 @@ export type Texts = {
 
 export const TEXTS: Record<Language, Texts> = {
   de: {
-    title: 'E-Rechnung: Dateien',
+    locale: 'de-DE',
+    title: 'Dateien',
     language: 'Sprache',
     loading: 'Die Dateien werden geladen.',
     empty: 'Der Ordner enthält noch keine Datei. Laden Sie eine Datei hoch.',
@@ -56,7 +61,8 @@ export const TEXTS: Record<Language, Texts> = {
     fileCount: (count) => (count === 1 ? '1 Datei' : `${count} Dateien`),
   },
   en: {
-    title: 'E-Rechnung: files',
+    locale: 'en-GB',
+    title: 'Files',
     language: 'Language',
     loading: 'The files are loading.',
     empty: 'The folder has no file yet. Upload a file.',

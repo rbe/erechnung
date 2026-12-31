@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Badge, Btn } from '@rbe/orgme-ui'
+import { Badge, Btn, Card, EmptyState, ErrorState, PageHead } from '@rbe/orgme-ui'
 import { ApiError, MAX_UPLOAD_BYTES, checkFile, filePath, listFiles, uploadFile } from './api'
 import type { CheckResult, FileEntry } from './api'
 import { TEXTS, defaultLanguage } from './texts'
@@ -8,6 +8,8 @@ import type { Language } from './texts'
 export type FilesPageProps = {
   /** The start of the URL of the E-Rechnung API, without a trailing slash (rule 9 of the contract). */
   apiBase: string
+  /** The language of the shell. Without it, the page has its own switch. */
+  language?: Language
 }
 
 type CheckState = { running: true } | { running: false; result?: CheckResult; error?: string }
@@ -15,8 +17,9 @@ type CheckState = { running: true } | { running: false; result?: CheckResult; er
 const message = (error: unknown, fallback: string): string => (error instanceof ApiError ? error.message : fallback)
 
 /** The files of the data folder: list, upload, download, and the PDF check (docs/adr/ADR-0010.md). */
-export function FilesPage({ apiBase }: FilesPageProps) {
-  const [language, setLanguage] = useState<Language>(defaultLanguage)
+export function FilesPage({ apiBase, language: ofShell }: FilesPageProps) {
+  const [chosen, setChosen] = useState<Language>(defaultLanguage)
+  const language = ofShell ?? chosen
   const [files, setFiles] = useState<FileEntry[] | null>(null)
   const [loadError, setLoadError] = useState('')
   const [uploadError, setUploadError] = useState('')
@@ -70,15 +73,15 @@ export function FilesPage({ apiBase }: FilesPageProps) {
     }
   }
 
-  const size = new Intl.NumberFormat(language, { style: 'unit', unit: 'byte', unitDisplay: 'narrow' })
-  const kilo = new Intl.NumberFormat(language, { maximumFractionDigits: 1 })
+  const size = new Intl.NumberFormat(t.locale, { style: 'unit', unit: 'byte', unitDisplay: 'narrow' })
+  const kilo = new Intl.NumberFormat(t.locale, { maximumFractionDigits: 1 })
   const formatSize = (bytes: number) =>
     bytes >= 1024 * 1024
       ? `${kilo.format(bytes / (1024 * 1024))} MB`
       : bytes >= 1024
         ? `${kilo.format(bytes / 1024)} KB`
         : size.format(bytes)
-  const date = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' })
+  const date = new Intl.DateTimeFormat(t.locale, { dateStyle: 'medium', timeStyle: 'short' })
   const formatDate = (iso: string) => {
     const parsed = new Date(iso)
     return Number.isNaN(parsed.getTime()) ? iso : date.format(parsed)
@@ -86,25 +89,25 @@ export function FilesPage({ apiBase }: FilesPageProps) {
 
   return (
     <div className="erechnung-ui" lang={language}>
-      <header className="erechnung-head">
-        <h1>{t.title}</h1>
-        <div role="group" aria-label={t.language} className="erechnung-lang">
+      <PageHead title={t.title} sub={files ? t.fileCount(files.length) : undefined} />
+      {!ofShell && (
+        <div role="group" aria-label={t.language} className="ui-chips">
           {(['de', 'en'] as const).map((code) => (
             <button
               key={code}
               type="button"
-              className="ui-btn ui-btn--secondary ui-btn--sm"
+              className="ui-chip"
               aria-pressed={language === code}
-              onClick={() => setLanguage(code)}
+              onClick={() => setChosen(code)}
             >
               {code.toUpperCase()}
             </button>
           ))}
         </div>
-      </header>
+      )}
 
       <form
-        className="erechnung-upload"
+        className="ui-card erechnung-upload"
         onSubmit={(event) => {
           event.preventDefault()
           void upload()
@@ -120,21 +123,16 @@ export function FilesPage({ apiBase }: FilesPageProps) {
       </form>
 
       {loadError ? (
-        <div role="alert" className="erechnung-error">
-          <p>{loadError}</p>
-          <Btn variant="secondary" onClick={() => void load()}>
-            {t.reload}
-          </Btn>
-        </div>
+        <ErrorState onRetry={() => void load()} retryLabel={t.reload}>
+          {loadError}
+        </ErrorState>
       ) : files === null ? (
         <p role="status">{t.loading}</p>
       ) : files.length === 0 ? (
-        <p>{t.empty}</p>
+        <EmptyState>{t.empty}</EmptyState>
       ) : (
-        <>
-          <p className="erechnung-count">{t.fileCount(files.length)}</p>
-          <table className="erechnung-table">
-            <caption>{t.listCaption}</caption>
+        <Card title={t.listCaption} className="ui-scroll">
+          <table className="erechnung-table" aria-label={t.listCaption}>
             <thead>
               <tr>
                 <th scope="col">{t.colName}</th>
@@ -151,7 +149,7 @@ export function FilesPage({ apiBase }: FilesPageProps) {
                     <td>{file.name}</td>
                     <td>{formatSize(file.size)}</td>
                     <td>{formatDate(file.modified)}</td>
-                    <td>
+                    <td className="erechnung-actions">
                       <a href={filePath(apiBase, file.name)} download>
                         {t.download}
                       </a>
@@ -190,7 +188,7 @@ export function FilesPage({ apiBase }: FilesPageProps) {
               })}
             </tbody>
           </table>
-        </>
+        </Card>
       )}
     </div>
   )
