@@ -142,7 +142,7 @@ contract-check: ## Check shared/openapi.json against the OrgMe subsystem contrac
 	@set -eu; $(NODE_DEPS); $(NODE) npm run --silent contract-check
 
 # make demo-data writes invented invoices into the demo folder DEMO_DIR
-# (docs/adr/ADR-0010.md). make demo-data of rbe/finanzdesk calls this target with
+# (docs/adr/ADR-0010.md). make demo-data of rbe/orgme calls this target with
 # its own DEMO_DIR. The folder is /demo in Podman and has its own path in host mode.
 DEMO_DIR ?= build/demo
 DEMO_PATH = $(abspath $(DEMO_DIR))

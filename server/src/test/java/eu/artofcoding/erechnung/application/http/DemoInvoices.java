@@ -10,8 +10,8 @@ import java.util.List;
 /**
  * The invented invoices of the demo data. Alex Muster, the person of the demo data of OrgMe, takes
  * photos as a side job. The sellers, the numbers, and the first amount also stand in {@code
- * server/src/demo} of rbe/finanzdesk and must stay equal. No name, account, or tax number here
- * belongs to a real person or company.
+ * server/src/demo} of rbe/orgme and must stay equal. No name, account, or tax number here belongs
+ * to a real person or company.
  */
 final class DemoInvoices {
 

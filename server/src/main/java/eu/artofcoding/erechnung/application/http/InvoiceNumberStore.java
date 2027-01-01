@@ -128,12 +128,12 @@ final class InvoiceNumberStore {
     return root.resolve(INVOICE_FOLDER).resolve(number + ".json");
   }
 
-  /** The PDF of {@code number} that the caller of the XML route wrote (rbe/finanzdesk). */
+  /** The PDF of {@code number} that the caller of the XML route wrote (rbe/orgme). */
   Path invoicePdf(InvoiceNumber number) {
     return root.resolve(INVOICE_FOLDER).resolve(number + ".pdf");
   }
 
-  /** The PDF of {@code number} before the XML was added, as rbe/finanzdesk names it. */
+  /** The PDF of {@code number} before the XML was added, as rbe/orgme names it. */
   Path visualPdf(InvoiceNumber number) {
     return root.resolve(INVOICE_FOLDER).resolve(number + ".odisee.pdf");
   }
