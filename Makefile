@@ -96,22 +96,22 @@ IMAGE_PREPARE = test -f build/dist/$(NAME).jar; \
 
 # make run starts the pod erechnung-pod (docs/adr/ADR-2026-12-23-fj8.md). It holds
 # the HTTP API and Odisee, which makes the PDF of POST /invoices/from-template. The
-# image of Odisee is only used here: make image in the checkout of odisee26 builds it.
+# image of Odisee is only used here: make image in the checkout of odisee builds it.
 # DATA_DIR is the folder of the host that the API sees as its working directory /data.
 RUN_IMAGE = 1
 RUN_BIND = 127.0.0.1
 DATA_DIR = data
-ODISEE_IMAGE ?= localhost/odisee26:local
+ODISEE_IMAGE ?= localhost/odisee:local
 # Odisee writes its token and its certificate to this volume, and E-Rechnung reads
 # them there. The data folder /odisee of Odisee holds the filled templates, and only
 # Odisee sees it. Both are in memory, so nothing of them stays after make stop.
 ODISEE_VOLUME = $(POD)-odisee
 RUN_PREPARE = mkdir -p "$(DATA_DIR)"; data_dir=$$(cd "$(DATA_DIR)" && pwd); \
 	podman volume create --ignore --opt type=tmpfs --opt device=tmpfs --opt o=mode=1777,size=1m "$(ODISEE_VOLUME)" >/dev/null; \
-	podman image exists "$(ODISEE_IMAGE)" || printf '%s\n' "The image $(ODISEE_IMAGE) is missing, so POST /invoices/from-template does not work. Run make build and make image in the checkout of odisee26." >&2
+	podman image exists "$(ODISEE_IMAGE)" || printf '%s\n' "The image $(ODISEE_IMAGE) is missing, so POST /invoices/from-template does not work. Run make build and make image in the checkout of odisee." >&2
 RUN_ARGS = -v "$$data_dir:/data:Z" -v "$(ODISEE_VOLUME):/odisee:ro,z" \
 	-e ODISEE_URL=https://127.0.0.1:8080/odisee -e ODISEE_DIR=/odisee
-POD_MEMBERS_CMD = printf '%s\n' "odisee26 $(ODISEE_IMAGE)"
+POD_MEMBERS_CMD = printf '%s\n' "odisee $(ODISEE_IMAGE)"
 POD_MEMBER_ARGS = --tmpfs /odisee:rw,mode=1777,size=1g -v "$(ODISEE_VOLUME):/odisee/tls:z" \
 	-e ORGME_SUBSYSTEM_DIR=/odisee -e ORGME_TOKEN_FILE=/odisee/tls/token
 

@@ -74,7 +74,7 @@ export class ErechnungClient {
     return this.post("/invoices/from-template", body);
   }
 
-  /** Adds the XML of an invoice JSON to a PDF/A-3 file, such as a PDF of rbe/odisee26. */
+  /** Adds the XML of an invoice JSON to a PDF/A-3 file, such as a PDF of rbe/odisee. */
   embedXml(body: EmbedXmlRequest): Promise<EmbedXmlResponse> {
     return this.post("/invoices/embed", body);
   }
