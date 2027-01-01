@@ -169,6 +169,15 @@ class BuyerRoutesTest {
   }
 
   @Test
+  @DisplayName("a file that is named like an invoice, but has no possible number, is an upload")
+  void should_store_the_file_when_its_name_is_no_invoice_number() throws Exception {
+    for (var name : new String[] {"1010000", "10100001", "1".repeat(30)}) {
+      assertEquals(201, change(name, "K-1", "Kim Beispiel").statusCode());
+    }
+    assertEquals(201, change("10110000", "K-1", "Kim Beispiel").statusCode());
+  }
+
+  @Test
   @DisplayName("a damaged state of another number range keeps the invoice of a linked buyer")
   void should_keep_the_invoice_when_another_range_is_damaged() throws Exception {
     var number = invoice(1, "K-1", "Kim Beispiel");
@@ -251,8 +260,7 @@ class BuyerRoutesTest {
     return post("/buyers/link", body.put("person", person).toString());
   }
 
-  private HttpResponse<String> change(InvoiceNumber number, String buyer, String name)
-      throws Exception {
+  private HttpResponse<String> change(Object number, String buyer, String name) throws Exception {
     var json = MAPPER.createObjectNode().put("invoiceNumber", number.toString());
     json.putObject("buyer").put("id", buyer).put("name", name);
     return send(

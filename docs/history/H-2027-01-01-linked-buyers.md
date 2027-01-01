@@ -48,6 +48,7 @@ E-Rechnung stores the link of a buyer to a person of OrgMe, sets and removes it 
 - finding, fixed: a draft that changed its buyer left the link of the earlier buyer, and a damaged number state stopped the cleanup after the delete. `LinkCleanup` now checks before the change.
 - finding, fixed: a tenant outside the int range hit another tenant, a parser message could reach the log, and a wrong body outside subsystem mode answered 400.
 - finding, fixed: no test proved `"persons": true` and the order of the persons.
+- finding, fixed: a file name like an invoice, but with no possible number, answered 400. It is an ordinary upload again.
 - left alone: a last invoice JSON that is damaged when the invoice is deleted keeps the link (rule 7 names it).
 - plan: proven: the link is stored, replaced, removed, and survives a restart, `BuyerRoutesTest`.
 - plan: proven: the link is never in the invoice JSON and its file has no file route, `should_keep_the_link_out_of_the_invoice_when_a_buyer_is_linked`.

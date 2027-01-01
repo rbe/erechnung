@@ -20,7 +20,9 @@ final class FileRoutes {
 
   static final long MAX_UPLOAD_BYTES = 25L * 1024 * 1024;
 
-  private static final Pattern INVOICE_JSON = Pattern.compile("invoices/([1-9][0-9]{6,})\\.json");
+  /** The JSON of a number that the server can give. Another name is an ordinary file. */
+  private static final Pattern INVOICE_JSON =
+      Pattern.compile("invoices/([1-9][0-9]{2}(?!0000\\.)(?:[0-9]{4}|[1-9][0-9]{4,14}))\\.json");
 
   private final DataFolder folder;
 
