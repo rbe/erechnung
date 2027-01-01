@@ -13,4 +13,5 @@ This file gives the JVM facts that `r-component-upgrade` needs. It adds no step.
 - The tag of `GRADLE_IMAGE` ends in a JDK number, such as `-jdk25`. A change of the JDK major version changes `JDK_IMAGE`, `JRE_IMAGE`, and that tag in the same slice.
 - A build file or a catalog entry changes a library version. The collection has no target that writes a lock file. `make setup` resolves the test classpath and writes nothing.
 - A Groovy or Grails component follows the same pins. The collection names no other pin for them.
+- To find the newest version of a library or a plugin, read its `maven-metadata.xml` on Maven Central or on the Gradle plugin portal. `https://services.gradle.org/versions/current` names the newest Gradle. The page of the JDK vendor names the LTS lines of the JDK.
 </rules>
