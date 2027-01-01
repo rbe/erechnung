@@ -28,19 +28,12 @@ final class InvoiceNumberRoutes {
 
   private final InvoiceNumberStore store;
 
-  private final StoredInvoiceJson invoices;
-
-  private final PersonLinkStore links;
+  private final LinkCleanup links;
 
   private final OpenApiValidator validator;
 
-  InvoiceNumberRoutes(
-      InvoiceNumberStore store,
-      StoredInvoiceJson invoices,
-      PersonLinkStore links,
-      OpenApiValidator validator) {
+  InvoiceNumberRoutes(InvoiceNumberStore store, LinkCleanup links, OpenApiValidator validator) {
     this.store = store;
-    this.invoices = invoices;
     this.links = links;
     this.validator = validator;
   }
@@ -103,22 +96,10 @@ final class InvoiceNumberRoutes {
   }
 
   private void delete(HttpExchange exchange, InvoiceNumber number) throws IOException {
-    var buyer = invoices.buyerOf(number);
-    var linked = links.links().containsKey(buyer);
-    store.delete(number);
-    if (linked) {
-      removeUnusedLink(buyer);
-    }
+    links.after(number, () -> store.delete(number));
     exchange.sendResponseHeaders(204, -1);
     exchange.close();
     Replies.logAnswer(exchange, 204);
-  }
-
-  /** A customer number without an invoice can go to another customer, who must not get the link. */
-  private void removeUnusedLink(BuyerKey buyer) throws IOException {
-    if (invoices.buyers().stream().noneMatch(stored -> stored.key().equals(buyer))) {
-      links.unlink(buyer);
-    }
   }
 
   private void reply(HttpExchange exchange, String path, int status, ObjectNode body)

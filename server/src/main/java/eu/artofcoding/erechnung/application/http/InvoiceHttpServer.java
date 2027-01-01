@@ -96,8 +96,8 @@ public final class InvoiceHttpServer implements AutoCloseable {
     this.templates = templates;
     this.options = options;
     this.bearer = options.token() == null ? null : new BearerToken(options.token());
-    this.files = options.dataFolder() == null ? null : new FileRoutes(options.dataFolder());
     if (options.dataFolder() == null) {
+      this.files = null;
       this.numbers = null;
       this.invoices = null;
       this.buyers = null;
@@ -105,7 +105,9 @@ public final class InvoiceHttpServer implements AutoCloseable {
       var store = new InvoiceNumberStore(options.dataFolder());
       var stored = new StoredInvoiceJson(store);
       var links = new PersonLinkStore(options.dataFolder());
-      this.numbers = new InvoiceNumberRoutes(store, stored, links, validator);
+      var cleanup = new LinkCleanup(stored, links);
+      this.files = new FileRoutes(options.dataFolder(), cleanup);
+      this.numbers = new InvoiceNumberRoutes(store, cleanup, validator);
       this.invoices = new StoredInvoiceRoutes(options.dataFolder(), store, validator);
       this.buyers = new BuyerRoutes(stored, links, validator);
     }
@@ -211,6 +213,8 @@ public final class InvoiceHttpServer implements AutoCloseable {
       invoices.handle(exchange, path);
     } else if (buyers != null && BuyerRoutes.matches(path, method)) {
       buyers.handle(exchange, path);
+    } else if (BuyerRoutes.matches(path, method)) {
+      throw new RequestFailure(404, "This operation needs the data folder of subsystem mode");
     } else if (numbers != null && InvoiceNumberRoutes.matches(path)) {
       numbers.handle(exchange, path, method);
     } else if (validator.hasPost(path) && "POST".equals(method)) {

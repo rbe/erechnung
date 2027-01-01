@@ -29,12 +29,29 @@ E-Rechnung stores the link of a buyer to a person of OrgMe, sets and removes it 
 ## Develop
 
 - `JsonFile`, `QueryParameter`, and `StoredInvoiceJson` hold code that `InvoiceNumberStore` and `StoredInvoiceRoutes` had, so that the new routes do not repeat it.
-- Decided: the link goes when the last invoice of its buyer is deleted. If wrong: the owner links the buyer again.
+- Decided: the link goes when a delete or a change takes the buyer out of its last invoice. If wrong: the owner links the buyer again.
 - Decided: a damaged file of the links stops a delete of an invoice before the delete. If wrong: the delete must go on, and the link stays.
-- Decided: a customer number that `PUT /files` changes leaves the old link in the file. The routes do not show it, and it returns only with the same customer number and tenant. If wrong: each write of an invoice file has to compare the buyers.
+- Decided: when the last invoice JSON is damaged, the link stays. If wrong: each delete has to remove all links without an invoice.
 - The TypeScript client has no method for the new routes, as it has none for `GET /invoices`. OrgMe calls the routes itself.
 - `r-review` runs the gates.
 
 ## Review
 
-Not invoked yet.
+- gates: all six ran with `TOOLS=host` and passed. Skipped tests: 0. The image tests run in CI.
+- security: the routes need the token, the tenant and both texts are checked, and no input names a path.
+- privacy: the file holds a tenant, a customer number, and an id. The log names only the file.
+- ux-ui-design: no page of this repository changes.
+- api-design: 200, 400, and 404 as the plan says, and each answer is checked against the contract.
+- observability: a damaged file is logged once with its name.
+- performance: each request reads each invoice JSON once. A delete or a change reads them twice, only for a linked buyer.
+- method, name, and pattern: the new classes follow `InvoiceNumberStore` and its routes.
+- finding, fixed: a draft that changed its buyer left the link of the earlier buyer, and a damaged number state stopped the cleanup after the delete. `LinkCleanup` now checks before the change.
+- finding, fixed: a tenant outside the int range hit another tenant, a parser message could reach the log, and a wrong body outside subsystem mode answered 400.
+- finding, fixed: no test proved `"persons": true` and the order of the persons.
+- left alone: a last invoice JSON that is damaged when the invoice is deleted keeps the link (rule 7 names it).
+- plan: proven: the link is stored, replaced, removed, and survives a restart, `BuyerRoutesTest`.
+- plan: proven: the link is never in the invoice JSON and its file has no file route, `should_keep_the_link_out_of_the_invoice_when_a_buyer_is_linked`.
+- plan: proven: `GET /persons` answers the linked buyers in order and at most 200, `BuyerRoutesTest`.
+- plan: proven: the link goes with the last invoice, `should_remove_the_link_when_the_last_invoice_is_deleted` and `should_remove_the_link_when_the_last_invoice_names_another_buyer`.
+- plan: proven: without a data folder the routes answer 404, `should_answer_404_when_no_data_folder_is_set`.
+- regression: none, this change fixes no fault.

@@ -70,7 +70,7 @@ final class PersonLinkStore {
       if (!link.path("tenant").isInt()
           || !link.path("buyer").isTextual()
           || !link.path("person").isTextual()) {
-        throw damaged(null);
+        throw damaged();
       }
       var buyer = new BuyerKey(link.get("tenant").asInt(), link.get("buyer").asText());
       links.put(buyer, link.get("person").asText());
@@ -83,18 +83,18 @@ final class PersonLinkStore {
     try {
       rows = Replies.MAPPER.readTree(file.toFile()).path("links");
     } catch (JsonProcessingException e) {
-      throw damaged(e);
+      // The message of the parser can hold a part of the file, and the log must not.
+      throw damaged();
     }
     if (!rows.isArray()) {
-      throw damaged(null);
+      throw damaged();
     }
     return rows;
   }
 
-  private static IOException damaged(Exception cause) {
+  private static IOException damaged() {
     return new IOException(
-        "The file " + FILE + " is damaged. Restore it, or delete it to start without links.",
-        cause);
+        "The file " + FILE + " is damaged. Restore it, or delete it to start without links.");
   }
 
   private void write(Map<BuyerKey, String> links) throws IOException {

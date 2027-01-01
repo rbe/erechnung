@@ -132,6 +132,7 @@ class BuyerRoutesTest {
     assertEquals(400, link(1, "K-1", " ").statusCode());
     assertEquals(400, post("/buyers/link", "{\"tenant\": 1, \"buyer\": \"K-1\"}").statusCode());
     assertEquals(404, link(2, "K-1", PERSON).statusCode());
+    assertEquals(404, link((1L << 32) + 1, "K-1", PERSON).statusCode());
     assertEquals(404, post("/buyers/unlink", "{\"tenant\": 1, \"buyer\": \"K-2\"}").statusCode());
     assertEquals(400, get("/persons").statusCode());
     assertEquals(400, get("/persons?id=").statusCode());
@@ -151,6 +152,48 @@ class BuyerRoutesTest {
     invoice(1, "K-1", "Neue Kundin");
 
     assertFalse(json(get("/buyers")).at("/buyers/0").has("person"));
+  }
+
+  @Test
+  @DisplayName("the link goes when a changed draft names another buyer, and stays for the same one")
+  void should_remove_the_link_when_the_last_invoice_names_another_buyer() throws Exception {
+    var number = invoice(1, "K-1", "Kim Beispiel");
+    link(1, "K-1", PERSON);
+
+    assertEquals(200, change(number, "K-1", "Kim Muster").statusCode());
+    assertEquals("Kim Muster", json(get("/persons?id=" + PERSON)).at("/persons/0/title").asText());
+    assertEquals(200, change(number, "K-10", "Kim Muster").statusCode());
+    invoice(1, "K-1", "Neue Kundin");
+
+    assertEquals(0, json(get("/persons?id=" + PERSON)).get("persons").size());
+  }
+
+  @Test
+  @DisplayName("a damaged state of another number range keeps the invoice of a linked buyer")
+  void should_keep_the_invoice_when_another_range_is_damaged() throws Exception {
+    var number = invoice(1, "K-1", "Kim Beispiel");
+    link(1, "K-1", PERSON);
+    store.issue(new NumberRangeKey(2, 5));
+    try (var states = Files.walk(folder)) {
+      var state = states.filter(file -> file.endsWith("205.json")).findFirst().orElseThrow();
+      Files.writeString(state, "{");
+    }
+
+    assertEquals(500, delete(number).statusCode());
+    assertTrue(Files.exists(store.invoiceJson(number)));
+  }
+
+  @Test
+  @DisplayName("the persons are ordered by title")
+  void should_order_the_persons_when_two_buyers_are_linked() throws Exception {
+    invoice(1, "K-1", "Zeder GmbH");
+    invoice(1, "K-2", "Ahorn GmbH");
+    link(1, "K-1", PERSON);
+    link(1, "K-2", PERSON);
+
+    var persons = json(get("/persons?id=" + PERSON)).get("persons");
+    assertEquals("Ahorn GmbH", persons.get(0).get("title").asText());
+    assertEquals("Zeder GmbH", persons.get(1).get("title").asText());
   }
 
   @Test
@@ -190,6 +233,7 @@ class BuyerRoutesTest {
     assertEquals(404, get("/buyers").statusCode());
     assertEquals(404, get("/persons?id=" + PERSON).statusCode());
     assertEquals(404, link(1, "K-1", PERSON).statusCode());
+    assertEquals(404, post("/buyers/link", "{}").statusCode());
   }
 
   private InvoiceNumber invoice(int tenant, String buyer, String name) throws Exception {
@@ -202,9 +246,18 @@ class BuyerRoutesTest {
     return number;
   }
 
-  private HttpResponse<String> link(int tenant, String buyer, String person) throws Exception {
+  private HttpResponse<String> link(long tenant, String buyer, String person) throws Exception {
     var body = MAPPER.createObjectNode().put("tenant", tenant).put("buyer", buyer);
     return post("/buyers/link", body.put("person", person).toString());
+  }
+
+  private HttpResponse<String> change(InvoiceNumber number, String buyer, String name)
+      throws Exception {
+    var json = MAPPER.createObjectNode().put("invoiceNumber", number.toString());
+    json.putObject("buyer").put("id", buyer).put("name", name);
+    return send(
+        HttpRequest.newBuilder(uri("/files/invoices/" + number + ".json"))
+            .PUT(BodyPublishers.ofString(json.toString())));
   }
 
   private HttpResponse<String> delete(InvoiceNumber number) throws Exception {

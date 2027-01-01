@@ -299,7 +299,7 @@ export interface paths {
         post?: never;
         /**
          * Delete an invoice that was not sent. Subsystem mode only.
-         * @description Deletes invoices/<number>.json. When the number is the last of its range, the next number call gives it again. Otherwise it stays a gap.
+         * @description Deletes invoices/<number>.json. When the number is the last of its range, the next number call gives it again. Otherwise it stays a gap. The link of the buyer to a person of OrgMe goes with its last invoice.
          */
         delete: operations["deleteInvoice"];
         options?: never;

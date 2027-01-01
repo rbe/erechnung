@@ -101,11 +101,18 @@ final class BuyerRoutes {
   }
 
   private StoredBuyer known(JsonNode body) throws IOException {
+    if (!body.get("tenant").canConvertToInt()) {
+      throw unknownBuyer();
+    }
     var key = new BuyerKey(body.get("tenant").asInt(), body.get("buyer").asText().trim());
     return invoices.buyers().stream()
         .filter(buyer -> buyer.key().equals(key))
         .findFirst()
-        .orElseThrow(() -> new RequestFailure(404, "No stored invoice names this buyer."));
+        .orElseThrow(BuyerRoutes::unknownBuyer);
+  }
+
+  private static RequestFailure unknownBuyer() {
+    return new RequestFailure(404, "No stored invoice names this buyer.");
   }
 
   private static ObjectNode row(StoredBuyer buyer, String person) {
