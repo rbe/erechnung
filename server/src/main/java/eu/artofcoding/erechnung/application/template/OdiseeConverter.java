@@ -24,7 +24,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Converts a filled Writer document to PDF/A-3 with a running Odisee (rbe/odisee26,
+ * Converts a filled Writer document to PDF/A-3 with a running Odisee (rbe/odisee,
  * docs/adr/ADR-2026-12-23-fj8.md). It stores the document as a template and asks for the PDF of
  * that template without any instruction, because the placeholders are filled already. Each
  * conversion uses a template name of its own, so two conversions at the same time never mix their

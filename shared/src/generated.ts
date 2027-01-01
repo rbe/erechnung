@@ -435,7 +435,7 @@ export interface components {
         EmbedXmlRequest: {
             /** @description Invoice JSON path, such as invoices/1010001.json. */
             json: string;
-            /** @description PDF/A-3 file that another program made, such as rbe/odisee26. */
+            /** @description PDF/A-3 file that another program made, such as rbe/odisee. */
             pdf: string;
             /** @description Validated ZUGFeRD PDF to write. */
             output: string;

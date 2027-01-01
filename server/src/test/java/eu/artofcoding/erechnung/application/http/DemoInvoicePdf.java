@@ -16,7 +16,7 @@ import org.apache.pdfbox.pdmodel.font.PDType0Font;
 
 /**
  * Draws a demo invoice as plain lines of text on one page. The demo data needs a PDF for a sent
- * invoice, and rbe/odisee26, which makes the PDF of a real one, does not run then.
+ * invoice, and rbe/odisee, which makes the PDF of a real one, does not run then.
  */
 final class DemoInvoicePdf {
 
