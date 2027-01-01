@@ -74,8 +74,8 @@ public final class TemplateInvoiceService {
 
   /**
    * Adds the XML of the invoice JSON to a PDF/A-3 file that another program made, such as
-   * rbe/odisee (docs/adr/ADR-0011.md rule 8). Writes {@code output} only after Mustang reports
-   * the staged PDF valid. A PDF that is not PDF/A-3 is refused and not converted.
+   * rbe/odisee (docs/adr/ADR-0011.md rule 8). Writes {@code output} only after Mustang reports the
+   * staged PDF valid. A PDF that is not PDF/A-3 is refused and not converted.
    */
   public void embedValidatedZugferdXml(Path json, Path pdf, Path output) {
     LOGGER.info("Adding ZUGFeRD XML from {} to {}", json, pdf);
