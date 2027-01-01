@@ -2,11 +2,13 @@ package eu.artofcoding.erechnung.application.http;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.sun.net.httpserver.HttpExchange;
+import eu.artofcoding.erechnung.domain.numbering.InvoiceNumber;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.regex.Pattern;
 
 /**
  * {@code GET /files}, {@code GET /files/{name}}, and {@code PUT /files/{name}} of subsystem mode
@@ -18,10 +20,17 @@ final class FileRoutes {
 
   static final long MAX_UPLOAD_BYTES = 25L * 1024 * 1024;
 
+  /** The JSON of a number that the server can give. Another name is an ordinary file. */
+  private static final Pattern INVOICE_JSON =
+      Pattern.compile("invoices/([1-9][0-9]{2}(?!0000\\.)(?:[0-9]{4}|[1-9][0-9]{4,14}))\\.json");
+
   private final DataFolder folder;
 
-  FileRoutes(DataFolder folder) {
+  private final LinkCleanup links;
+
+  FileRoutes(DataFolder folder, LinkCleanup links) {
     this.folder = folder;
+    this.links = links;
   }
 
   static boolean matches(String path) {
@@ -71,12 +80,25 @@ final class FileRoutes {
     var staging = Files.createTempFile(file.getParent(), ".upload-", ".part");
     try {
       copyLimited(exchange.getRequestBody(), staging);
-      Files.move(
-          staging, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+      replace(file, staging);
     } finally {
       Files.deleteIfExists(staging);
     }
     Replies.json(exchange, existed ? 200 : 201, entry(file));
+  }
+
+  /** Another buyer in an invoice JSON can leave the earlier buyer without an invoice. */
+  private void replace(Path file, Path staging) throws IOException {
+    LinkCleanup.Change move =
+        () ->
+            Files.move(
+                staging, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+    var invoice = INVOICE_JSON.matcher(folder.relative(file));
+    if (invoice.matches()) {
+      links.after(InvoiceNumber.parse(invoice.group(1)), move);
+    } else {
+      move.run();
+    }
   }
 
   private static void refuseDeclaredSize(String contentLength) {

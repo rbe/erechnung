@@ -28,10 +28,13 @@ final class InvoiceNumberRoutes {
 
   private final InvoiceNumberStore store;
 
+  private final LinkCleanup links;
+
   private final OpenApiValidator validator;
 
-  InvoiceNumberRoutes(InvoiceNumberStore store, OpenApiValidator validator) {
+  InvoiceNumberRoutes(InvoiceNumberStore store, LinkCleanup links, OpenApiValidator validator) {
     this.store = store;
+    this.links = links;
     this.validator = validator;
   }
 
@@ -93,7 +96,7 @@ final class InvoiceNumberRoutes {
   }
 
   private void delete(HttpExchange exchange, InvoiceNumber number) throws IOException {
-    store.delete(number);
+    links.after(number, () -> store.delete(number));
     exchange.sendResponseHeaders(204, -1);
     exchange.close();
     Replies.logAnswer(exchange, 204);

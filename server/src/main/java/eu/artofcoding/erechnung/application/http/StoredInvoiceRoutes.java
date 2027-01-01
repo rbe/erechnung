@@ -1,14 +1,11 @@
 package eu.artofcoding.erechnung.application.http;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.TextNode;
 import com.sun.net.httpserver.HttpExchange;
 import eu.artofcoding.erechnung.domain.numbering.InvoiceNumber;
 import java.io.IOException;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -42,6 +39,8 @@ final class StoredInvoiceRoutes {
 
   private final InvoiceNumberStore store;
 
+  private final StoredInvoiceJson invoices;
+
   private final OpenApiValidator validator;
 
   /** A given number with its sent mark and its invoice JSON, which can be missing. */
@@ -52,6 +51,7 @@ final class StoredInvoiceRoutes {
   StoredInvoiceRoutes(DataFolder folder, InvoiceNumberStore store, OpenApiValidator validator) {
     this.folder = folder;
     this.store = store;
+    this.invoices = new StoredInvoiceJson(store);
     this.validator = validator;
   }
 
@@ -65,12 +65,12 @@ final class StoredInvoiceRoutes {
       reply(exchange, INVOICE, read(InvoiceNumber.parse(invoice.group(1))));
       return;
     }
-    var query = exchange.getRequestURI().getRawQuery();
     if (PDFS.equals(path)) {
-      reply(exchange, PDFS, page("pdfs", otherPdfs(), offset(query)));
+      reply(exchange, PDFS, page("pdfs", otherPdfs(), offset(exchange)));
     } else {
-      var summaries = matching(parameter(query, "text", "")).stream().map(this::summary).toList();
-      reply(exchange, LIST, page("invoices", summaries, offset(query)));
+      var summaries =
+          matching(QueryParameter.of(exchange, "text", "")).stream().map(this::summary).toList();
+      reply(exchange, LIST, page("invoices", summaries, offset(exchange)));
     }
   }
 
@@ -86,7 +86,7 @@ final class StoredInvoiceRoutes {
 
   private ObjectNode read(InvoiceNumber number) throws IOException {
     var range = store.range(number.key());
-    var json = range.issued().contains(number) ? invoiceJson(number) : null;
+    var json = range.issued().contains(number) ? invoices.of(number) : null;
     if (json == null) {
       throw new RequestFailure(404, "The invoice " + number + " does not exist.");
     }
@@ -116,7 +116,7 @@ final class StoredInvoiceRoutes {
     var found = new ArrayList<StoredInvoice>();
     for (var range : store.ranges()) {
       for (var number : range.issued()) {
-        var invoice = new StoredInvoice(number, range.isSent(number), invoiceJson(number));
+        var invoice = new StoredInvoice(number, range.isSent(number), invoices.of(number));
         if (holds(invoice, text.toLowerCase(Locale.ROOT))) {
           found.add(invoice);
         }
@@ -124,20 +124,6 @@ final class StoredInvoiceRoutes {
     }
     Collections.reverse(found);
     return found;
-  }
-
-  /** The invoice JSON, or {@code null} when the file is missing or damaged. */
-  private JsonNode invoiceJson(InvoiceNumber number) throws IOException {
-    var file = store.invoiceJson(number);
-    if (!Files.isRegularFile(file)) {
-      return null;
-    }
-    try {
-      var json = Replies.MAPPER.readTree(file.toFile());
-      return json.isObject() ? json : null;
-    } catch (JsonProcessingException e) {
-      return null;
-    }
   }
 
   private static boolean holds(StoredInvoice invoice, String text) {
@@ -202,24 +188,12 @@ final class StoredInvoiceRoutes {
     }
   }
 
-  private static int offset(String query) {
-    var text = parameter(query, "offset", "0");
+  private static int offset(HttpExchange exchange) {
+    var text = QueryParameter.of(exchange, "offset", "0");
     if (!OFFSET.matcher(text).matches()) {
       throw new RequestFailure(400, "offset must be a whole number from 0.");
     }
     return Integer.parseInt(text);
-  }
-
-  private static String parameter(String query, String name, String fallback) {
-    if (query == null) {
-      return fallback;
-    }
-    for (var pair : query.split("&")) {
-      if (pair.startsWith(name + "=")) {
-        return URLDecoder.decode(pair.substring(name.length() + 1), StandardCharsets.UTF_8);
-      }
-    }
-    return fallback;
   }
 
   private void reply(HttpExchange exchange, String path, ObjectNode body) throws IOException {
