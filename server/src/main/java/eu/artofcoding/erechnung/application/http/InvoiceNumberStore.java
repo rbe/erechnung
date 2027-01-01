@@ -6,11 +6,8 @@ import eu.artofcoding.erechnung.domain.numbering.InvoiceNumber;
 import eu.artofcoding.erechnung.domain.numbering.NumberRange;
 import eu.artofcoding.erechnung.domain.numbering.NumberRangeKey;
 import java.io.IOException;
-import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -169,25 +166,12 @@ final class InvoiceNumberStore {
   }
 
   private void write(NumberRange range) throws IOException {
-    var file = stateFile(range.key());
-    Files.createDirectories(file.getParent());
     var state = Replies.MAPPER.createObjectNode().put("last", range.last());
     var sent = state.putArray("sent");
     range.sent().forEach(sent::add);
     var deleted = state.putArray("deleted");
     range.deleted().forEach(deleted::add);
-    var staging = Files.createTempFile(file.getParent(), ".state-", ".part");
-    try {
-      Replies.MAPPER.writeValue(staging.toFile(), state);
-      // Without this a power loss after the move can leave an empty state file.
-      try (var channel = FileChannel.open(staging, StandardOpenOption.WRITE)) {
-        channel.force(true);
-      }
-      Files.move(
-          staging, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-    } finally {
-      Files.deleteIfExists(staging);
-    }
+    JsonFile.replace(stateFile(range.key()), state);
   }
 
   private Path stateFile(NumberRangeKey key) {

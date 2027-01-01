@@ -198,6 +198,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/buyers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List each buyer of the stored invoices with its link to a person of OrgMe. Subsystem mode only. */
+        get: operations["listBuyers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/buyers/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Link a buyer to a person of OrgMe, in place of an earlier link. Subsystem mode only. */
+        post: operations["linkBuyer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/buyers/unlink": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove the link of a buyer. Subsystem mode only. */
+        post: operations["unlinkBuyer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/persons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The buyers that are linked to one person of OrgMe (rule 19 of the contract of rbe/orgme-contract). Subsystem mode only. */
+        get: operations["listLinkedPersons"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pdfs": {
         parameters: {
             query?: never;
@@ -289,6 +357,8 @@ export interface components {
             contract: number;
             /** @description Always true: GET /tools lists the tools for the assistant of OrgMe. */
             tools: boolean;
+            /** @description Always true: GET /persons answers the buyers that are linked to a person of OrgMe. */
+            persons: boolean;
         };
         FileEntry: {
             /** @description Path relative to the data folder, with /. */
@@ -297,6 +367,46 @@ export interface components {
             size: number;
             /** @description Time of the last change, ISO 8601 in UTC. */
             modified: string;
+        };
+        BuyerReference: {
+            /** @description The tenant M of the invoice number, 1 to 9. */
+            tenant: number;
+            /** @description The customer number, buyer.id of the invoice JSON. */
+            buyer: string;
+        };
+        BuyerLink: {
+            /** @description The tenant M of the invoice number, 1 to 9. */
+            tenant: number;
+            /** @description The customer number, buyer.id of the invoice JSON. */
+            buyer: string;
+            /** @description The id of the person of OrgMe, 1 to 200 characters. */
+            person: string;
+        };
+        StoredBuyer: {
+            /** @description The tenant M of the invoice number, 1 to 9. */
+            tenant: number;
+            /** @description The customer number, buyer.id of the invoice JSON. */
+            buyer: string;
+            /** @description The name in the invoice with the highest number. */
+            name: string;
+            /** @description How many stored invoices name this buyer. */
+            invoices: number;
+            /** @description The id of the linked person of OrgMe. Missing without a link. */
+            person?: string;
+        };
+        BuyerList: {
+            buyers: components["schemas"]["StoredBuyer"][];
+        };
+        LinkedPersons: {
+            persons: components["schemas"]["LinkedPerson"][];
+        };
+        LinkedPerson: {
+            /** @description The name of the buyer. */
+            title: string;
+            /** @description The tenant and the number of invoices. */
+            text: string;
+            /** @description The page of the UI package, relative to its mount place. Empty for the page with the files. */
+            href: string;
         };
         InvoiceNumberList: {
             numbers: components["schemas"]["IssuedInvoiceNumber"][];
@@ -803,6 +913,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceNumber"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    listBuyers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The buyers, ordered by name. Empty without an invoice. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuyerList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    linkBuyer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuyerLink"];
+            };
+        };
+        responses: {
+            /** @description The buyer as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoredBuyer"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    unlinkBuyer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuyerReference"];
+            };
+        };
+        responses: {
+            /** @description The buyer as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoredBuyer"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    listLinkedPersons: {
+        parameters: {
+            query: {
+                /** @description The id of the person of OrgMe, 1 to 200 characters. */
+                id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The linked buyers, ordered by title, at most 200. Empty without a link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkedPersons"];
                 };
             };
             400: components["responses"]["Error"];

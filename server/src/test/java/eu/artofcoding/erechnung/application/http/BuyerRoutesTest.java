@@ -1,0 +1,239 @@
+package eu.artofcoding.erechnung.application.http;
+
+// id: ADR-2027-01-01-swc
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import eu.artofcoding.erechnung.domain.numbering.InvoiceNumber;
+import eu.artofcoding.erechnung.domain.numbering.NumberRangeKey;
+import java.net.URI;
+import java.net.http.HttpRequest;
+import java.net.http.HttpRequest.BodyPublishers;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class BuyerRoutesTest {
+
+  private static final ObjectMapper MAPPER = new ObjectMapper();
+
+  private static final String PERSON = "person-kim";
+
+  @TempDir Path folder;
+
+  private InvoiceNumberStore store;
+
+  private InvoiceHttpServer server;
+
+  @BeforeEach
+  void start() throws Exception {
+    var data = DataFolder.of(folder, null);
+    store = new InvoiceNumberStore(data);
+    server =
+        InvoiceHttpServer.start(
+            "127.0.0.1", 0, new InvoiceHttpServer.Options(data, null, TestTls.server()));
+  }
+
+  @AfterEach
+  void stop() {
+    server.close();
+  }
+
+  @Test
+  @DisplayName("each buyer is listed once per tenant, by name, with the name of its last invoice")
+  void should_list_each_buyer_once_when_invoices_name_it() throws Exception {
+    invoice(1, "K-1", "Zeder GmbH");
+    invoice(1, "K-1", "Öztürk GmbH");
+    invoice(2, "K-1", "Pinie AG");
+    invoice(1, "", "Ohne Nummer");
+    Files.writeString(store.invoiceJson(invoice(1, "K-9", "Defekt")), "{");
+
+    assertEquals(
+        MAPPER.readTree(
+            """
+            {"buyers": [
+              {"tenant": 1, "buyer": "K-1", "name": "Öztürk GmbH", "invoices": 2},
+              {"tenant": 2, "buyer": "K-1", "name": "Pinie AG", "invoices": 1}]}
+            """),
+        json(get("/buyers")));
+  }
+
+  @Test
+  @DisplayName("without an invoice there is no buyer and no linked person")
+  void should_answer_empty_lists_when_there_is_no_invoice() throws Exception {
+    assertEquals(0, json(get("/buyers")).get("buyers").size());
+    assertEquals(0, json(get("/persons?id=" + PERSON)).get("persons").size());
+  }
+
+  @Test
+  @DisplayName("a link holds for one tenant, is replaced by a new one, and survives a restart")
+  void should_keep_the_link_when_a_buyer_is_linked() throws Exception {
+    invoice(1, "K-1", "Kim Beispiel");
+    invoice(2, "K-1", "Pinie AG");
+    link(1, "K-1", "person-other");
+
+    assertEquals(PERSON, json(link(1, "K-1", PERSON)).get("person").asText());
+    stop();
+    start();
+
+    var buyers = json(get("/buyers")).get("buyers");
+    assertEquals(PERSON, buyers.get(0).get("person").asText());
+    assertFalse(buyers.get(1).has("person"));
+    assertEquals(
+        MAPPER.readTree(
+            """
+            {"persons": [
+              {"title": "Kim Beispiel", "text": "Käufer, Mandant 1, 1 Rechnung", "href": ""}]}
+            """),
+        json(get("/persons?id=" + PERSON)));
+    assertEquals(0, json(get("/persons?id=person-other")).get("persons").size());
+  }
+
+  @Test
+  @DisplayName("the link is never in the invoice JSON, and no file route answers its file")
+  void should_keep_the_link_out_of_the_invoice_when_a_buyer_is_linked() throws Exception {
+    var number = invoice(1, "K-1", "Kim Beispiel");
+    var before = Files.readString(store.invoiceJson(number));
+    link(1, "K-1", PERSON);
+
+    assertEquals(before, Files.readString(store.invoiceJson(number)));
+    assertFalse(get("/files").body().contains(PersonLinkStore.FILE));
+    assertTrue(get("/files/" + PersonLinkStore.FILE).statusCode() >= 400);
+  }
+
+  @Test
+  @DisplayName("removing a link twice leaves the buyer without a link")
+  void should_remove_the_link_when_a_buyer_is_unlinked() throws Exception {
+    invoice(1, "K-1", "Kim Beispiel");
+    link(1, "K-1", PERSON);
+    var body = "{\"tenant\": 1, \"buyer\": \"K-1\"}";
+
+    assertFalse(json(post("/buyers/unlink", body)).has("person"));
+    assertFalse(json(post("/buyers/unlink", body)).has("person"));
+    assertFalse(json(get("/buyers")).at("/buyers/0").has("person"));
+  }
+
+  @Test
+  @DisplayName("a wrong id, a wrong body, and an unknown buyer are refused")
+  void should_refuse_when_the_input_is_wrong() throws Exception {
+    invoice(1, "K-1", "Kim Beispiel");
+
+    assertEquals(200, link(1, "K-1", "x".repeat(200)).statusCode());
+    assertEquals(400, link(1, "K-1", "x".repeat(201)).statusCode());
+    assertEquals(400, link(1, "K-1", " ").statusCode());
+    assertEquals(400, post("/buyers/link", "{\"tenant\": 1, \"buyer\": \"K-1\"}").statusCode());
+    assertEquals(404, link(2, "K-1", PERSON).statusCode());
+    assertEquals(404, post("/buyers/unlink", "{\"tenant\": 1, \"buyer\": \"K-2\"}").statusCode());
+    assertEquals(400, get("/persons").statusCode());
+    assertEquals(400, get("/persons?id=").statusCode());
+    assertEquals(400, get("/persons?id=" + "x".repeat(201)).statusCode());
+  }
+
+  @Test
+  @DisplayName("the link goes with the last invoice of the buyer, not before")
+  void should_remove_the_link_when_the_last_invoice_is_deleted() throws Exception {
+    var first = invoice(1, "K-1", "Kim Beispiel");
+    var second = invoice(1, "K-1", "Kim Beispiel");
+    link(1, "K-1", PERSON);
+
+    assertEquals(204, delete(second).statusCode());
+    assertEquals(1, json(get("/persons?id=" + PERSON)).get("persons").size());
+    assertEquals(204, delete(first).statusCode());
+    invoice(1, "K-1", "Neue Kundin");
+
+    assertFalse(json(get("/buyers")).at("/buyers/0").has("person"));
+  }
+
+  @Test
+  @DisplayName("a damaged file of the links answers 500, stays as it is, and deletes no invoice")
+  void should_change_nothing_when_the_file_is_damaged() throws Exception {
+    var number = invoice(1, "K-1", "Kim Beispiel");
+    var file = folder.resolve(PersonLinkStore.FILE);
+    for (var damaged : new String[] {"{", "{}", "{\"links\": [{\"tenant\": 1}]}"}) {
+      Files.writeString(file, damaged);
+
+      assertEquals(500, get("/buyers").statusCode());
+      assertEquals(500, link(1, "K-1", PERSON).statusCode());
+      assertEquals(500, delete(number).statusCode());
+      assertEquals(damaged, Files.readString(file));
+    }
+    assertTrue(Files.exists(store.invoiceJson(number)));
+  }
+
+  @Test
+  @DisplayName("one person has at most 200 buyers in the answer")
+  void should_limit_the_answer_when_a_person_has_many_buyers() throws Exception {
+    var links = new PersonLinkStore(DataFolder.of(folder, null));
+    for (var i = 0; i < 201; i++) {
+      invoice(1, "K-" + i, "Kim Beispiel");
+      links.link(new BuyerKey(1, "K-" + i), PERSON);
+    }
+
+    assertEquals(200, json(get("/persons?id=" + PERSON)).get("persons").size());
+  }
+
+  @Test
+  @DisplayName("without a data folder the routes answer 404")
+  void should_answer_404_when_no_data_folder_is_set() throws Exception {
+    server.close();
+    server = InvoiceHttpServer.start("127.0.0.1", 0, TestTls.options());
+
+    assertEquals(404, get("/buyers").statusCode());
+    assertEquals(404, get("/persons?id=" + PERSON).statusCode());
+    assertEquals(404, link(1, "K-1", PERSON).statusCode());
+  }
+
+  private InvoiceNumber invoice(int tenant, String buyer, String name) throws Exception {
+    var number = store.issue(new NumberRangeKey(tenant, 1));
+    var json = MAPPER.createObjectNode().put("invoiceNumber", number.toString());
+    json.putObject("buyer").put("id", buyer).put("name", name);
+    var file = store.invoiceJson(number);
+    Files.createDirectories(file.getParent());
+    Files.writeString(file, json.toString());
+    return number;
+  }
+
+  private HttpResponse<String> link(int tenant, String buyer, String person) throws Exception {
+    var body = MAPPER.createObjectNode().put("tenant", tenant).put("buyer", buyer);
+    return post("/buyers/link", body.put("person", person).toString());
+  }
+
+  private HttpResponse<String> delete(InvoiceNumber number) throws Exception {
+    return send(HttpRequest.newBuilder(uri("/invoices/" + number)).DELETE());
+  }
+
+  private HttpResponse<String> post(String path, String body) throws Exception {
+    return send(
+        HttpRequest.newBuilder(uri(path))
+            .header("Content-Type", "application/json")
+            .POST(BodyPublishers.ofString(body)));
+  }
+
+  private HttpResponse<String> get(String path) throws Exception {
+    return send(HttpRequest.newBuilder(uri(path)));
+  }
+
+  private static JsonNode json(HttpResponse<String> response) throws Exception {
+    assertEquals(200, response.statusCode(), response.body());
+    return MAPPER.readTree(response.body());
+  }
+
+  private URI uri(String path) {
+    return URI.create("https://127.0.0.1:" + server.port() + path);
+  }
+
+  private static HttpResponse<String> send(HttpRequest.Builder request) throws Exception {
+    try (var client = TestTls.client()) {
+      return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+    }
+  }
+}

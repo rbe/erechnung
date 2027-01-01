@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "E-Rechnung",
-    "version": "1.5.0",
+    "version": "1.6.0",
     "description": "JSON API for the E-Rechnung command-line operations. Without ORGME_TOKEN_FILE there is no token, and the server listens with HTTPS only on the local machine and reads filesystem paths the caller can already use. With ORGME_TOKEN_FILE every route needs the bearer token. With ORGME_SUBSYSTEM_DIR the server listens with HTTPS on 127.0.0.1:8082, every path is relative to that data folder, and the file routes exist (docs/adr/ADR-0010.md)."
   },
   "servers": [
@@ -488,6 +488,155 @@
         }
       }
     },
+    "/buyers": {
+      "get": {
+        "operationId": "listBuyers",
+        "summary": "List each buyer of the stored invoices with its link to a person of OrgMe. Subsystem mode only.",
+        "responses": {
+          "200": {
+            "description": "The buyers, ordered by name. Empty without an invoice.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuyerList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/buyers/link": {
+      "post": {
+        "operationId": "linkBuyer",
+        "summary": "Link a buyer to a person of OrgMe, in place of an earlier link. Subsystem mode only.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuyerLink"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The buyer as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredBuyer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/buyers/unlink": {
+      "post": {
+        "operationId": "unlinkBuyer",
+        "summary": "Remove the link of a buyer. Subsystem mode only.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuyerReference"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The buyer as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredBuyer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/persons": {
+      "get": {
+        "operationId": "listLinkedPersons",
+        "summary": "The buyers that are linked to one person of OrgMe (rule 19 of the contract of rbe/orgme-contract). Subsystem mode only.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "The id of the person of OrgMe, 1 to 200 characters."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The linked buyers, ordered by title, at most 200. Empty without a link.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkedPersons"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/pdfs": {
       "get": {
         "operationId": "listPdfs",
@@ -710,7 +859,7 @@
       "Health": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["name", "version", "contract", "tools"],
+        "required": ["name", "version", "contract", "tools", "persons"],
         "properties": {
           "name": {
             "type": "string",
@@ -726,6 +875,10 @@
           "tools": {
             "type": "boolean",
             "description": "Always true: GET /tools lists the tools for the assistant of OrgMe."
+          },
+          "persons": {
+            "type": "boolean",
+            "description": "Always true: GET /persons answers the buyers that are linked to a person of OrgMe."
           }
         }
       },
@@ -747,6 +900,140 @@
             "type": "string",
             "minLength": 1,
             "description": "Time of the last change, ISO 8601 in UTC."
+          }
+        }
+      },
+      "BuyerReference": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tenant",
+          "buyer"
+        ],
+        "properties": {
+          "tenant": {
+            "type": "integer",
+            "description": "The tenant M of the invoice number, 1 to 9."
+          },
+          "buyer": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The customer number, buyer.id of the invoice JSON."
+          }
+        }
+      },
+      "BuyerLink": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tenant",
+          "buyer",
+          "person"
+        ],
+        "properties": {
+          "tenant": {
+            "type": "integer",
+            "description": "The tenant M of the invoice number, 1 to 9."
+          },
+          "buyer": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The customer number, buyer.id of the invoice JSON."
+          },
+          "person": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of the person of OrgMe, 1 to 200 characters."
+          }
+        }
+      },
+      "StoredBuyer": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tenant",
+          "buyer",
+          "name",
+          "invoices"
+        ],
+        "properties": {
+          "tenant": {
+            "type": "integer",
+            "description": "The tenant M of the invoice number, 1 to 9."
+          },
+          "buyer": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The customer number, buyer.id of the invoice JSON."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The name in the invoice with the highest number."
+          },
+          "invoices": {
+            "type": "integer",
+            "description": "How many stored invoices name this buyer."
+          },
+          "person": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of the linked person of OrgMe. Missing without a link."
+          }
+        }
+      },
+      "BuyerList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "buyers"
+        ],
+        "properties": {
+          "buyers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoredBuyer"
+            }
+          }
+        }
+      },
+      "LinkedPersons": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "persons"
+        ],
+        "properties": {
+          "persons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LinkedPerson"
+            }
+          }
+        }
+      },
+      "LinkedPerson": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "text",
+          "href"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The name of the buyer."
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The tenant and the number of invoices."
+          },
+          "href": {
+            "type": "string",
+            "description": "The page of the UI package, relative to its mount place. Empty for the page with the files."
           }
         }
       },

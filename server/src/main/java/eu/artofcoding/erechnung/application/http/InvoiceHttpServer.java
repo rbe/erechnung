@@ -57,6 +57,8 @@ public final class InvoiceHttpServer implements AutoCloseable {
 
   private final StoredInvoiceRoutes invoices;
 
+  private final BuyerRoutes buyers;
+
   private final ObjectNode tools;
 
   private final ReentrantLock operations = new ReentrantLock();
@@ -95,10 +97,18 @@ public final class InvoiceHttpServer implements AutoCloseable {
     this.options = options;
     this.bearer = options.token() == null ? null : new BearerToken(options.token());
     this.files = options.dataFolder() == null ? null : new FileRoutes(options.dataFolder());
-    var store = options.dataFolder() == null ? null : new InvoiceNumberStore(options.dataFolder());
-    this.numbers = store == null ? null : new InvoiceNumberRoutes(store, validator);
-    this.invoices =
-        store == null ? null : new StoredInvoiceRoutes(options.dataFolder(), store, validator);
+    if (options.dataFolder() == null) {
+      this.numbers = null;
+      this.invoices = null;
+      this.buyers = null;
+    } else {
+      var store = new InvoiceNumberStore(options.dataFolder());
+      var stored = new StoredInvoiceJson(store);
+      var links = new PersonLinkStore(options.dataFolder());
+      this.numbers = new InvoiceNumberRoutes(store, stored, links, validator);
+      this.invoices = new StoredInvoiceRoutes(options.dataFolder(), store, validator);
+      this.buyers = new BuyerRoutes(stored, links, validator);
+    }
     this.tools = AssistantTools.list(validator);
   }
 
@@ -199,6 +209,8 @@ public final class InvoiceHttpServer implements AutoCloseable {
       files.handle(exchange, path, method);
     } else if (invoices != null && "GET".equals(method) && StoredInvoiceRoutes.matches(path)) {
       invoices.handle(exchange, path);
+    } else if (buyers != null && BuyerRoutes.matches(path, method)) {
+      buyers.handle(exchange, path);
     } else if (numbers != null && InvoiceNumberRoutes.matches(path)) {
       numbers.handle(exchange, path, method);
     } else if (validator.hasPost(path) && "POST".equals(method)) {
@@ -214,7 +226,8 @@ public final class InvoiceHttpServer implements AutoCloseable {
         .put("name", "erechnung")
         .put("version", BuildVersion.current())
         .put("contract", CONTRACT_VERSION)
-        .put("tools", true);
+        .put("tools", true)
+        .put("persons", true);
   }
 
   private void invoiceOperation(HttpExchange exchange, String path) throws IOException {
