@@ -1,6 +1,6 @@
 {
   "name": "erechnung",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "description": "E-Rechnung: UI package for OrgMe (docs/adr/ADR-0010.md rule 7)",
   "type": "module",
   "files": [

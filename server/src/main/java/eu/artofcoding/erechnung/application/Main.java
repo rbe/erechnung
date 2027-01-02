@@ -143,7 +143,7 @@ public class Main implements Callable<Integer> {
     InvoiceHttpServer.Options options;
     try {
       options = environment.serverOptions();
-    } catch (IOException | IllegalStateException e) {
+    } catch (IOException | IllegalStateException | IllegalArgumentException e) {
       LOGGER.error("Could not prepare the data folder, the token file, or the TLS files", e);
       report(
           e.getMessage() == null
@@ -159,11 +159,12 @@ public class Main implements Callable<Integer> {
       return 1;
     }
     LOGGER.info(
-        "Serving the invoice API at https://{}:{}/, data folder {}, token {}",
+        "Serving the invoice API at https://{}:{}/, data folder {}, token {}, sign-in {}",
         host,
         server.port(),
         options.dataFolder() == null ? "none" : options.dataFolder().root(),
-        options.token() == null ? "off" : "on");
+        options.token() == null ? "off" : "on",
+        options.login() == null ? "off" : "on");
     var running = server;
     Runtime.getRuntime()
         .addShutdownHook(
