@@ -39,4 +39,23 @@ One test runs the create command (`-p`) on a plain PDF and then the check comman
 
 ## Review
 
-Not invoked yet.
+- security: no listener, no secret, no new input.
+- privacy: no finding. The logged rule texts are fixed texts of the veraPDF profile, and they hold no content of the PDF.
+- ux: no screen.
+- api: no route and no body changes. `shared/openapi.json` only raises the version.
+- observability: one low finding, not taken: the line "could not read it" gives no cause. veraPDF writes the cause itself in the line before, such as "no.pdf doesn't appear to be a valid PDF". The output of the test shows both lines.
+- performance: no further validation runs.
+- Finding, fixed: the log named rules of PDF/A-1B for a PDF that declares no version. It is now checked against PDF/A-3B.
+- Finding, fixed: no test covered a rule that several objects break, and no test covered the limit of 20 rules.
+- Finding, fixed: the command test called `PdfUtils`. It now calls only the commands.
+- A second reading of the fixes found no new fault.
+- Rules, names, and pattern: no finding.
+- Gates: `editorconfig`, `format`, `lint`, `test`, `integration`, and `coverage` passed with `TOOLS=host`. No test was skipped in `test`. `integration` runs no test in this repository. All changed Java lines are covered.
+- plan: proven: `-k` accepts the PDF that `-p` created from a plain PDF, `CreateAndCheckCommandTest`.
+- plan: proven: the log names the broken rules before the conversion, `PdfUtilsTest.should_log_the_broken_rules_when_a_plain_pdf_is_converted`.
+- plan: proven: the log names another PDF/A version, `PdfUtilsTest.should_log_the_version_when_a_pdfa2_file_is_converted`.
+- plan: proven: the log says that a file is unreadable, `PdfUtilsTest.should_log_that_the_file_is_unreadable_when_it_is_no_pdf`.
+- plan: proven: a rule stands once, `PdfUtilsTest.should_name_a_rule_once_when_several_objects_break_it`.
+- plan: proven: a line says that rules after the 20th are left out, `PdfUtilsTest.should_leave_out_rules_when_more_than_twenty_are_broken`.
+- regression: none, this change fixes no fault.
+- Left alone: no test passes a PDF that declares PDF/A-1. The repository has no such file, and the code that accepts this version did not change. `make project-gaps` names [ADR-0006](../adr/ADR-0006.md) without a test, which is a rule about how to work.
