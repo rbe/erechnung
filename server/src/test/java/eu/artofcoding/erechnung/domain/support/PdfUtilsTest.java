@@ -1,6 +1,7 @@
 package eu.artofcoding.erechnung.domain.support;
 
 // id: ADR-0002
+// id: ADR-0004
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -9,7 +10,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Set;
@@ -122,6 +126,90 @@ class PdfUtilsTest {
     assertTrue(Files.isRegularFile(pdf));
     assertTrue(PdfUtils.isPdfA3(pdf));
     assertEquals(Set.of("same.pdf"), fileNames(tempDir));
+  }
+
+  @Test
+  @DisplayName("logs each broken PDF/A rule once before the conversion")
+  void should_log_the_broken_rules_when_a_plain_pdf_is_converted() throws Exception {
+    var plain = tempDir.resolve("plain.pdf");
+    Files.copy(Path.of("server/src/test/resources/EmptyPDF.pdf"), plain);
+
+    var log = logOfEnsurePdfA(plain);
+
+    var reason = log.indexOf("plain.pdf is converted to PDF/A-3B, because it breaks these rules");
+    assertTrue(reason >= 0, log);
+    assertTrue(reason < log.indexOf("Wrote PDF/A-3B"), log);
+    var rules = log.lines().filter(line -> line.matches("\\d+(\\.\\d+)+ .+")).toList();
+    assertFalse(rules.isEmpty(), log);
+    assertEquals(Set.copyOf(rules).size(), rules.size(), log);
+  }
+
+  @Test
+  @DisplayName("logs no reason when the PDF is already PDF/A-3")
+  void should_log_no_reason_when_the_pdf_is_already_pdfa3() {
+    var pdfA = tempDir.resolve("pdfa.pdf");
+    PdfUtils.convertToPdfA(Path.of("server/src/test/resources/EmptyPDF.pdf"), pdfA);
+
+    var log = logOfEnsurePdfA(pdfA);
+
+    assertTrue(log.contains("is already"), log);
+    assertFalse(log.contains("is converted"), log);
+  }
+
+  @Test
+  @DisplayName("logs the PDF/A version when a valid PDF/A-2 file is converted")
+  void should_log_the_version_when_a_pdfa2_file_is_converted() throws Exception {
+    var log = logOfEnsurePdfA(pdfA2());
+
+    assertTrue(log.contains("is converted to PDF/A-3B, because it is PDF/A 2b"), log);
+  }
+
+  @Test
+  @DisplayName("logs that veraPDF could not read a file that is no PDF")
+  void should_log_that_the_file_is_unreadable_when_it_is_no_pdf() throws Exception {
+    var noPdf = Files.writeString(tempDir.resolve("no.pdf"), "not a pdf");
+
+    var log =
+        logOf(() -> assertThrows(IllegalStateException.class, () -> PdfUtils.ensurePdfA(noPdf)));
+
+    assertTrue(log.contains("because veraPDF could not read it"), log);
+  }
+
+  /** slf4j-simple writes to the System.err of the moment, so the test reads the log there. */
+  private static String logOf(Runnable action) {
+    var previous = System.err;
+    var log = new ByteArrayOutputStream();
+    try (var stream = new PrintStream(log, true, StandardCharsets.UTF_8)) {
+      System.setErr(stream);
+      action.run();
+    } finally {
+      System.setErr(previous);
+    }
+    return log.toString(StandardCharsets.UTF_8);
+  }
+
+  private static String logOfEnsurePdfA(Path pdf) {
+    return logOf(() -> {
+      var pdfA = PdfUtils.ensurePdfA(pdf);
+      if (!pdfA.equals(pdf)) {
+        pdfA.toFile().delete();
+      }
+    });
+  }
+
+  /** A PDF/A-3B file without attachments is also valid PDF/A-2B when its metadata says so. */
+  private Path pdfA2() throws IOException {
+    var pdfA3 = tempDir.resolve("pdfa3.pdf");
+    var pdfA2 = tempDir.resolve("pdfa2.pdf");
+    PdfUtils.convertToPdfA(Path.of("server/src/test/resources/EmptyPDF.pdf"), pdfA3);
+    try (var doc = Loader.loadPDF(pdfA3.toFile())) {
+      var metadata = doc.getDocumentCatalog().getMetadata();
+      var xmp = new String(metadata.toByteArray(), StandardCharsets.UTF_8);
+      var part2 = xmp.replace("<pdfaid:part>3<", "<pdfaid:part>2<");
+      metadata.importXMPMetadata(part2.getBytes(StandardCharsets.UTF_8));
+      doc.save(pdfA2.toFile());
+    }
+    return pdfA2;
   }
 
   private Path pdfWithUnembeddedFont(String name) throws IOException {
