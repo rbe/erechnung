@@ -421,7 +421,7 @@ export interface components {
             persons: components["schemas"]["LinkedPerson"][];
         };
         LinkedPerson: {
-            /** @description The tenant and the customer number, as 1:K-1. Only this program reads it. */
+            /** @description The tenant and the customer number, as 1:K-1, 1 to 1000 characters. Only this program reads it. */
             key: string;
             /** @description The name of the buyer. */
             title: string;
@@ -434,7 +434,7 @@ export interface components {
             links: components["schemas"]["PersonLink"][];
         };
         PersonLink: {
-            /** @description The tenant and the customer number, as 1:K-1. Only this program reads it. */
+            /** @description The tenant and the customer number, as 1:K-1, 1 to 1000 characters. Only this program reads it. */
             key: string;
             /** @description The id of the person of OrgMe. */
             person: string;
@@ -448,7 +448,7 @@ export interface components {
             unused?: boolean;
         };
         PersonLinkChange: {
-            /** @description The tenant and the customer number, as 1:K-1. Only this program reads it. */
+            /** @description The tenant and the customer number, as 1:K-1, 1 to 1000 characters. Only this program reads it. */
             key: string;
             /** @description The id that the link names now, 1 to 200 characters. */
             person: string;

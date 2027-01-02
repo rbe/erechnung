@@ -29,6 +29,9 @@ final class BuyerRoutes {
   /** Rule 19 of ADR-0001 of rbe/orgme-contract. */
   static final int MAX_PERSON_ID = 200;
 
+  /** The longest key of a person in rule 21 of rbe/orgme-contract. */
+  static final int MAX_KEY = 1000;
+
   /** Rule 19 of ADR-0001 of rbe/orgme-contract. */
   static final int MAX_LINKED_PERSONS = 200;
 
@@ -122,14 +125,16 @@ final class BuyerRoutes {
     // The check of the body lets null pass, and asText() would make it the text "null".
     var person = checkedPerson(body.get("person").asText(""));
     var to = body.has("to") ? checkedPerson(body.get("to").asText("")) : null;
-    var key = BuyerKey.of(body.get("key").asText("")).orElseThrow(BuyerRoutes::unknownBuyer);
+    var key =
+        BuyerKey.of(checkedKey(body.get("key").asText(""))).orElseThrow(BuyerRoutes::unknownBuyer);
     if (links.replace(key, person, to)) {
       return;
     }
     if (!links.links().containsKey(key) && find(key).isEmpty()) {
       throw unknownBuyer();
     }
-    throw new RequestFailure(409, "This buyer has no link to this person any more.");
+    throw new RequestFailure(
+        409, "This buyer has no link to this person any more. Load the page again.");
   }
 
   private static ObjectNode shown(ObjectNode row, StoredBuyer buyer) {
@@ -191,6 +196,13 @@ final class BuyerRoutes {
 
   private static String personId(HttpExchange exchange) {
     return checkedPerson(QueryParameter.of(exchange, "id", ""));
+  }
+
+  private static String checkedKey(String key) {
+    if (key.isEmpty() || key.codePointCount(0, key.length()) > MAX_KEY) {
+      throw new RequestFailure(400, "The key must have 1 to " + MAX_KEY + " characters.");
+    }
+    return key;
   }
 
   private static String checkedPerson(String person) {

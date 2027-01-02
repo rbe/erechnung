@@ -60,7 +60,7 @@ java -jar build/dist/erechnung.jar --serve
 
 `POST /invoices` creates a ZUGFeRD PDF (`-p`). `POST /invoices/extract` extracts XML (`-x`). `POST /invoices/check` checks PDF/A-3 and EN 16931 (`-k`). `POST /invoices/pdfa` converts to PDF/A-3B (`-a`). `POST /invoices/from-template` fills a Writer template (`-w`). `POST /invoices/embed` adds the XML of an invoice JSON to a PDF/A-3 file that another program made, such as `rbe/odisee`.
 
-In subsystem mode, `POST /invoice-numbers` gives the next invoice number `MNNZZZZ` of a tenant `M` and a number range `NN`. `POST /invoices/{number}/sent` makes the number final. `DELETE /invoices/{number}` deletes an invoice that was not sent, and frees its number when it is the last of its range ([ADR-0011](adr/ADR-0011.md)). `GET /buyers` lists the buyers of the invoices, `POST /buyers/link` and `POST /buyers/unlink` set and remove the link of a buyer to a person of OrgMe, and `GET /persons?id=` answers the buyers of one person, and `/person-links` lists and changes the links ([ADR-2027-01-01-swc](adr/ADR-2027-01-01-swc.md)).
+In subsystem mode, `POST /invoice-numbers` gives the next invoice number `MNNZZZZ` of a tenant `M` and a number range `NN`. `POST /invoices/{number}/sent` makes the number final. `DELETE /invoices/{number}` deletes an invoice that was not sent, and frees its number when it is the last of its range ([ADR-0011](adr/ADR-0011.md)). `GET /buyers` lists the buyers of the invoices, `POST /buyers/link` and `POST /buyers/unlink` set and remove the link of a buyer to a person of OrgMe, and `GET /persons?id=` answers the buyers of one person ([ADR-2027-01-01-swc](adr/ADR-2027-01-01-swc.md)). `GET /person-links` lists the links, and `POST /person-links` moves or removes one.
 
 ## TypeScript client
 

@@ -1239,7 +1239,7 @@
           "key": {
             "type": "string",
             "minLength": 1,
-            "description": "The tenant and the customer number, as 1:K-1. Only this program reads it."
+            "description": "The tenant and the customer number, as 1:K-1, 1 to 1000 characters. Only this program reads it."
           },
           "title": {
             "type": "string",
@@ -1286,7 +1286,7 @@
           "key": {
             "type": "string",
             "minLength": 1,
-            "description": "The tenant and the customer number, as 1:K-1. Only this program reads it."
+            "description": "The tenant and the customer number, as 1:K-1, 1 to 1000 characters. Only this program reads it."
           },
           "person": {
             "type": "string",
@@ -1324,7 +1324,7 @@
           "key": {
             "type": "string",
             "minLength": 1,
-            "description": "The tenant and the customer number, as 1:K-1. Only this program reads it."
+            "description": "The tenant and the customer number, as 1:K-1, 1 to 1000 characters. Only this program reads it."
           },
           "person": {
             "type": "string",

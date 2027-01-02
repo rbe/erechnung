@@ -295,6 +295,7 @@ class BuyerRoutesTest {
       assertEquals(400, changeLink("1:K-1", PERSON, to).statusCode());
       assertEquals(400, changeLink("1:K-1", to, null).statusCode());
     }
+    assertEquals(400, changeLink("1:" + "x".repeat(999), PERSON, null).statusCode());
     assertEquals(400, post("/person-links", "{\"key\": \"1:K-1\"}").statusCode());
     var empty = "{\"key\": \"1:K-1\", \"person\": \"person-kim\", \"to\": null}";
     assertEquals(400, post("/person-links", empty).statusCode());
