@@ -4,6 +4,7 @@ package eu.artofcoding.erechnung.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -49,6 +50,18 @@ class SubsystemEnvironmentTest {
     assertEquals("127.0.0.1", SubsystemEnvironment.SUBSYSTEM_HOST);
     assertEquals(data.toRealPath(), options.dataFolder().root());
     assertEquals(options.token() + "\n", Files.readString(data.resolve("token")));
+  }
+
+  @Test
+  @DisplayName("only an API that runs alone has a login service")
+  void should_use_the_login_service_when_there_is_no_data_folder() {
+    var login = Map.of("ORGME_LOGIN_CLIENT_DIR", "/login-client");
+    var subsystem =
+        Map.of("ORGME_LOGIN_CLIENT_DIR", "/login-client", "ORGME_SUBSYSTEM_DIR", "/data");
+
+    assertNotNull(SubsystemEnvironment.from(login).loginService());
+    assertNull(SubsystemEnvironment.from(subsystem).loginService());
+    assertNull(SubsystemEnvironment.from(Map.of()).loginService());
   }
 
   @Test

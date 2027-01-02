@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "E-Rechnung",
-    "version": "1.6.1",
-    "description": "JSON API for the E-Rechnung command-line operations. Without ORGME_TOKEN_FILE there is no token, and the server listens with HTTPS only on the local machine and reads filesystem paths the caller can already use. With ORGME_TOKEN_FILE every route needs the bearer token. With ORGME_SUBSYSTEM_DIR the server listens with HTTPS on 127.0.0.1:8082, every path is relative to that data folder, and the file routes exist (docs/adr/ADR-0010.md)."
+    "version": "1.7.0",
+    "description": "JSON API for the E-Rechnung command-line operations. Without ORGME_TOKEN_FILE there is no token, and the server listens with HTTPS only on the local machine and reads filesystem paths the caller can already use. With ORGME_TOKEN_FILE every route needs the bearer token. With a login service (rule 20 of rbe/orgme-contract), a browser that is signed in may call every route too, and GET /health is open. The server then also answers GET /, /login, and /login/callback with a page or a redirect, which this file does not describe. With ORGME_SUBSYSTEM_DIR the server listens with HTTPS on 127.0.0.1:8082, every path is relative to that data folder, and the file routes exist (docs/adr/ADR-0010.md)."
   },
   "servers": [
     {
@@ -36,6 +36,12 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
           }
         }
       }
@@ -58,7 +64,13 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
             "$ref": "#/components/responses/Error"
           }
         }
@@ -83,10 +95,16 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "404": {
             "$ref": "#/components/responses/Error"
           },
           "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
             "$ref": "#/components/responses/Error"
           }
         }
@@ -126,10 +144,16 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "404": {
             "$ref": "#/components/responses/Error"
           },
           "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
             "$ref": "#/components/responses/Error"
           }
         }
@@ -175,6 +199,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "404": {
             "$ref": "#/components/responses/Error"
           },
@@ -182,6 +209,9 @@
             "$ref": "#/components/responses/Error"
           },
           "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
             "$ref": "#/components/responses/Error"
           }
         }
@@ -226,10 +256,16 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "404": {
             "$ref": "#/components/responses/Error"
           },
           "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
             "$ref": "#/components/responses/Error"
           }
         }
@@ -265,7 +301,13 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
             "$ref": "#/components/responses/Error"
           }
         }
@@ -303,7 +345,13 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
             "$ref": "#/components/responses/Error"
           }
         }
@@ -341,7 +389,13 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
             "$ref": "#/components/responses/Error"
           }
         }
@@ -379,7 +433,13 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
             "$ref": "#/components/responses/Error"
           }
         }
@@ -417,7 +477,13 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
             "$ref": "#/components/responses/Error"
           }
         }
@@ -441,10 +507,16 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "404": {
             "$ref": "#/components/responses/Error"
           },
           "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
             "$ref": "#/components/responses/Error"
           }
         }
@@ -479,10 +551,16 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "404": {
             "$ref": "#/components/responses/Error"
           },
           "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
             "$ref": "#/components/responses/Error"
           }
         }
@@ -506,10 +584,16 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "404": {
             "$ref": "#/components/responses/Error"
           },
           "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
             "$ref": "#/components/responses/Error"
           }
         }
@@ -546,10 +630,16 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "404": {
             "$ref": "#/components/responses/Error"
           },
           "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
             "$ref": "#/components/responses/Error"
           }
         }
@@ -586,10 +676,16 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "404": {
             "$ref": "#/components/responses/Error"
           },
           "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
             "$ref": "#/components/responses/Error"
           }
         }
@@ -628,10 +724,16 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "404": {
             "$ref": "#/components/responses/Error"
           },
           "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
             "$ref": "#/components/responses/Error"
           }
         }
@@ -668,10 +770,16 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "404": {
             "$ref": "#/components/responses/Error"
           },
           "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
             "$ref": "#/components/responses/Error"
           }
         }
@@ -698,10 +806,16 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "404": {
             "$ref": "#/components/responses/Error"
           },
           "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
             "$ref": "#/components/responses/Error"
           }
         }
@@ -732,6 +846,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "404": {
             "$ref": "#/components/responses/Error"
           },
@@ -739,6 +856,9 @@
             "$ref": "#/components/responses/Error"
           },
           "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
             "$ref": "#/components/responses/Error"
           }
         }
@@ -777,10 +897,16 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "404": {
             "$ref": "#/components/responses/Error"
           },
           "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
             "$ref": "#/components/responses/Error"
           }
         }
@@ -818,7 +944,13 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
             "$ref": "#/components/responses/Error"
           }
         }
@@ -845,7 +977,7 @@
         }
       },
       "Unauthorized": {
-        "description": "The bearer token is missing or wrong. The answer has the header WWW-Authenticate: Bearer.",
+        "description": "The bearer token is missing or wrong, and no browser is signed in at the login service. The answer has the header WWW-Authenticate: Bearer.",
         "content": {
           "application/json": {
             "schema": {
@@ -859,7 +991,13 @@
       "Health": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["name", "version", "contract", "tools", "persons"],
+        "required": [
+          "name",
+          "version",
+          "contract",
+          "tools",
+          "persons"
+        ],
         "properties": {
           "name": {
             "type": "string",
@@ -885,7 +1023,11 @@
       "FileEntry": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["name", "size", "modified"],
+        "required": [
+          "name",
+          "size",
+          "modified"
+        ],
         "properties": {
           "name": {
             "type": "string",
@@ -1040,7 +1182,9 @@
       "InvoiceNumberList": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["numbers"],
+        "required": [
+          "numbers"
+        ],
         "properties": {
           "numbers": {
             "type": "array",
@@ -1053,7 +1197,10 @@
       "IssuedInvoiceNumber": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["number", "sent"],
+        "required": [
+          "number",
+          "sent"
+        ],
         "properties": {
           "number": {
             "type": "string",
@@ -1069,7 +1216,10 @@
       "InvoiceNumberRequest": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["tenant", "range"],
+        "required": [
+          "tenant",
+          "range"
+        ],
         "properties": {
           "tenant": {
             "type": "integer",
@@ -1084,7 +1234,9 @@
       "InvoiceNumber": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["number"],
+        "required": [
+          "number"
+        ],
         "properties": {
           "number": {
             "type": "string",
@@ -1096,7 +1248,10 @@
       "SentMark": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["number", "sent"],
+        "required": [
+          "number",
+          "sent"
+        ],
         "properties": {
           "number": {
             "type": "string",
@@ -1111,7 +1266,11 @@
       "EmbedXmlRequest": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["json", "pdf", "output"],
+        "required": [
+          "json",
+          "pdf",
+          "output"
+        ],
         "properties": {
           "json": {
             "type": "string",
@@ -1133,7 +1292,9 @@
       "EmbedXmlResponse": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["output"],
+        "required": [
+          "output"
+        ],
         "properties": {
           "output": {
             "type": "string",
@@ -1144,7 +1305,9 @@
       "FileList": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["files"],
+        "required": [
+          "files"
+        ],
         "properties": {
           "files": {
             "type": "array",
@@ -1157,7 +1320,11 @@
       "CreateZugferdPdfRequest": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["tenantId", "customerId", "invoiceId"],
+        "required": [
+          "tenantId",
+          "customerId",
+          "invoiceId"
+        ],
         "properties": {
           "tenantId": {
             "type": "string",
@@ -1176,7 +1343,9 @@
       "CreateZugferdPdfResponse": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["pdf"],
+        "required": [
+          "pdf"
+        ],
         "properties": {
           "pdf": {
             "type": "string",
@@ -1188,7 +1357,9 @@
       "ExtractZugferdXmlRequest": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["file"],
+        "required": [
+          "file"
+        ],
         "properties": {
           "file": {
             "type": "string",
@@ -1200,7 +1371,10 @@
       "ExtractZugferdXmlResponse": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["extracted", "xml"],
+        "required": [
+          "extracted",
+          "xml"
+        ],
         "properties": {
           "extracted": {
             "type": "boolean"
@@ -1214,7 +1388,9 @@
       "CheckZugferdPdfRequest": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["file"],
+        "required": [
+          "file"
+        ],
         "properties": {
           "file": {
             "type": "string",
@@ -1226,7 +1402,10 @@
       "CheckZugferdPdfResponse": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["valid", "report"],
+        "required": [
+          "valid",
+          "report"
+        ],
         "properties": {
           "valid": {
             "type": "boolean",
@@ -1240,7 +1419,9 @@
       "ConvertPdfARequest": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["source"],
+        "required": [
+          "source"
+        ],
         "properties": {
           "source": {
             "type": "string",
@@ -1255,7 +1436,9 @@
       "ConvertPdfAResponse": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["target"],
+        "required": [
+          "target"
+        ],
         "properties": {
           "target": {
             "type": "string",
@@ -1267,7 +1450,11 @@
       "CreateFromTemplateRequest": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["json", "template", "output"],
+        "required": [
+          "json",
+          "template",
+          "output"
+        ],
         "properties": {
           "json": {
             "type": "string",
@@ -1289,7 +1476,9 @@
       "CreateFromTemplateResponse": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["output"],
+        "required": [
+          "output"
+        ],
         "properties": {
           "output": {
             "type": "string",
@@ -1300,7 +1489,9 @@
       "Error": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["error"],
+        "required": [
+          "error"
+        ],
         "properties": {
           "error": {
             "type": "string",
@@ -1311,7 +1502,10 @@
       "InvoiceList": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["total", "invoices"],
+        "required": [
+          "total",
+          "invoices"
+        ],
         "properties": {
           "total": {
             "type": "integer",
@@ -1332,7 +1526,10 @@
       "InvoiceSummary": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["number", "sent"],
+        "required": [
+          "number",
+          "sent"
+        ],
         "properties": {
           "number": {
             "type": "string",
@@ -1364,7 +1561,10 @@
       "PdfList": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["total", "pdfs"],
+        "required": [
+          "total",
+          "pdfs"
+        ],
         "properties": {
           "total": {
             "type": "integer",
@@ -1385,7 +1585,11 @@
       "StoredInvoice": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["number", "sent", "invoice"],
+        "required": [
+          "number",
+          "sent",
+          "invoice"
+        ],
         "properties": {
           "number": {
             "type": "string"
@@ -1406,7 +1610,9 @@
       "ToolList": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["tools"],
+        "required": [
+          "tools"
+        ],
         "properties": {
           "tools": {
             "type": "array",

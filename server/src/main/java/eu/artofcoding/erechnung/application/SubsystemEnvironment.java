@@ -2,6 +2,7 @@ package eu.artofcoding.erechnung.application;
 
 import eu.artofcoding.erechnung.application.http.DataFolder;
 import eu.artofcoding.erechnung.application.http.InvoiceHttpServer;
+import eu.artofcoding.erechnung.application.http.LoginService;
 import eu.artofcoding.erechnung.application.http.TlsCertificate;
 import eu.artofcoding.erechnung.application.http.TokenFile;
 import eu.artofcoding.erechnung.domain.support.Configuration;
@@ -15,8 +16,11 @@ import java.util.Map;
  *
  * @param dataFolder {@code ORGME_SUBSYSTEM_DIR}, or {@code null}
  * @param tokenFile {@code ORGME_TOKEN_FILE}, or {@code null}
+ * @param loginFolder {@code ORGME_LOGIN_CLIENT_DIR}, or {@code null} without a login service
+ * @param loginAddress {@code ORGME_LOGIN_URL}, or {@code null} for the address of make run
  */
-record SubsystemEnvironment(Path dataFolder, Path tokenFile) {
+record SubsystemEnvironment(
+    Path dataFolder, Path tokenFile, Path loginFolder, String loginAddress) {
 
   /** The fixed port of E-Rechnung in the OrgMe contract. */
   static final int SUBSYSTEM_PORT = 8082;
@@ -26,7 +30,9 @@ record SubsystemEnvironment(Path dataFolder, Path tokenFile) {
   static SubsystemEnvironment from(Map<String, String> environment) {
     return new SubsystemEnvironment(
         pathOf(environment.get("ORGME_SUBSYSTEM_DIR")),
-        pathOf(environment.get("ORGME_TOKEN_FILE")));
+        pathOf(environment.get("ORGME_TOKEN_FILE")),
+        pathOf(environment.get("ORGME_LOGIN_CLIENT_DIR")),
+        environment.get("ORGME_LOGIN_URL"));
   }
 
   boolean subsystemMode() {
@@ -54,7 +60,15 @@ record SubsystemEnvironment(Path dataFolder, Path tokenFile) {
         folder == null
             ? workingFolder.resolve(DataFolder.TLS_FOLDER)
             : folder.root().resolve(DataFolder.TLS_FOLDER);
-    return new InvoiceHttpServer.Options(folder, token, TlsCertificate.load(tlsFolder));
+    return new InvoiceHttpServer.Options(
+        folder, token, TlsCertificate.load(tlsFolder), loginService());
+  }
+
+  /** In subsystem mode only OrgMe asks, with the token, so no browser signs in. */
+  LoginService loginService() {
+    return subsystemMode() || loginFolder == null
+        ? null
+        : new LoginService(loginFolder, loginAddress);
   }
 
   private static Path pathOf(String value) {

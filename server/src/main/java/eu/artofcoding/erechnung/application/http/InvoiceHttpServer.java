@@ -23,10 +23,10 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Serves the five invoice operations over HTTPS for callers on this machine (docs/adr/ADR-0007.md).
- * With a token, every route needs it. With a data folder, every path is relative to that folder and
- * the file routes and the invoice list exist (docs/adr/ADR-0010.md). Each JSON request and each
- * JSON reply of an invoice operation is checked against the OpenAPI document before the caller sees
- * it.
+ * With a token, every route needs it, or the sign-in of a browser when {@link LoginService} is set.
+ * With a data folder, every path is relative to that folder and the file routes and the invoice
+ * list exist (docs/adr/ADR-0010.md). Each JSON request and each JSON reply of an invoice operation
+ * is checked against the OpenAPI document before the caller sees it.
  */
 public final class InvoiceHttpServer implements AutoCloseable {
 
@@ -51,6 +51,8 @@ public final class InvoiceHttpServer implements AutoCloseable {
 
   private final BearerToken bearer;
 
+  private final LoginGate login;
+
   private final FileRoutes files;
 
   private final InvoiceNumberRoutes numbers;
@@ -71,11 +73,17 @@ public final class InvoiceHttpServer implements AutoCloseable {
    * @param dataFolder the data folder of subsystem mode, or {@code null} for paths of the machine
    * @param token the bearer token, or {@code null} for no token
    * @param tls the certificate and key of the HTTPS server, never {@code null}
+   * @param login the login service, or {@code null} when no browser signs in
    */
-  public record Options(DataFolder dataFolder, String token, SSLContext tls) {
+  public record Options(DataFolder dataFolder, String token, SSLContext tls, LoginService login) {
 
     public Options {
       Objects.requireNonNull(tls, "The server listens with HTTPS only and needs a TLS context");
+    }
+
+    /** No login service. */
+    public Options(DataFolder dataFolder, String token, SSLContext tls) {
+      this(dataFolder, token, tls, null);
     }
 
     /** No data folder and no token. */
@@ -96,6 +104,7 @@ public final class InvoiceHttpServer implements AutoCloseable {
     this.templates = templates;
     this.options = options;
     this.bearer = options.token() == null ? null : new BearerToken(options.token());
+    this.login = options.login() == null ? null : new LoginGate(options.login());
     if (options.dataFolder() == null) {
       this.files = null;
       this.numbers = null;
@@ -161,9 +170,7 @@ public final class InvoiceHttpServer implements AutoCloseable {
   private void handle(HttpExchange exchange) throws IOException {
     var path = exchange.getRequestURI().getPath();
     try {
-      if (bearer != null
-          && !bearer.accepts(exchange.getRequestHeaders().getFirst("Authorization"))) {
-        Replies.unauthorized(exchange);
+      if (!mayPass(exchange)) {
         return;
       }
       route(exchange, path, exchange.getRequestMethod().toUpperCase());
@@ -183,6 +190,23 @@ public final class InvoiceHttpServer implements AutoCloseable {
       LOGGER.error("Invoice operation failed for {}", path, e);
       Replies.error(exchange, 500, Replies.INTERNAL_ERROR);
     }
+  }
+
+  /** Whether the caller may use the routes. If not, the request has its answer. */
+  private boolean mayPass(HttpExchange exchange) throws IOException {
+    var hasToken =
+        bearer != null && bearer.accepts(exchange.getRequestHeaders().getFirst("Authorization"));
+    if (hasToken) {
+      return true;
+    }
+    if (login != null) {
+      return login.mayPass(exchange);
+    }
+    if (bearer != null) {
+      Replies.unauthorized(exchange, "The bearer token is missing or wrong.");
+      return false;
+    }
+    return true;
   }
 
   /**

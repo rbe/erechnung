@@ -35,9 +35,14 @@ final class Replies {
     json(exchange, status, MAPPER.createObjectNode().put("error", shown));
   }
 
-  static void unauthorized(HttpExchange exchange) throws IOException {
+  static void unauthorized(HttpExchange exchange, String text) throws IOException {
     exchange.getResponseHeaders().set("WWW-Authenticate", "Bearer");
-    error(exchange, 401, "The bearer token is missing or wrong.");
+    error(exchange, 401, text);
+  }
+
+  /** {@code text} is a fixed text of the server, and no cause. */
+  static void unavailable(HttpExchange exchange, String text) throws IOException {
+    json(exchange, 503, MAPPER.createObjectNode().put("error", text));
   }
 
   static void logAnswer(HttpExchange exchange, int status) {

@@ -50,7 +50,7 @@ The Writer-template command needs LibreOffice, which is not in the image. The HT
 
 ## HTTP API
 
-The jar can serve the same five operations over HTTPS. Without `ORGME_TOKEN_FILE` there is no authentication. It binds to `127.0.0.1:8449` unless you pass `--host` or `--port`. Port 8449 is the host port of erechnung, the default of `--port`; host ports 8080 and 8443 stay free for other projects. The contract is `shared/openapi.json`. Callers send JSON and pass filesystem paths on the machine or in the container that runs the server. The server listens with HTTPS only. It reads the certificate `tls/cert.pem` and the key `tls/key.pem` from the working directory. The image entry point writes a new self-signed certificate for `127.0.0.1` and `localhost` when a file is missing or the certificate has expired. Under OrgMe, `ORGME_SUBSYSTEM_DIR` and `ORGME_TOKEN_FILE` switch on the data folder, HTTPS on port 8082 with the certificate in `tls/` of the data folder, the bearer token, and the file routes, and the UI package `erechnung/ui` shows the files (ADR-0010).
+The jar can serve the same five operations over HTTPS. Without `ORGME_TOKEN_FILE` and without the login service there is no authentication. It binds to `127.0.0.1:8449` unless you pass `--host` or `--port`. Port 8449 is the host port of erechnung, the default of `--port`; host ports 8080 and 8443 stay free for other projects. The contract is `shared/openapi.json`. Callers send JSON and pass filesystem paths on the machine or in the container that runs the server. The server listens with HTTPS only. It reads the certificate `tls/cert.pem` and the key `tls/key.pem` from the working directory. The image entry point writes a new self-signed certificate for `127.0.0.1` and `localhost` when a file is missing or the certificate has expired. Under OrgMe, `ORGME_SUBSYSTEM_DIR` and `ORGME_TOKEN_FILE` switch on the data folder, HTTPS on port 8082 with the certificate in `tls/` of the data folder, the bearer token, and the file routes, and the UI package `erechnung/ui` shows the files (ADR-0010).
 
 `make run` serves the API from the image. The host needs only Make and Podman. It starts the pod `erechnung-pod` with the API at `https://127.0.0.1:8449` and with Odisee, which makes the PDF of `POST /invoices/from-template` ([ADR-2026-12-23-fj8](docs/adr/ADR-2026-12-23-fj8.md)). It uses the image `localhost/odisee:local`, which `make build` and `make image` in the checkout of `rbe/odisee` build. A checkout from before the new name needs `git pull` first. `ODISEE_IMAGE` names another image. The image `ghcr.io/rbe/odisee26:latest` of 2026-11-14 is too old for this pod.
 
@@ -70,6 +70,15 @@ curl -k https://127.0.0.1:8449/invoices/from-template -H "Content-Type: applicat
 ```
 
 The PDF is then `data/invoice.pdf`. Odisee keeps each filled template in memory until `make stop`. `make pod-test` makes and checks this invoice in a pod of its own.
+
+With the image of the login service [rbe/orgme-login](https://github.com/rbe/orgme-login) on your machine, `make run` starts that service too and prints its sign-in link. Only a signed-in browser or a program with a token may then call the API. This works only on the port 8449: with another `HOST_PORT` the API has no sign-in. `make sign-in` prints a new link. `https://127.0.0.1:8449` shows that you are signed in, and its "Sign out" opens the page of the login service. The API follows within one minute. `make stop` leaves the login service running, because other apps use it too.
+
+A program such as `curl` cannot sign in, so give the API a token file. Write a long random text into a file with mode `600`, and name it by its absolute path:
+
+```bash
+ORGME_TOKEN_FILE="$HOME/.config/erechnung-token" make run
+curl -k https://127.0.0.1:8449/tools -H "Authorization: Bearer $(cat "$HOME/.config/erechnung-token")"
+```
 
 `make demo-data` writes invented invoices and two PDF files to check to `build/demo`, for a test without your own data. `make demo-data` of `rbe/orgme` calls it for the demo data of OrgMe.
 
