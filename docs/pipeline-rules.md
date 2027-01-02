@@ -8,7 +8,7 @@ The rules of the pipeline stand once, in the skills `r-project-setup` (the Make 
 | --- | --- |
 | Image | `ghcr.io/rbe/erechnung` |
 | Package | `rbe/erechnung` |
-| Default branch | `master` |
+| Default branch | `main` |
 | Host port | 8449, bound only by `make run` on `127.0.0.1`. The launcher of `make install` is a command-line tool and binds no port |
 | Toolchain | Gradle 9.8.1 in Podman (`docker.io/library/gradle:9.8.1-jdk25`), Java 25; the host needs no JDK. Runtime image `docker.io/library/eclipse-temurin:25-jre` |
 
