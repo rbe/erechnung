@@ -7,8 +7,10 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.ArrayList;
+import java.util.Collection;
 import java.util.EnumSet;
+import java.util.LinkedHashSet;
+import java.util.stream.Collectors;
 import javax.xml.transform.TransformerException;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSArray;
@@ -32,7 +34,7 @@ import org.verapdf.pdfa.flavours.PDFAFlavour;
 import org.verapdf.pdfa.results.TestAssertion;
 import org.verapdf.pdfa.results.ValidationResult;
 import org.verapdf.pdfa.validation.validators.ValidatorConfig;
-import org.verapdf.pdfa.validation.validators.ValidatorFactory;
+import org.verapdf.pdfa.validation.validators.ValidatorConfigBuilder;
 import org.verapdf.processor.ItemProcessor;
 import org.verapdf.processor.ProcessorConfig;
 import org.verapdf.processor.ProcessorFactory;
@@ -81,7 +83,7 @@ public final class PdfUtils {
       LOGGER.info("PDF {} is already {}", pdf, existing.getPDFAFlavour());
       return pdf;
     }
-    LOGGER.info("PDF {} is not PDF/A-3, converting", pdf);
+    LOGGER.info("PDF {} is converted to PDF/A-3B, because {}", pdf, conversionReason(existing));
     try {
       var tempFile = Files.createTempFile("erechnung-pdfa-", ".pdf");
       try {
@@ -247,9 +249,12 @@ public final class PdfUtils {
     doc.getDocumentCatalog().setMetadata(metadata);
   }
 
+  /** Returns null when veraPDF cannot read {@code pdf}. */
   private static ValidationResult validate(Path pdf) {
     VeraGreenfieldFoundryProvider.initialise();
-    ValidatorConfig validatorConfig = ValidatorFactory.defaultConfig();
+    // veraPDF checks a PDF that declares no PDF/A version against PDF/A-1B, unless told otherwise.
+    ValidatorConfig validatorConfig =
+        ValidatorConfigBuilder.defaultBuilder().defaultFlavour(PDFAFlavour.PDFA_3_B).build();
     FeatureExtractorConfig featureConfig = FeatureFactory.defaultConfig();
     PluginsCollectionConfig pluginsConfig = PluginsCollectionConfig.defaultConfig();
     MetadataFixerConfig fixerConfig = FixerFactory.defaultConfig();
@@ -263,7 +268,9 @@ public final class PdfUtils {
           processor.process(
               org.verapdf.processor.reports.ItemDetails.fromValues(pdf.getFileName().toString()),
               inputStream);
-      return result.getValidationResult();
+      var validation = result.getValidationResult();
+      // veraPDF answers a file that it cannot parse with an empty result without a flavour.
+      return validation.getPDFAFlavour() == PDFAFlavour.NO_FLAVOUR ? null : validation;
     } catch (RuntimeException | IOException e) {
       LOGGER.warn("PDF/A validation could not read {}", pdf, e);
       return null;
@@ -282,25 +289,45 @@ public final class PdfUtils {
         || flavour == PDFAFlavour.PDFA_1_B;
   }
 
+  private static String conversionReason(ValidationResult result) {
+    if (result == null) {
+      return "veraPDF could not read it";
+    }
+    if (result.isCompliant()) {
+      return "it is PDF/A " + result.getPDFAFlavour();
+    }
+    return "it breaks these rules of PDF/A "
+        + result.getPDFAFlavour()
+        + System.lineSeparator()
+        + brokenRules(result.getTestAssertions());
+  }
+
   private static String failureMessage(Path pdf, ValidationResult result) {
     if (result == null) {
       return "PDF/A-3 validation could not read " + pdf;
     }
-    var lines = new ArrayList<String>();
-    lines.add("PDF is not PDF/A-3B: " + pdf + " (flavour " + result.getPDFAFlavour() + ")");
-    var shown = 0;
-    for (TestAssertion assertion : result.getTestAssertions()) {
-      if (assertion.getStatus() != org.verapdf.pdfa.results.TestAssertion.Status.FAILED) {
-        continue;
-      }
-      lines.add(assertion.getRuleId().getClause() + " " + assertion.getMessage());
-      shown++;
-      if (shown >= MAX_FAILURES) {
-        lines.add("Further PDF/A failures omitted");
-        break;
+    return "PDF is not PDF/A-3B: "
+        + pdf
+        + " (flavour "
+        + result.getPDFAFlavour()
+        + ")"
+        + System.lineSeparator()
+        + brokenRules(result.getTestAssertions());
+  }
+
+  /** One line for each broken rule. A rule that many objects of the PDF break stands once. */
+  static String brokenRules(Collection<TestAssertion> assertions) {
+    var rules = new LinkedHashSet<String>();
+    for (TestAssertion assertion : assertions) {
+      if (assertion.getStatus() == TestAssertion.Status.FAILED) {
+        rules.add(assertion.getRuleId().getClause() + " " + assertion.getMessage());
       }
     }
-    return String.join(System.lineSeparator(), lines);
+    var shown =
+        rules.stream().limit(MAX_FAILURES).collect(Collectors.joining(System.lineSeparator()));
+    return rules.size() > MAX_FAILURES
+        ? shown + System.lineSeparator() + "Further PDF/A failures omitted"
+        : shown;
   }
 
   /**
