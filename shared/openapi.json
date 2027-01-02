@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "E-Rechnung",
-    "version": "1.7.0",
+    "version": "1.8.0",
     "description": "JSON API for the E-Rechnung command-line operations. Without ORGME_TOKEN_FILE there is no token, and the server listens with HTTPS only on the local machine and reads filesystem paths the caller can already use. With ORGME_TOKEN_FILE every route needs the bearer token. With a login service (rule 20 of rbe/orgme-contract), a browser that is signed in may call every route too, and GET /health is open. The server then also answers GET /, /login, and /login/callback with a page or a redirect, which this file does not describe. With ORGME_SUBSYSTEM_DIR the server listens with HTTPS on 127.0.0.1:8082, every path is relative to that data folder, and the file routes exist (docs/adr/ADR-0010.md)."
   },
   "servers": [
@@ -733,6 +733,79 @@
         }
       }
     },
+    "/person-links": {
+      "get": {
+        "operationId": "listPersonLinks",
+        "summary": "Every link of a buyer to a person of OrgMe (rule 21 of the contract of rbe/orgme-contract). Subsystem mode only.",
+        "responses": {
+          "200": {
+            "description": "Every link, ordered by title. Empty without a link.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonLinks"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "changePersonLink",
+        "summary": "Move one link to another person of OrgMe, or remove it, also for a buyer that no invoice names. Subsystem mode only.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonLinkChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The link is moved or removed."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/pdfs": {
       "get": {
         "operationId": "listPdfs",
@@ -990,7 +1063,8 @@
           "version",
           "contract",
           "tools",
-          "persons"
+          "persons",
+          "personLinks"
         ],
         "properties": {
           "name": {
@@ -1011,6 +1085,10 @@
           "persons": {
             "type": "boolean",
             "description": "Always true: GET /persons answers the buyers that are linked to a person of OrgMe."
+          },
+          "personLinks": {
+            "type": "boolean",
+            "description": "Always true: GET and POST /person-links list and change the links."
           }
         }
       },
@@ -1152,11 +1230,17 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "key",
           "title",
           "text",
           "href"
         ],
         "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The tenant and the customer number, as 1:K-1, 1 to 1000 characters. Only this program reads it."
+          },
           "title": {
             "type": "string",
             "minLength": 1,
@@ -1170,6 +1254,87 @@
           "href": {
             "type": "string",
             "description": "The page of the UI package, relative to its mount place. Empty for the page with the files."
+          }
+        }
+      },
+      "PersonLinks": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "links"
+        ],
+        "properties": {
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonLink"
+            }
+          }
+        }
+      },
+      "PersonLink": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "person",
+          "title",
+          "text",
+          "href"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The tenant and the customer number, as 1:K-1, 1 to 1000 characters. Only this program reads it."
+          },
+          "person": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of the person of OrgMe."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The name of the buyer. Without an invoice that names the buyer, the customer number."
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The tenant and the number of invoices."
+          },
+          "href": {
+            "type": "string",
+            "description": "The page of the UI package, relative to its mount place. Empty for the page with the files."
+          },
+          "unused": {
+            "type": "boolean",
+            "description": "True when no readable invoice names this buyer, otherwise missing."
+          }
+        }
+      },
+      "PersonLinkChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "person"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The tenant and the customer number, as 1:K-1, 1 to 1000 characters. Only this program reads it."
+          },
+          "person": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id that the link names now, 1 to 200 characters."
+          },
+          "to": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of the new person of OrgMe, 1 to 200 characters. Without it the link goes."
           }
         }
       },

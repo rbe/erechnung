@@ -92,7 +92,8 @@ class BuyerRoutesTest {
         MAPPER.readTree(
             """
             {"persons": [
-              {"title": "Kim Beispiel", "text": "Käufer, Mandant 1, 1 Rechnung", "href": ""}]}
+              {"key": "1:K-1", "title": "Kim Beispiel", "text": "Käufer, Mandant 1, 1 Rechnung",
+               "href": ""}]}
             """),
         json(get("/persons?id=" + PERSON)));
     assertEquals(0, json(get("/persons?id=person-other")).get("persons").size());
@@ -234,6 +235,74 @@ class BuyerRoutesTest {
   }
 
   @Test
+  @DisplayName("every link is listed by title, and one without a readable invoice is unused")
+  void should_list_every_link_when_an_invoice_is_damaged() throws Exception {
+    assertEquals(0, json(get("/person-links")).get("links").size());
+    var damaged = invoice(1, "K-2", "Ahorn GmbH");
+    invoice(2, "K-1", "Kim Beispiel");
+    invoice(1, "K-3", "Ohne Link");
+    link(1, "K-2", PERSON);
+    link(2, "K-1", "person-other");
+    Files.writeString(store.invoiceJson(damaged), "{");
+
+    assertEquals(
+        MAPPER.readTree(
+            """
+            {"links": [
+              {"key": "1:K-2", "person": "person-kim", "title": "K-2",
+               "text": "Käufer, Mandant 1, keine lesbare Rechnung", "href": "", "unused": true},
+              {"key": "2:K-1", "person": "person-other", "title": "Kim Beispiel",
+               "text": "Käufer, Mandant 2, 1 Rechnung", "href": ""}]}
+            """),
+        json(get("/person-links")));
+  }
+
+  @Test
+  @DisplayName("a link moves to another person and goes, also without a readable invoice")
+  void should_change_the_link_when_it_is_the_one_that_the_owner_saw() throws Exception {
+    var number = invoice(1, "K:1", "Kim Beispiel");
+    link(1, "K:1", PERSON);
+
+    assertEquals(204, changeLink("1:K:1", PERSON, "person-other").statusCode());
+    assertEquals(1, json(get("/persons?id=person-other")).get("persons").size());
+    Files.writeString(store.invoiceJson(number), "{");
+    assertEquals(204, changeLink("1:K:1", "person-other", null).statusCode());
+    assertEquals(0, json(get("/person-links")).get("links").size());
+  }
+
+  @Test
+  @DisplayName("a link that changed answers 409, and an unknown buyer answers 404")
+  void should_change_nothing_when_the_link_is_another_one() throws Exception {
+    invoice(1, "K-1", "Kim Beispiel");
+    assertEquals(409, changeLink("1:K-1", PERSON, null).statusCode());
+    link(1, "K-1", PERSON);
+
+    assertEquals(409, changeLink("1:K-1", "person-other", null).statusCode());
+    assertEquals(409, changeLink("1:K-1", "person-other", "person-third").statusCode());
+    for (var unknown : new String[] {"2:K-1", "1:K-2", "K-1", "0:K-1", "1:"}) {
+      assertEquals(404, changeLink(unknown, PERSON, null).statusCode());
+    }
+    assertEquals(1, json(get("/persons?id=" + PERSON)).get("persons").size());
+  }
+
+  @Test
+  @DisplayName("a change of a link with a wrong body is refused")
+  void should_refuse_the_change_when_the_body_is_wrong() throws Exception {
+    invoice(1, "K-1", "Kim Beispiel");
+    link(1, "K-1", PERSON);
+
+    for (var to : new String[] {"", " ", "x".repeat(201)}) {
+      assertEquals(400, changeLink("1:K-1", PERSON, to).statusCode());
+      assertEquals(400, changeLink("1:K-1", to, null).statusCode());
+    }
+    assertEquals(400, changeLink("1:" + "x".repeat(999), PERSON, null).statusCode());
+    assertEquals(400, post("/person-links", "{\"key\": \"1:K-1\"}").statusCode());
+    var empty = "{\"key\": \"1:K-1\", \"person\": \"person-kim\", \"to\": null}";
+    assertEquals(400, post("/person-links", empty).statusCode());
+    assertEquals(1, json(get("/persons?id=" + PERSON)).get("persons").size());
+  }
+
+  @Test
   @DisplayName("without a data folder the routes answer 404")
   void should_answer_404_when_no_data_folder_is_set() throws Exception {
     server.close();
@@ -243,6 +312,8 @@ class BuyerRoutesTest {
     assertEquals(404, get("/persons?id=" + PERSON).statusCode());
     assertEquals(404, link(1, "K-1", PERSON).statusCode());
     assertEquals(404, post("/buyers/link", "{}").statusCode());
+    assertEquals(404, get("/person-links").statusCode());
+    assertEquals(404, post("/person-links", "{}").statusCode());
   }
 
   private InvoiceNumber invoice(int tenant, String buyer, String name) throws Exception {
@@ -258,6 +329,11 @@ class BuyerRoutesTest {
   private HttpResponse<String> link(long tenant, String buyer, String person) throws Exception {
     var body = MAPPER.createObjectNode().put("tenant", tenant).put("buyer", buyer);
     return post("/buyers/link", body.put("person", person).toString());
+  }
+
+  private HttpResponse<String> changeLink(String key, String person, String to) throws Exception {
+    var body = MAPPER.createObjectNode().put("key", key).put("person", person);
+    return post("/person-links", (to == null ? body : body.put("to", to)).toString());
   }
 
   private HttpResponse<String> change(Object number, String buyer, String name) throws Exception {

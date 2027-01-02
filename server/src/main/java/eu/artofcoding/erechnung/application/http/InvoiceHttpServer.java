@@ -257,7 +257,8 @@ public final class InvoiceHttpServer implements AutoCloseable {
         .put("version", BuildVersion.current())
         .put("contract", CONTRACT_VERSION)
         .put("tools", true)
-        .put("persons", true);
+        .put("persons", true)
+        .put("personLinks", true);
   }
 
   private void invoiceOperation(HttpExchange exchange, String path) throws IOException {

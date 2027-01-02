@@ -53,6 +53,7 @@ class SubsystemModeTest {
     assertEquals(4, body.get("contract").asInt());
     assertTrue(body.get("tools").asBoolean());
     assertTrue(body.get("persons").asBoolean());
+    assertTrue(body.get("personLinks").asBoolean());
     assertEquals(List.of(), validator().responseFailures("/health", "get", 200, body));
   }
 

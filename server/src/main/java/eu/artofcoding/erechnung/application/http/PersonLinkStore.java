@@ -60,6 +60,29 @@ final class PersonLinkStore {
     }
   }
 
+  /**
+   * Moves the link of {@code buyer} from {@code person} to {@code to}, or removes it when {@code
+   * to} is null. Answers false and changes nothing when the buyer has no link to {@code person}.
+   */
+  boolean replace(BuyerKey buyer, String person, String to) throws IOException {
+    lock.lock();
+    try {
+      var links = read();
+      if (!person.equals(links.get(buyer))) {
+        return false;
+      }
+      if (to == null) {
+        links.remove(buyer);
+      } else {
+        links.put(buyer, to);
+      }
+      write(links);
+      return true;
+    } finally {
+      lock.unlock();
+    }
+  }
+
   private Map<BuyerKey, String> read() throws IOException {
     var links = new LinkedHashMap<BuyerKey, String>();
     // Only a missing file means that there is no link. A damaged one must not start again.

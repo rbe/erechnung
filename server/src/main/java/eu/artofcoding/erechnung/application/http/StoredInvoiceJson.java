@@ -55,7 +55,7 @@ final class StoredInvoiceJson {
     return found.values().stream().sorted(byName()).toList();
   }
 
-  private static Comparator<StoredBuyer> byName() {
+  static Comparator<StoredBuyer> byName() {
     return Comparator.comparing(StoredBuyer::name, Collator.getInstance(Locale.GERMAN))
         .thenComparing(buyer -> buyer.key().tenant())
         .thenComparing(buyer -> buyer.key().id());
