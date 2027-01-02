@@ -266,6 +266,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/person-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every link of a buyer to a person of OrgMe (rule 21 of the contract of rbe/orgme-contract). Subsystem mode only. */
+        get: operations["listPersonLinks"];
+        put?: never;
+        /** Move one link to another person of OrgMe, or remove it, also for a buyer that no invoice names. Subsystem mode only. */
+        post: operations["changePersonLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pdfs": {
         parameters: {
             query?: never;
@@ -359,6 +377,8 @@ export interface components {
             tools: boolean;
             /** @description Always true: GET /persons answers the buyers that are linked to a person of OrgMe. */
             persons: boolean;
+            /** @description Always true: GET and POST /person-links list and change the links. */
+            personLinks: boolean;
         };
         FileEntry: {
             /** @description Path relative to the data folder, with /. */
@@ -401,12 +421,39 @@ export interface components {
             persons: components["schemas"]["LinkedPerson"][];
         };
         LinkedPerson: {
+            /** @description The tenant and the customer number, as 1:K-1. Only this program reads it. */
+            key: string;
             /** @description The name of the buyer. */
             title: string;
             /** @description The tenant and the number of invoices. */
             text: string;
             /** @description The page of the UI package, relative to its mount place. Empty for the page with the files. */
             href: string;
+        };
+        PersonLinks: {
+            links: components["schemas"]["PersonLink"][];
+        };
+        PersonLink: {
+            /** @description The tenant and the customer number, as 1:K-1. Only this program reads it. */
+            key: string;
+            /** @description The id of the person of OrgMe. */
+            person: string;
+            /** @description The name of the buyer. Without an invoice that names the buyer, the customer number. */
+            title: string;
+            /** @description The tenant and the number of invoices. */
+            text: string;
+            /** @description The page of the UI package, relative to its mount place. Empty for the page with the files. */
+            href: string;
+            /** @description True when no readable invoice names this buyer, otherwise missing. */
+            unused?: boolean;
+        };
+        PersonLinkChange: {
+            /** @description The tenant and the customer number, as 1:K-1. Only this program reads it. */
+            key: string;
+            /** @description The id that the link names now, 1 to 200 characters. */
+            person: string;
+            /** @description The id of the new person of OrgMe, 1 to 200 characters. Without it the link goes. */
+            to?: string;
         };
         InvoiceNumberList: {
             numbers: components["schemas"]["IssuedInvoiceNumber"][];
@@ -555,7 +602,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description The bearer token is missing or wrong. The answer has the header WWW-Authenticate: Bearer. */
+        /** @description The bearer token is missing or wrong, and no browser is signed in at the login service. The answer has the header WWW-Authenticate: Bearer. */
         Unauthorized: {
             headers: {
                 [name: string]: unknown;
@@ -612,7 +659,9 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Error"];
             500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     listFiles: {
@@ -634,8 +683,10 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     downloadFile: {
@@ -661,8 +712,10 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     uploadFile: {
@@ -701,9 +754,11 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             413: components["responses"]["Error"];
             500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     listInvoices: {
@@ -731,8 +786,10 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     createZugferdPdf: {
@@ -759,7 +816,9 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Error"];
             500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     extractZugferdXml: {
@@ -786,7 +845,9 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Error"];
             500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     checkZugferdPdf: {
@@ -813,7 +874,9 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Error"];
             500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     convertPdfToPdfA: {
@@ -840,7 +903,9 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Error"];
             500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     embedXml: {
@@ -867,7 +932,9 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Error"];
             500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     listInvoiceNumbers: {
@@ -889,8 +956,10 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     issueInvoiceNumber: {
@@ -917,8 +986,10 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     listBuyers: {
@@ -940,8 +1011,10 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     linkBuyer: {
@@ -968,8 +1041,10 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     unlinkBuyer: {
@@ -996,8 +1071,10 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     listLinkedPersons: {
@@ -1023,8 +1100,64 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listPersonLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every link, ordered by title. Empty without a link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonLinks"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changePersonLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonLinkChange"];
+            };
+        };
+        responses: {
+            /** @description The link is moved or removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     listPdfs: {
@@ -1050,8 +1183,10 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     readInvoice: {
@@ -1077,8 +1212,10 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     deleteInvoice: {
@@ -1102,9 +1239,11 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
             500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     markInvoiceSent: {
@@ -1130,8 +1269,10 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     createFromTemplate: {
@@ -1158,7 +1299,9 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Error"];
             500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
 }
