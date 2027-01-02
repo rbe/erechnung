@@ -50,11 +50,12 @@ SETUP_CMD = set -eu; \
 # takes. build/libs is no source, because it also keeps the JARs of earlier versions.
 BUILD_CMD = $(GRADLE) assemble
 # The test task builds the shadow JAR first. PackagingTest checks that JAR.
-# Then Vitest runs the tests of the UI package erechnung/ui.
+# Then Vitest runs the tests of the UI package erechnung/ui. It prints only failed
+# tests and the totals, and build/test-results/vitest.xml holds every test.
 TEST_CMD = set -eu; \
 	$(GRADLE) test jacocoTestReport; \
 	$(NODE_DEPS); \
-	$(NODE) npm test
+	$(NODE) npm test -- $(VITEST_ARGS)
 FORMAT_CMD = set -eu; $(GRADLE) spotlessCheck; $(NODE_DEPS); $(NODE) npm run --silent format
 FORMAT_FIX_CMD = set -eu; $(GRADLE) spotlessApply; $(NODE_DEPS); $(NODE) npm exec -- prettier --write ui
 LINT_CMD = set -eu; $(GRADLE) checkstyleMain checkstyleTest; $(NODE_DEPS); $(NODE) npm run --silent lint; $(NODE) npm run --silent typecheck
