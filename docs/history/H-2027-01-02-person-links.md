@@ -34,3 +34,23 @@ The program answers every link of a buyer to a person of OrgMe, also of a buyer 
 - Decided: the title of an unused link is the customer number, because no readable invoice gives a name. If wrong: the owner does not recognise the buyer, and the tenant in the text helps.
 - Decided: `null` for `to` answers `400`. The check of the body lets `null` pass, so the route checks it itself. If wrong: OrgMe must leave the field out, which it does.
 
+## Review
+
+- plan: proven: every link is listed by title, and one without a readable invoice is unused, test "every link is listed by title, and one without a readable invoice is unused".
+- plan: proven: a link moves and goes, also without a readable invoice, test "a link moves to another person and goes, also without a readable invoice".
+- plan: proven: `409` when the link is another one now, and nothing changes, test "a link that changed answers 409, and an unknown buyer answers 404".
+- plan: proven: the three texts have limits, and `null` is refused, test "a change of a link with a wrong body is refused".
+- plan: proven: the flag in the health body, `SubsystemModeTest`, and `404` without a data folder, `BuyerRoutesTest`.
+- regression: none, this change fixes no fault.
+- security: the limit of `key` was missing. It is 1000 characters now, and the test proves it.
+- privacy: no key and no name in a log line.
+- ux-ui-design: no screen.
+- api-design: the routes and the statuses are those of rule 21. A body above 1 MiB answers `400`, as on the other routes of this program.
+- observability: the text of `409` now says what to do.
+- performance: a refused change reads the file of the links a second time. The file is small, so this stays.
+- Finding, fixed: the check of the body lets `null` pass, and the text of it was "null". The route refuses it now.
+- `r-reviewer` read the four repositories of the task together and returned 9 findings. Another session of it read the fixes and found each finding gone.
+- methods, names, and pattern: the compare and the write are in `PersonLinkStore` under its lock.
+- Gates: editorconfig, format, lint, test, integration, and coverage passed on the host (`TOOLS=host`). A gate that host mode skips has CI as its check.
+- Finding, not fixed: one run of `make test` failed in `LoginGateTest`, which this change does not touch. The next run passed. [W-2027-01-02-aeb](../roadmap/W-2027-01-02-aeb.md) holds it.
+- Left alone: `/buyers/link` and `/buyers/unlink`, which the page Rechnungen of OrgMe uses.
