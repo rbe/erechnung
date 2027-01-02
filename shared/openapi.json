@@ -36,12 +36,6 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "503": {
-            "$ref": "#/components/responses/Error"
           }
         }
       }
@@ -962,7 +956,7 @@
       "bearer": {
         "type": "http",
         "scheme": "bearer",
-        "description": "The token of the file that ORGME_TOKEN_FILE names. Without that variable the server needs no token."
+        "description": "The token of the file that ORGME_TOKEN_FILE names. Without that variable and without a login service the server needs no token."
       }
     },
     "responses": {

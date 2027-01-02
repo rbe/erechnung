@@ -169,13 +169,15 @@ public final class InvoiceHttpServer implements AutoCloseable {
 
   private void handle(HttpExchange exchange) throws IOException {
     var path = exchange.getRequestURI().getPath();
+    // The decoded path can hold a line break, which would forge a line of the log.
+    var sentPath = exchange.getRequestURI().getRawPath();
     try {
       if (!mayPass(exchange)) {
         return;
       }
       route(exchange, path, exchange.getRequestMethod().toUpperCase());
     } catch (RequestFailure e) {
-      LOGGER.warn("Rejected {} {}: {}", exchange.getRequestMethod(), path, e.getMessage());
+      LOGGER.warn("Rejected {} {}: {}", exchange.getRequestMethod(), sentPath, e.getMessage());
       if (e.status() == 413) {
         discardBody(exchange);
       }
@@ -183,11 +185,11 @@ public final class InvoiceHttpServer implements AutoCloseable {
     } catch (IllegalArgumentException | InvoiceException e) {
       // A rejected invoice is the fault of the request. Its text names no path of the
       // machine.
-      LOGGER.warn("Invoice operation rejected for {}", path, e);
+      LOGGER.warn("Invoice operation rejected for {}", sentPath, e);
       Replies.error(exchange, 400, e.getMessage());
     } catch (RuntimeException | IOException e) {
       // One failed invoice must not take down the process. The answer names no cause.
-      LOGGER.error("Invoice operation failed for {}", path, e);
+      LOGGER.error("Invoice operation failed for {}", sentPath, e);
       Replies.error(exchange, 500, Replies.INTERNAL_ERROR);
     }
   }

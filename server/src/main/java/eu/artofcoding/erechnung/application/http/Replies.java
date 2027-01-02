@@ -49,7 +49,7 @@ final class Replies {
     LOGGER.info(
         "HTTP {} {} -> {}",
         exchange.getRequestMethod(),
-        exchange.getRequestURI().getPath(),
+        exchange.getRequestURI().getRawPath(),
         status);
   }
 }

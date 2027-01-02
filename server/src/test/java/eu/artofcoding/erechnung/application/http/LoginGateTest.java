@@ -5,8 +5,11 @@ package eu.artofcoding.erechnung.application.http;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.net.InetAddress;
+import java.net.ServerSocket;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -16,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.time.ZoneOffset;
@@ -31,6 +35,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class LoginGateTest {
@@ -242,9 +247,28 @@ class LoginGateTest {
   }
 
   @Test
+  @DisplayName("a login service that hangs holds one request and not the next ones")
+  void should_answer_at_once_when_the_login_service_hung_a_moment_ago() throws Exception {
+    try (var hanging = new ServerSocket(0, 50, InetAddress.getLoopbackAddress())) {
+      var login =
+          new LoginService(
+              folder,
+              "https://127.0.0.1:" + hanging.getLocalPort(),
+              Clock.fixed(now, ZoneOffset.UTC));
+      assertThrows(LoginService.SilentException.class, login::check);
+
+      assertTimeout(
+          Duration.ofSeconds(1),
+          () -> assertThrows(LoginService.SilentException.class, () -> login.isActive("a")));
+    }
+  }
+
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(strings = {"a\r\nX-Evil: 1", ""})
   @DisplayName("a token that is no token goes into no header")
-  void should_answer_503_when_the_token_has_other_characters() throws Exception {
-    service.token = "a\r\nX-Evil: 1";
+  void should_answer_503_when_the_answer_has_no_token(String token) throws Exception {
+    service.token = token;
     var start = ask("/login");
 
     assertEquals(503, comeBack(start, "the-code", cookies(start)).statusCode());

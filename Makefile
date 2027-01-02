@@ -106,7 +106,7 @@ ODISEE_IMAGE ?= localhost/odisee:local
 # them there. The data folder /odisee of Odisee holds the filled templates, and only
 # Odisee sees it. Both are in memory, so nothing of them stays after make stop.
 ODISEE_VOLUME = $(POD)-odisee
-RUN_PREPARE = mkdir -p "$(DATA_DIR)"; data_dir=$$(cd "$(DATA_DIR)" && pwd); \
+RUN_PREPARE = $(TOKEN_CHECK); mkdir -p "$(DATA_DIR)"; data_dir=$$(cd "$(DATA_DIR)" && pwd); \
 	podman volume create --ignore --opt type=tmpfs --opt device=tmpfs --opt o=mode=1777,size=1m "$(ODISEE_VOLUME)" >/dev/null; \
 	podman image exists "$(ODISEE_IMAGE)" || printf '%s\n' "The image $(ODISEE_IMAGE) is missing, so POST /invoices/from-template does not work. Run make build and make image in the checkout of odisee." >&2; \
 	$(LOGIN_PREPARE)
@@ -114,7 +114,11 @@ RUN_ARGS = -v "$$data_dir:/data:Z" -v "$(ODISEE_VOLUME):/odisee:ro,z" \
 	-e ODISEE_URL=https://127.0.0.1:8080/odisee -e ODISEE_DIR=/odisee $(TOKEN_ARGS) $(LOGIN_ARGS)
 # A program sends the token of ORGME_TOKEN_FILE. The variable names a file with mode 600 by
 # its absolute path (docs/adr/ADR-2026-12-23-fj8.md rule 3).
-TOKEN_ARGS = $${ORGME_TOKEN_FILE:+-e ORGME_TOKEN_FILE=/api-token --mount "type=bind,src=$$ORGME_TOKEN_FILE,dst=/api-token,ro"}
+TOKEN_ARGS = $${ORGME_TOKEN_FILE:+-e ORGME_TOKEN_FILE=/api-token -v "$$ORGME_TOKEN_FILE:/api-token:ro,z"}
+# A wrong file stops make run here, before it replaces the running pod.
+TOKEN_CHECK = case "$${ORGME_TOKEN_FILE:-/}" in (/*) ;; (*) echo "ORGME_TOKEN_FILE must be an absolute path." >&2; exit 1 ;; esac; \
+	if [ -n "$${ORGME_TOKEN_FILE:-}" ] && [ -z "$$(find "$$ORGME_TOKEN_FILE" -prune -type f -perm 600)" ]; then \
+		echo "ORGME_TOKEN_FILE must name a file with mode 600." >&2; exit 1; fi
 # With the image of the login service rbe/orgme-login, make run also starts that service,
 # prints its sign-in link, and mounts the client folder of E-Rechnung (docs/adr/ADR-0010.md
 # rule 10). LOGIN_PREPARE sets the shell variable login_client, which LOGIN_ARGS reads in the
@@ -150,6 +154,7 @@ _container-pod-test: DATA_DIR = build/pod-test
 # The test calls the API as a program, without a sign-in and without a token.
 _container-pod-test: LOGIN_PREPARE = login_client=
 _container-pod-test: TOKEN_ARGS =
+_container-pod-test: TOKEN_CHECK = true
 
 .PHONY: clean contract-check demo-data _demo-data sign-in
 

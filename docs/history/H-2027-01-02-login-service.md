@@ -36,4 +36,20 @@ The API of `make run` lets the login service `rbe/orgme-login` sign the browser 
 
 ## Review
 
-Not invoked yet.
+`r-reviewer` read the plan and the code, and found no request that reaches a route without a sign-in or the token. It had seven findings, one of them medium. All are fixed.
+
+- security: about 75 forms of requests against the running container found no way past the gate and no way to another site. Fixed: a wrong token file stops `make run` before it replaces the running pod, and a token that is no text is refused.
+- privacy: no personal data. No token, no code, and no query in the log.
+- ux-ui-design: three small pages in German and English, each with one link. No finding.
+- api-design: `shared/openapi.json` has `403` and `503`. Fixed: not at `GET /health`, which is always open. [ADR-0010](../adr/ADR-0010.md) rule 2 names the pages.
+- observability: one line for each refused sign-in. Fixed, older than this change: a path with a line break could forge a line of the log.
+- performance: Fixed (medium): a login service that hangs held each request for 5 seconds, one after the other. Now it holds one, and the next ones get `503` at once for 10 seconds.
+
+Tested with the two images in a real browser: sign-in, sign-out, and a refused request a minute later. Not tested on a Mac. `make pod-test` did not run, because the image of Odisee is not in the cloud container.
+
+Gates: `make gates` passed after the last edit.
+
+- plan: proven: a browser signs in, and a request without a sign-in is refused, `LoginGateTest`.
+- plan: proven: a program uses the token file, `LoginGateTest`. Subsystem mode has no sign-in, `SubsystemEnvironmentTest`.
+- plan: proven: `make run` starts the login service only with its image and on port 8449, `LoginScriptTest`.
+- regression: none, this change fixes no fault of the sign-in.

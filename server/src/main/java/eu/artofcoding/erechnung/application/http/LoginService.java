@@ -48,6 +48,12 @@ public final class LoginService {
 
   private static final Duration KEEP = Duration.ofSeconds(60);
 
+  /**
+   * How long nobody asks again after no answer. The server handles one request after the other, so
+   * a service that hangs would hold each of them.
+   */
+  private static final Duration PAUSE = Duration.ofSeconds(10);
+
   /** Anybody on this machine can send a cookie, so the list of answers has an end. */
   private static final int MAX_KEPT_ANSWERS = 200;
 
@@ -61,6 +67,8 @@ public final class LoginService {
   private final Clock clock;
 
   private final Map<String, KeptAnswer> kept = new LinkedHashMap<>();
+
+  private volatile Instant pausedUntil = Instant.MIN;
 
   private record KeptAnswer(boolean active, Instant until) {}
 
@@ -109,11 +117,11 @@ public final class LoginService {
     if (answer.statusCode() == 400) {
       return Optional.empty();
     }
-    var token = fieldsOf(answer).path("access_token").asText();
-    if (!TOKEN.matcher(token).matches()) {
+    var token = fieldsOf(answer).path("access_token");
+    if (!token.isTextual() || !TOKEN.matcher(token.textValue()).matches()) {
       throw new SilentException("an answer without a token", null);
     }
-    return Optional.of(token);
+    return Optional.of(token.textValue());
   }
 
   /** Asks at most once a minute for each token. A failure is not kept. */
@@ -147,6 +155,9 @@ public final class LoginService {
   }
 
   private HttpResponse<String> send(String route, Map<String, String> form) {
+    if (clock.instant().isBefore(pausedUntil)) {
+      throw new SilentException("no answer a moment ago", null);
+    }
     var request = HttpRequest.newBuilder(address.resolve(route));
     if (form != null) {
       request
@@ -162,9 +173,11 @@ public final class LoginService {
     try {
       return client.sendAsync(request.build(), body).get(TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
     } catch (ExecutionException e) {
+      pausedUntil = clock.instant().plus(PAUSE);
       throw new SilentException(
           "no answer (" + e.getCause().getClass().getSimpleName() + ")", e.getCause());
     } catch (TimeoutException e) {
+      pausedUntil = clock.instant().plus(PAUSE);
       throw new SilentException("no answer in time", e);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
