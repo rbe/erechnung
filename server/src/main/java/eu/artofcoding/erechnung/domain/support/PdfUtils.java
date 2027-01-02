@@ -7,6 +7,7 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Collection;
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.stream.Collectors;
@@ -33,7 +34,7 @@ import org.verapdf.pdfa.flavours.PDFAFlavour;
 import org.verapdf.pdfa.results.TestAssertion;
 import org.verapdf.pdfa.results.ValidationResult;
 import org.verapdf.pdfa.validation.validators.ValidatorConfig;
-import org.verapdf.pdfa.validation.validators.ValidatorFactory;
+import org.verapdf.pdfa.validation.validators.ValidatorConfigBuilder;
 import org.verapdf.processor.ItemProcessor;
 import org.verapdf.processor.ProcessorConfig;
 import org.verapdf.processor.ProcessorFactory;
@@ -251,7 +252,9 @@ public final class PdfUtils {
   /** Returns null when veraPDF cannot read {@code pdf}. */
   private static ValidationResult validate(Path pdf) {
     VeraGreenfieldFoundryProvider.initialise();
-    ValidatorConfig validatorConfig = ValidatorFactory.defaultConfig();
+    // veraPDF checks a PDF that declares no PDF/A version against PDF/A-1B, unless told otherwise.
+    ValidatorConfig validatorConfig =
+        ValidatorConfigBuilder.defaultBuilder().defaultFlavour(PDFAFlavour.PDFA_3_B).build();
     FeatureExtractorConfig featureConfig = FeatureFactory.defaultConfig();
     PluginsCollectionConfig pluginsConfig = PluginsCollectionConfig.defaultConfig();
     MetadataFixerConfig fixerConfig = FixerFactory.defaultConfig();
@@ -296,7 +299,7 @@ public final class PdfUtils {
     return "it breaks these rules of PDF/A "
         + result.getPDFAFlavour()
         + System.lineSeparator()
-        + brokenRules(result);
+        + brokenRules(result.getTestAssertions());
   }
 
   private static String failureMessage(Path pdf, ValidationResult result) {
@@ -309,13 +312,13 @@ public final class PdfUtils {
         + result.getPDFAFlavour()
         + ")"
         + System.lineSeparator()
-        + brokenRules(result);
+        + brokenRules(result.getTestAssertions());
   }
 
   /** One line for each broken rule. A rule that many objects of the PDF break stands once. */
-  private static String brokenRules(ValidationResult result) {
+  static String brokenRules(Collection<TestAssertion> assertions) {
     var rules = new LinkedHashSet<String>();
-    for (TestAssertion assertion : result.getTestAssertions()) {
+    for (TestAssertion assertion : assertions) {
       if (assertion.getStatus() == TestAssertion.Status.FAILED) {
         rules.add(assertion.getRuleId().getClause() + " " + assertion.getMessage());
       }

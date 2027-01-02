@@ -31,9 +31,10 @@ One test runs the create command (`-p`) on a plain PDF and then the check comman
 - jvm: the language skill for the Java files.
 - `CreateAndCheckCommandTest` runs `-p` on a plain PDF and expects exit code 0 of `-k` for the created file and exit code 1 for the plain PDF. It found no fault in the created invoice.
 - `PdfUtils.ensurePdfA` logs the reason of the conversion: the broken rules, the other PDF/A version, or that veraPDF could not read the file. `PdfUtilsTest` has a test for each case, and one test that no reason stands in the log when the PDF is PDF/A-3 already.
-- veraPDF answers a file that is no PDF with an empty result. `validate` now treats it as unreadable, so the log and the error text do not show an empty list of rules.
 - The version is 1.8.1.
 - Decided: the error text of a failed conversion also names each broken rule once, because both texts share one method. If wrong: the text does not show how often a rule is broken.
+- Decided: a PDF that declares no PDF/A version is checked against PDF/A-3B, because that is the target of the conversion. veraPDF takes PDF/A-1B without this setting, and the log then named rules that do not apply. A declared version is still checked as declared. If wrong: the log names rules of a version that the reader does not expect.
+- Decided: a file that veraPDF cannot parse counts as unreadable, because veraPDF answers it with an empty result, and the log would show an empty list of rules. The error text of a failed conversion then says "could not read" and not "is not PDF/A-3B". If wrong: a program that compares this text does not find it.
 - `r-review` runs the gates.
 
 ## Review

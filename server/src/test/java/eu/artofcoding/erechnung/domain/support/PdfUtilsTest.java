@@ -9,6 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -16,8 +18,10 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -28,6 +32,8 @@ import org.apache.xmpbox.xml.DomXmpParser;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.verapdf.pdfa.results.TestAssertion;
+import org.verapdf.pdfa.validation.profiles.RuleId;
 
 class PdfUtilsTest {
 
@@ -129,19 +135,42 @@ class PdfUtilsTest {
   }
 
   @Test
-  @DisplayName("logs each broken PDF/A rule once before the conversion")
+  @DisplayName("logs the broken rules of PDF/A-3B before the conversion")
   void should_log_the_broken_rules_when_a_plain_pdf_is_converted() throws Exception {
     var plain = tempDir.resolve("plain.pdf");
     Files.copy(Path.of("server/src/test/resources/EmptyPDF.pdf"), plain);
 
     var log = logOfEnsurePdfA(plain);
 
-    var reason = log.indexOf("plain.pdf is converted to PDF/A-3B, because it breaks these rules");
+    var reason =
+        log.indexOf(
+            "plain.pdf is converted to PDF/A-3B, because it breaks these rules of PDF/A 3b");
     assertTrue(reason >= 0, log);
     assertTrue(reason < log.indexOf("Wrote PDF/A-3B"), log);
     var rules = log.lines().filter(line -> line.matches("\\d+(\\.\\d+)+ .+")).toList();
     assertFalse(rules.isEmpty(), log);
-    assertEquals(Set.copyOf(rules).size(), rules.size(), log);
+  }
+
+  @Test
+  @DisplayName("names a rule once when several objects break it")
+  void should_name_a_rule_once_when_several_objects_break_it() {
+    var text = PdfUtils.brokenRules(List.of(failed("6.1"), failed("6.2"), failed("6.1")));
+
+    assertEquals(List.of("6.1 broken", "6.2 broken"), text.lines().toList());
+  }
+
+  @Test
+  @DisplayName("names 20 rules and says that more are left out when 21 are broken")
+  void should_leave_out_rules_when_more_than_twenty_are_broken() {
+    var failures = IntStream.rangeClosed(1, 21).mapToObj(rule -> failed("6." + rule)).toList();
+
+    var twenty = PdfUtils.brokenRules(failures.subList(0, 20)).lines().toList();
+    var more = PdfUtils.brokenRules(failures).lines().toList();
+
+    assertEquals(20, twenty.size());
+    assertEquals("6.20 broken", twenty.getLast());
+    assertEquals(twenty, more.subList(0, 20));
+    assertEquals(List.of("Further PDF/A failures omitted"), more.subList(20, more.size()));
   }
 
   @Test
@@ -173,6 +202,16 @@ class PdfUtilsTest {
         logOf(() -> assertThrows(IllegalStateException.class, () -> PdfUtils.ensurePdfA(noPdf)));
 
     assertTrue(log.contains("because veraPDF could not read it"), log);
+  }
+
+  private static TestAssertion failed(String clause) {
+    var rule = mock(RuleId.class);
+    when(rule.getClause()).thenReturn(clause);
+    var assertion = mock(TestAssertion.class);
+    when(assertion.getStatus()).thenReturn(TestAssertion.Status.FAILED);
+    when(assertion.getRuleId()).thenReturn(rule);
+    when(assertion.getMessage()).thenReturn("broken");
+    return assertion;
   }
 
   /** slf4j-simple writes to the System.err of the moment, so the test reads the log there. */
